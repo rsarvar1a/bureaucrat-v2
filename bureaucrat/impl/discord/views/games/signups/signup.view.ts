@@ -112,7 +112,7 @@ const note = modal<SignupState>()({
         result.joined
           ? S.games.joined(game.name, role)
           : asked !== null
-            ? S.proxies.backpackAsked(game.name, `**${hostName ?? 'them'}**`, asked)
+            ? S.proxies.backpackAsked(game.name, `**${hostName ?? 'them'}**`)
             : `You have asked to join **${game.name}** as a ${role}.`,
         { accent: asked === false ? accent.warning : accent.success, timeoutMs: 10_000 },
       );

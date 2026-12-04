@@ -54,7 +54,7 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
     await publish(interaction.client, [gameEvents(game.id).Changed]);
     const asked = 'asked' in result ? result.asked === true : true;
     const who = (await namer(interaction.client, game.guild, null, [host]))(host);
-    await toast.ephemeral(interaction, S.proxies.backpackAsked(game.name, who, asked), {
+    await toast.ephemeral(interaction, S.proxies.backpackAsked(game.name, who), {
       accent: asked ? accent.success : accent.warning,
     });
   });

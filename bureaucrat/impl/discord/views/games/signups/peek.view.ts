@@ -3,6 +3,7 @@ import { deleteViewMessage } from '../../../../../engine/discord/views/lifecycle
 import { dismissButton } from '../../../../../engine/discord/components/dismiss';
 import { accent, text, separator, linear, v2 } from '../../../../../engine/discord/elements';
 import { getGame } from '../../../../../drizzle/games';
+import { listFollows } from '../../../../../drizzle/follows';
 import { listParticipants } from '../../../../../drizzle/participants';
 import { listSeating } from '../../../../../drizzle/seating';
 import { listSignups } from '../../../../../drizzle/signups';
@@ -38,25 +39,43 @@ export default createView<Empty>()({
     const game = await getGame(view.entityId!);
     if (!game) return v2(linear(text(S.errors.notHere), separator(), dismiss.row(view)).setAccentColor(accent.neutral));
 
-    const [members, seating, pending] = await Promise.all([
+    const [members, seating, pending, follows] = await Promise.all([
       listParticipants(game.id),
       listSeating(game.id),
       listSignups(game.id),
+      listFollows(game.id),
     ]);
+    // Backpackers sit under the Player they follow or have asked to; one with no such Player keeps a line of their own.
+    const hostOf = new Map(
+      follows.map((f) => [f.follower, members.find((m) => m.id === f.target)?.member ?? null] as const),
+    );
+    const listed = new Set([...members, ...pending].filter((x) => x.role === 'Player').map((x) => x.member));
+    const backpackersOf = (member: bigint) => [
+      ...members.filter((m) => m.role === 'Backpacker' && hostOf.get(m.id) === member).map((m) => `<@${m.member}>`),
+      ...pending
+        .filter((s) => s.role === 'Backpacker' && s.follows === member)
+        .map((s) => S.proxies.backpackPending(`<@${s.member}>`)),
+    ];
+    const under = (member: bigint) => {
+      const backpackers = backpackersOf(member);
+      return backpackers.length > 0 ? [S.proxies.backpackersLine(backpackers)] : [];
+    };
     const seatOf = new Map(seating.map((row) => [row.seat.player, row.seat.seat]));
     // Players in seat order, the unseated after; the other roles as they joined.
     const byRole = ROLES.map((role) => ({
       role,
       members: members
-        .filter((m) => m.role === role)
+        .filter((m) => m.role === role && (role !== 'Backpacker' || !listed.has(hostOf.get(m.id) ?? 0n)))
         .sort((a, b) => (seatOf.get(a.id) ?? Infinity) - (seatOf.get(b.id) ?? Infinity)),
-      pending: pending.filter((s) => s.role === role).map((s) => `<@${s.member}>`),
+      pending: pending
+        .filter((s) => s.role === role && (role !== 'Backpacker' || s.follows === null || !listed.has(s.follows)))
+        .map((s) => `<@${s.member}>` + (role === 'Player' ? S.proxies.backpackedBy(backpackersOf(s.member)) : '')),
     })).filter(({ members, pending }) => members.length > 0 || pending.length > 0);
 
     const sections = byRole.map(({ role, members, pending }) =>
       [
         `**${role}s**`,
-        ...members.map((m, i) => `${i + 1}. <@${m.member}>`),
+        ...members.flatMap((m, i) => [`${i + 1}. <@${m.member}>`, ...(role === 'Player' ? under(m.member) : [])]),
         ...(pending.length > 0 ? [S.games.pendingLine(pending)] : []),
       ].join('\n'),
     );

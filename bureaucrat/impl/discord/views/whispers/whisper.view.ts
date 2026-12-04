@@ -13,6 +13,7 @@ import {
   v2,
 } from '../../../../engine/discord/elements';
 import { toast } from '../../../../engine/discord/reply';
+import { getFollowOf } from '../../../../drizzle/follows';
 import { getGame } from '../../../../drizzle/games';
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { getParticipantByMember } from '../../../../drizzle/participants';
@@ -38,13 +39,18 @@ const invited: ViewGuard = async (interaction, ctx) => {
   return found.whisper.initiator === found.mine.participant.id ? S.errors.whisperNotInvited : true;
 };
 
-/** The people in the whisper may go to it, and so may the Kibitzers and Storytellers who watch it. */
+/** The people in the whisper may go to it, and so may the Kibitzers and Storytellers who watch it, and a member's Backpacker. */
 const inWhisper: ViewGuard = async (interaction, ctx) => {
   const found = await whisperOf(interaction, ctx.view.entityId);
   if (found?.mine) return true;
   const whisper = found?.whisper ?? (await getWhisper(ctx.view.entityId!));
   const me = whisper ? await getParticipantByMember(whisper.game, BigInt(interaction.user.id)) : undefined;
-  return me && me.role !== 'Player' ? true : S.errors.whisperNotYours;
+  if (me?.role === 'Storyteller' || me?.role === 'Kibitzer') return true;
+  if (whisper && me?.role === 'Backpacker') {
+    const host = (await getFollowOf(me.id))?.target;
+    if ((await listWhisperMembers(whisper.id)).some((m) => m.participant.id === host)) return true;
+  }
+  return S.errors.whisperNotYours;
 };
 
 /**

@@ -7,7 +7,7 @@ import {
   insertParticipant,
 } from '../../../drizzle/participants';
 import { getSeatOfParticipant } from '../../../drizzle/seating';
-import { deleteSignup, getSignupByMember } from '../../../drizzle/signups';
+import { deleteSignup, deleteSignupsFollowing, getSignupByMember } from '../../../drizzle/signups';
 import type { Game } from '../../../schema/core/games.sql';
 import { joinByRole, leaveAllThreads, type JoinOutcome, type ParticipantRow } from './membership';
 import { grantGameRole, revokeGameRole } from './roles';
@@ -56,6 +56,7 @@ export const removeMember = async (client: Client, game: GameRow, participantId:
   await leaveAllThreads(client, participant);
   await revokeGameRole(client, game, participant);
   await deleteParticipant(participant.id);
+  if (participant.role === 'Player') await deleteSignupsFollowing(game.id, participant.member);
   await syncMemberOverwrite(client, game, participant.member);
 
   return { ok: true, participant };

@@ -13,6 +13,7 @@ const settings = (over: Partial<SignupModeColumns> = {}): SignupModeColumns => (
   playerSignups: 'applications',
   kibitzerSignups: 'applications',
   storytellerSignups: 'applications',
+  backpackerSignups: 'closed',
   ...over,
 });
 
@@ -56,4 +57,11 @@ test("a claimed entry's mode carries to every role, short of opening the Storyte
 
 test('a withdrawn game goes back as an entry taking signups the way its Players did', () => {
   expect(entryModeFrom(settings({ playerSignups: 'open', kibitzerSignups: 'closed' }))).toBe('open');
+});
+
+test('a Backpacker is never open, and an entry leaves backpacking as the game has it', () => {
+  expect(modesFor('Backpacker')).toEqual(['applications', 'closed']);
+  expect(signupModeOf(settings({ backpackerSignups: 'open' }), 'Backpacker')).toBe('applications');
+  expect(signupModePatch('Backpacker', 'applications')).toEqual({ backpackerSignups: 'applications' });
+  expect(modesFromEntry('open')).not.toHaveProperty('backpackerSignups');
 });

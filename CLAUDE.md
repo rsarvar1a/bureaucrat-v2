@@ -187,6 +187,16 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   (`games/signup-modes.ts`, three `GameSettings` columns set from the Applications window; a
   Storyteller is never open). `/signups signup` goes through `signUp`, which reads the mode; a
   claimed entry's single mode seeds all three.
+- **Backpacking**: a Backpacker is a fourth role (`games/backpack.ts`): a spectator who reads what
+  one Player reads and writes nowhere. A `Follow` row ties them to that Player; `joinThreads` and
+  `leaveThreads` carry a Player's followers along, which is the only way a new whisper reaches
+  them, and `memberOverwrite` denies them every way of speaking. The request is a signup naming
+  its host by member (`Signup.follows`), so it can be made while the host has only asked to play,
+  or on a queue entry (`QueueEntrySignup.follows`, turned into a request on claim). The host
+  agrees on the `gbackpack` card first, then a Storyteller accepts once the host is a Player. A
+  Backpacker is never treated as a Kibitzer for sight: check the role by name, not `!== 'Player'`.
+  Promotion to Kibitzer is one way. Their words live in `S.proxies`, with the rest of the proxied
+  ways of taking part to come.
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
   more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to
   `addMember`/`removeMember`. Every thread join or leave goes through `games/membership.ts`, which does the

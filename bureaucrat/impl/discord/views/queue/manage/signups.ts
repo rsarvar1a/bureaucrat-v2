@@ -3,9 +3,13 @@ import type { ViewRow } from '../../../../../engine/discord/views/types';
 import type { QueueEntrySignup } from '../../../../../schema/core/queues.sql';
 import { S } from '../../../../../strings';
 
-export type Role = 'Player' | 'Storyteller' | 'Kibitzer';
+export type Role = 'Player' | 'Storyteller' | 'Kibitzer' | 'Backpacker';
 
-export const ROLES: Role[] = ['Player', 'Storyteller', 'Kibitzer'];
+export const ROLES: Role[] = ['Player', 'Storyteller', 'Kibitzer', 'Backpacker'];
+
+/** A signup as the lists write it: a Backpacker with whom they mean to follow. */
+export const signupMention = (s: { member: bigint; follows: bigint | null }) =>
+  `<@${s.member}>${s.follows !== null ? S.proxies.backpackEntrySuffix(`<@${s.follows}>`) : ''}`;
 
 type Signup = typeof QueueEntrySignup.$inferSelect;
 
@@ -44,8 +48,8 @@ export const renderSignups = (
   // Who is in and who is waiting, by role, before the controls to decide.
   const roster = ROLES.map((role) => {
     const ofRole = signups.filter((s) => s.role === role);
-    const accepted = ofRole.filter((s) => s.accepted === true).map((s) => `<@${s.member}>`);
-    const pending = ofRole.filter((s) => s.accepted === null).map((s) => `<@${s.member}>`);
+    const accepted = ofRole.filter((s) => s.accepted === true).map(signupMention);
+    const pending = ofRole.filter((s) => s.accepted === null).map(signupMention);
     if (accepted.length === 0 && pending.length === 0) return null;
     return [
       `**${role}s:** ${accepted.length > 0 ? accepted.join(', ') : '*none accepted*'}`,

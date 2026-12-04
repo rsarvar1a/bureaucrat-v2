@@ -13,4 +13,5 @@ test('a Storyteller is in everything, a Kibitzer in kibitz, a Player in nothing 
   ]);
   expect(threadKindsForRole('Kibitzer')).toEqual(['kibitz']);
   expect(threadKindsForRole('Player')).toEqual([]);
+  expect(threadKindsForRole('Backpacker')).toEqual([]);
 });

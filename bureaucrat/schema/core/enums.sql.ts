@@ -1,6 +1,6 @@
 import { core } from './.schema.sql';
 
-export const Role = core.enum('Role', ['Player', 'Storyteller', 'Kibitzer']);
+export const Role = core.enum('Role', ['Player', 'Storyteller', 'Kibitzer', 'Backpacker']);
 
 export const GameState = core.enum('GameState', ['signups', 'running', 'completed']);
 

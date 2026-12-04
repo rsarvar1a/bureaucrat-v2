@@ -20,3 +20,12 @@ test('both at once, neither undoing the other', () => {
     deny: F.SendMessages | F.ManageThreads | F.PinMessages,
   });
 });
+
+test('a Backpacker reads and does nothing else', () => {
+  const voice =
+    F.SendMessages | F.SendMessagesInThreads | F.AddReactions | F.CreatePublicThreads | F.CreatePrivateThreads;
+  expect(memberOverwrite(false, false, true)).toEqual({ allow: 0n, deny: voice });
+  expect(memberOverwrite(false, true, true)).toEqual({ allow: 0n, deny: voice | F.ManageThreads | F.PinMessages });
+  // Muted wins over a whisper's thread voice, should the two ever meet.
+  expect(memberOverwrite(true, false, true)).toEqual({ allow: 0n, deny: voice });
+});

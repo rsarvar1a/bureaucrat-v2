@@ -1,16 +1,26 @@
-import type { SpawnTarget } from '../../../engine/discord/views/lifecycle';
-import { countActiveGames } from '../../../drizzle/games';
+import { clientOf, type SpawnTarget } from '../../../engine/discord/views/lifecycle';
+import { countActiveGames, getGame } from '../../../drizzle/games';
 import { updateGameSettings } from '../../../drizzle/game-settings';
 import { listAcceptedSignups, listPendingSignups } from '../../../drizzle/queue-entry-signups';
 import { adoptEntryScript } from '../../../drizzle/scripts';
 import { insertSignups } from '../../../drizzle/signups';
 import type { Queue, QueueEntry } from '../../../schema/core/queues.sql';
+import { askHost } from './backpack';
 import { createGame } from './create';
-import { modesFromEntry } from './signup-modes';
+import { modesFromEntry, signupModePatch } from './signup-modes';
 import { freeSlots } from './vacancy';
 
 type QueueRow = typeof Queue.$inferSelect;
 type EntryRow = typeof QueueEntry.$inferSelect;
+
+type Backpack<T> = T & { follows: bigint };
+
+/** The entry's backpack signups worth carrying into the game: those whose Player is coming too. */
+export const carriedBackpacks = <T extends { role: string; member: bigint; follows: bigint | null }>(
+  signups: T[],
+  coming: ReadonlySet<bigint>,
+): Backpack<T>[] =>
+  signups.filter((s): s is Backpack<T> => s.role === 'Backpacker' && s.follows !== null && coming.has(s.follows));
 
 export type ClaimResult = Awaited<ReturnType<typeof createGame>>;
 
@@ -43,8 +53,28 @@ export const claimEntry = async (target: SpawnTarget, queue: QueueRow, entry: En
   // Whoever was still waiting on the entry keeps waiting, now on the game.
   const pending = await listPendingSignups(entry.id);
   await insertSignups(
-    pending.map((s) => ({ game: created.id, member: s.member, role: s.role, message: s.message ?? null })),
+    pending
+      .filter((s) => s.role !== 'Backpacker')
+      .map((s) => ({ game: created.id, member: s.member, role: s.role, message: s.message ?? null })),
   );
+
+  // A backpack lined up on the entry becomes a request on the game, whatever was said to it there: this is
+  // where its Player can be asked. One whose Player did not come along is dropped.
+  const coming = new Set([...of('Player'), ...pending.filter((s) => s.role === 'Player').map((s) => s.member)]);
+  const backpacks = await insertSignups(
+    carriedBackpacks([...signups, ...pending], coming).map((s) => ({
+      game: created.id,
+      member: s.member,
+      role: 'Backpacker' as const,
+      message: s.message ?? null,
+      follows: s.follows,
+    })),
+  );
+  const game = backpacks.length > 0 ? await getGame(created.id) : undefined;
+  if (game) {
+    await updateGameSettings(game.id, signupModePatch('Backpacker', 'applications'));
+    for (const request of backpacks) await askHost(clientOf(target), game, request);
+  }
 
   return created;
 };

@@ -5,9 +5,10 @@ import { Queue, QueueEntry, QueueEntrySignup } from '../schema/core/queues.sql';
 type InsertSignup = {
   member: bigint;
   entry: string;
-  role: 'Player' | 'Storyteller' | 'Kibitzer';
+  role: 'Player' | 'Storyteller' | 'Kibitzer' | 'Backpacker';
   message?: string;
   accepted?: boolean | null;
+  follows?: bigint | null;
 };
 
 export const insertSignup = async (data: InsertSignup) => {

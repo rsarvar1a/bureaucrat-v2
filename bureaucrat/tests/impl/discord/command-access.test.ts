@@ -72,6 +72,12 @@ test("withdrawing a game and the Storytellers' roster shortcuts are open here an
   }
 });
 
+test('backpacking is open here: the game, its Storytellers and the Player asked decide', () => {
+  for (const path of ['backpack::request', 'backpack::promote', 'backpack::remove']) {
+    expect(commandAccess(path), path).toBe('open');
+  }
+});
+
 test('rebuilding a config menu is open here and decided by game ownership in the handler', () => {
   expect(commandAccess('game::config')).toBe('open');
 });

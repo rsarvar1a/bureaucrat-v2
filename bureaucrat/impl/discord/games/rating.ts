@@ -126,12 +126,12 @@ export const placeRatingCard = async (client: Client, game: GameRow): Promise<Pl
 
 export type Rater = { ok: true; role: 'Player' | 'Kibitzer' } | { ok: false; reason: 'notInGame' | 'storyteller' };
 
-/** Who may rate: the game's Players and Kibitzers. The Storytellers are who it is for. */
+/** Who may rate: the game's Players and Kibitzers, a Backpacker as a Kibitzer. The Storytellers are who it is for. */
 export const raterOf = async (gameId: string, member: bigint): Promise<Rater> => {
   const participant = await getParticipantByMember(gameId, member);
   if (!participant) return { ok: false, reason: 'notInGame' };
   if (participant.role === 'Storyteller') return { ok: false, reason: 'storyteller' };
-  return { ok: true, role: participant.role };
+  return { ok: true, role: participant.role === 'Player' ? 'Player' : 'Kibitzer' };
 };
 
 export type Summary = { count: number; average: Record<Aspect, number> };

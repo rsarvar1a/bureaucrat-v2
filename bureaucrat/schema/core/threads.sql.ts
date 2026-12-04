@@ -42,6 +42,7 @@ export const ManagedThreadParticipant = core.table(
   ],
 );
 
+/** A Backpacker (`follower`) reads what one Player (`target`) reads: `games/backpack.ts`. */
 export const Follow = core.table(
   'Follow',
   {
@@ -53,6 +54,7 @@ export const Follow = core.table(
   },
   (table) => [
     unique().on(table.target, table.follower),
+    unique().on(table.follower),
     foreignKey({
       columns: [table.game, table.target],
       foreignColumns: [Participant.game, Participant.id],

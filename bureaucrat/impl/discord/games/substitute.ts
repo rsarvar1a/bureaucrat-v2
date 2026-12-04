@@ -6,7 +6,8 @@ import {
   insertParticipant,
 } from '../../../drizzle/participants';
 import { getSeat, getSeatOfParticipant, updateSeat } from '../../../drizzle/seating';
-import { deleteSignup, getSignup } from '../../../drizzle/signups';
+import { deleteSignup, deleteSignupsFollowing, getSignup } from '../../../drizzle/signups';
+import { repointFollows } from '../../../drizzle/follows';
 import { listThreadsOfParticipant } from '../../../drizzle/managed-thread-participants';
 import type { Game } from '../../../schema/core/games.sql';
 import { joinThreads, leaveThreads, swapInPublicThreads, type JoinOutcome, type ParticipantRow } from './membership';
@@ -58,6 +59,8 @@ export const substitute = async (
   if (await getSeatOfParticipant(newcomer.id)) return { ok: false, reason: 'incoming-seated' };
 
   await updateSeat(seat.id, { player: newcomer.id });
+  // Backpackers read along with the seat, whoever sits in it.
+  if (outgoing) await repointFollows(outgoing.id, newcomer.id);
 
   const threads = outgoing ? await listThreadsOfParticipant(outgoing.id) : [];
   const privately = await joinThreads(client, newcomer, threads);
@@ -71,6 +74,8 @@ export const substitute = async (
     await leaveThreads(client, outgoing, threads);
     await revokeGameRole(client, game, outgoing);
     await deleteParticipant(outgoing.id);
+    // A yes to being backpacked was the outgoing player's own; it does not pass to the seat.
+    await deleteSignupsFollowing(game.id, outgoing.member);
     await syncMemberOverwrite(client, game, outgoing.member);
   }
   await syncMemberOverwrite(client, game, newcomer.member);

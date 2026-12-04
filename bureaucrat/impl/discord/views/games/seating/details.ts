@@ -1,3 +1,4 @@
+import { getFollowOf } from '../../../../../drizzle/follows';
 import type { Client } from 'discord.js';
 import { linear, text, separator, v2 } from '../../../../../engine/discord/elements';
 import type { MessagePayload } from '../../../../../engine/discord/views/types';
@@ -37,7 +38,7 @@ export const seatingDetails = async (
   ]);
   const look = roleLook(client, game.guild, characterChoices(script?.json));
 
-  if (participant && participant.role !== 'Player') {
+  if (participant && (participant.role === 'Storyteller' || participant.role === 'Kibitzer')) {
     const name = await namer(
       client,
       game.guild,
@@ -66,15 +67,19 @@ export const seatingDetails = async (
 
   const own: string[] = [];
   if (settings.exposeRoles) {
-    const seat = participant ? ownSeat(settings.publishedSeating, live, participant.id, settings.rolesLive) : null;
+    // A Backpacker is shown their Player's seat: it is in the thread they read anyway.
+    const backpacking = participant?.role === 'Backpacker';
+    const holder = backpacking ? (await getFollowOf(participant!.id))?.target : participant?.id;
+    const seat = holder ? ownSeat(settings.publishedSeating, live, holder, settings.rolesLive) : null;
     const role = seat ? (seat.apparentRole ?? seat.trueRole) : null;
     const alignment = seat ? (seat.apparentRole ? seat.apparentAlignment : seat.trueAlignment) : null;
+    const [are, have] = backpacking ? ['Your Player is', 'Your Player has'] : ['You are', 'You have'];
     own.push(
       !seat
-        ? 'You are not seated in this game.'
+        ? `${are} not seated in this game.`
         : role
-          ? `You are the ${roleTag(role, look, alignment)} ${role}.`
-          : 'You have no role yet.',
+          ? `${are} the ${roleTag(role, look, alignment)} ${role}.`
+          : `${have} no role yet.`,
     );
   }
 

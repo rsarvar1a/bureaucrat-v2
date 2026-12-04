@@ -36,8 +36,10 @@ export const meetsGate = (held: readonly bigint[], ...lists: (readonly bigint[])
 /**
  * Whether someone with this seat in a game (or this signup to one) must leave
  * their archetype outside it. A Player who could open the Storyteller's views
- * would know the grimoire; a Storyteller is one already, and a Kibitzer sees
- * every thread anyway. Moderators only: a Manager is the server's admin and
- * keeps everything wherever they sit.
+ * would know the grimoire, and so would the Backpacker who reads along with
+ * one; a Storyteller is one already, and a Kibitzer sees every thread anyway.
+ * Moderators only: a Manager is the server's admin and keeps everything
+ * wherever they sit.
  */
-export const recuses = (role: 'Player' | 'Storyteller' | 'Kibitzer' | null | undefined): boolean => role === 'Player';
+export const recuses = (role: 'Player' | 'Storyteller' | 'Kibitzer' | 'Backpacker' | null | undefined): boolean =>
+  role === 'Player' || role === 'Backpacker';

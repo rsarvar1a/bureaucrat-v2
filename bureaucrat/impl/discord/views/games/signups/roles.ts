@@ -2,7 +2,7 @@ import type { Participant } from '../../../../../schema/core/people.sql';
 
 export type Role = (typeof Participant.$inferSelect)['role'];
 
-export const ROLES: readonly Role[] = ['Player', 'Storyteller', 'Kibitzer'];
+export const ROLES: readonly Role[] = ['Player', 'Storyteller', 'Kibitzer', 'Backpacker'];
 
 export const isRole = (value: string): value is Role => (ROLES as readonly string[]).includes(value);
 

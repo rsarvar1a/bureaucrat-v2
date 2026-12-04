@@ -28,7 +28,7 @@
  * the separator.
  *
  * `common` (what the framework itself says), `errors` (every refusal), `games`,
- * `help`, `my`, `offsite`, `rating`, `reveal`, `stats` and `whispers` live here so far. View and command text is still inline and migrates
+ * `help`, `my`, `offsite`, `proxies`, `rating`, `reveal`, `stats` and `whispers` live here so far. View and command text is still inline and migrates
  * opportunistically.
  */
 
@@ -38,6 +38,7 @@ import * as games from './games';
 import * as help from './help';
 import * as my from './my';
 import * as offsite from './offsite';
+import * as proxies from './proxies';
 import * as rating from './rating';
 import * as reveal from './reveal';
 import * as stats from './stats';
@@ -57,6 +58,7 @@ export const S = {
   help,
   my,
   offsite,
+  proxies,
   rating,
   reveal,
   stats,

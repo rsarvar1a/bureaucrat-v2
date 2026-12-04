@@ -154,3 +154,11 @@ test('a withdrawn game says so instead of finished, and shows no result', () => 
   expect(lines[1]).toContain('withdrawn on');
   expect(lines.some((line) => line.includes('won') || line.includes('lost'))).toBe(false);
 });
+
+test('a Backpacker took no part: no role line and no result', () => {
+  const lines = recordLines(
+    record({ role: 'Backpacker', state: 'completed', endedAt: new Date('2026-02-01T00:00:00Z') }),
+    look,
+  );
+  expect(lines.some((line) => line.includes('participated'))).toBe(false);
+});

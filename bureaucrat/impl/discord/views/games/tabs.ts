@@ -69,7 +69,7 @@ export const ACTIONS: Record<string, readonly string[]> = {
     'traveler',
     'dismiss',
   ],
-  gsignup: ['role', 'message-submit', 'withdraw', 'dismiss'],
+  gsignup: ['role', 'host', 'back', 'message-submit', 'withdraw', 'dismiss'],
   gseating: [
     'seat-all',
     'add',
@@ -106,6 +106,7 @@ export const ACTIONS: Record<string, readonly string[]> = {
     'mode:Player',
     'mode:Storyteller',
     'mode:Kibitzer',
+    'mode:Backpacker',
     'bump:pc:downBig',
     'bump:pc:down',
     'bump:pc:up',
@@ -116,6 +117,8 @@ export const ACTIONS: Record<string, readonly string[]> = {
     'role-Player',
     'role-Storyteller',
     'role-Kibitzer',
+    'role-Backpacker',
+    'promote',
     'add',
     'select',
     'remove',
@@ -125,6 +128,7 @@ export const ACTIONS: Record<string, readonly string[]> = {
   ],
   gpeek: ['dismiss'],
   gwithdraw: ['withdraw', 'cancel'],
+  gbackpack: ['agree', 'refuse'],
   grating: ['rate', 'ratings'],
   gratingform: [
     'script',

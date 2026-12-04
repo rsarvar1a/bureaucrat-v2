@@ -1,10 +1,19 @@
 import type { Client } from 'discord.js';
 import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
+import { insertFollow } from '../../../drizzle/follows';
+import { listThreadsOfParticipant } from '../../../drizzle/managed-thread-participants';
 import { getParticipantByMember, insertParticipant } from '../../../drizzle/participants';
-import { deleteSignup, getSignup, getSignupByMember, insertSignup } from '../../../drizzle/signups';
+import {
+  deleteSignup,
+  deleteSignupsFollowing,
+  getSignup,
+  getSignupByMember,
+  insertSignup,
+} from '../../../drizzle/signups';
 import type { Game } from '../../../schema/core/games.sql';
 import type { Signup } from '../../../schema/core/people.sql';
-import { joinByRole, type JoinOutcome, type ParticipantRow } from './membership';
+import { backpackRefusal, type BackpackRefusal } from './backpack-rule';
+import { joinByRole, joinThreads, type JoinOutcome, type ParticipantRow } from './membership';
 import { grantGameRole } from './roles';
 import { signupModeOf } from './signup-modes';
 import { syncMemberOverwrite } from './member-overwrite';
@@ -24,6 +33,7 @@ export const requestSignup = async (
   member: bigint,
   role: Role,
   message?: string | null,
+  follows?: bigint | null,
 ): Promise<RequestResult> => {
   if (game.state === 'completed') return { ok: false, reason: 'ended' };
 
@@ -32,18 +42,24 @@ export const requestSignup = async (
 
   if (await getSignupByMember(game.id, member)) return { ok: false, reason: 'already-pending' };
 
-  return { ok: true, signup: await insertSignup({ game: game.id, member, role, message: message ?? null }) };
+  return {
+    ok: true,
+    signup: await insertSignup({ game: game.id, member, role, message: message ?? null, follows: follows ?? null }),
+  };
 };
 
 export type SignUpResult =
   | { ok: true; joined: false; signup: SignupRow }
   | { ok: true; joined: true; participant: ParticipantRow; threads: JoinOutcome }
   | Extract<RequestResult, { ok: false }>
-  | { ok: false; reason: 'closed' };
+  | { ok: false; reason: 'closed' | BackpackRefusal };
 
 /**
  * A member asking to join, by the game's mode for the role: refused while
- * closed, a pending request under applications, and membership at once when open.
+ * closed, a pending request under applications, and membership at once when
+ * open. A Backpacker names whom to read along with (`follows`), a Player of
+ * the game or somebody who has asked to be one, and is never open: that
+ * Player answers first (`games/backpack.ts`).
  */
 export const signUp = async (
   client: Client,
@@ -51,11 +67,21 @@ export const signUp = async (
   member: bigint,
   role: Role,
   message?: string | null,
+  follows?: bigint | null,
 ): Promise<SignUpResult> => {
   const mode = signupModeOf(await getOrCreateGameSettings(game.id), role);
   if (mode === 'closed') return { ok: false, reason: 'closed' };
 
-  const requested = await requestSignup(game, member, role, message);
+  if (role === 'Backpacker') {
+    const host =
+      follows == null
+        ? undefined
+        : ((await getParticipantByMember(game.id, follows)) ?? (await getSignupByMember(game.id, follows)));
+    const refused = backpackRefusal(member, follows, host?.role);
+    if (refused) return { ok: false, reason: refused };
+  }
+
+  const requested = await requestSignup(game, member, role, message, role === 'Backpacker' ? follows : null);
   if (!requested.ok) return requested;
   if (mode !== 'open') return { ok: true, joined: false, signup: requested.signup };
 
@@ -66,9 +92,13 @@ export const signUp = async (
 
 export type AcceptResult =
   | { ok: true; participant: ParticipantRow; threads: JoinOutcome }
-  | { ok: false; reason: 'not-found' | 'already-member' };
+  | { ok: false; reason: 'not-found' | 'already-member' | 'awaiting-host' | 'no-host' };
 
-/** The request becomes membership. A Player is seated later, from Seating. */
+/**
+ * The request becomes membership. A Player is seated later, from Seating. A
+ * Backpacker's needs their Player's word first; they are muted before they
+ * are let into the Player's threads, so there is no moment they could speak.
+ */
 export const acceptSignup = async (client: Client, game: GameRow, signupId: string): Promise<AcceptResult> => {
   const signup = await getSignup(signupId);
   if (!signup || signup.game !== game.id) return { ok: false, reason: 'not-found' };
@@ -76,6 +106,21 @@ export const acceptSignup = async (client: Client, game: GameRow, signupId: stri
   if (await getParticipantByMember(game.id, signup.member)) {
     await deleteSignup(signup.id);
     return { ok: false, reason: 'already-member' };
+  }
+
+  if (signup.role === 'Backpacker') {
+    const host = signup.follows !== null ? await getParticipantByMember(game.id, signup.follows) : undefined;
+    if (!host || host.role !== 'Player') return { ok: false, reason: 'no-host' };
+    if (!signup.hostAgreedAt) return { ok: false, reason: 'awaiting-host' };
+
+    const participant = await insertParticipant({ game: game.id, member: signup.member, role: 'Backpacker' });
+    await insertFollow({ game: game.id, target: host.id, follower: participant.id });
+    await syncMemberOverwrite(client, game, participant.member);
+    const threads = await joinThreads(client, participant, await listThreadsOfParticipant(host.id));
+    await grantGameRole(client, game, participant);
+    await deleteSignup(signup.id);
+
+    return { ok: true, participant, threads };
   }
 
   const participant = await insertParticipant({ game: game.id, member: signup.member, role: signup.role });
@@ -87,4 +132,10 @@ export const acceptSignup = async (client: Client, game: GameRow, signupId: stri
   return { ok: true, participant, threads };
 };
 
-export const declineSignup = async (signupId: string): Promise<void> => deleteSignup(signupId);
+/** A would-be Player turned down takes the requests to backpack them along. */
+export const declineSignup = async (signupId: string): Promise<void> => {
+  const signup = await getSignup(signupId);
+  if (!signup) return;
+  await deleteSignup(signup.id);
+  if (signup.role === 'Player') await deleteSignupsFollowing(signup.game, signup.member);
+};

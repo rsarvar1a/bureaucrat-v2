@@ -10,7 +10,7 @@ import { listSignups, getSignupByMemberAndEntry } from '../../../../drizzle/queu
 import { countScriptPages, getEntryScriptSummary } from '../../../../drizzle/scripts';
 import { QueueEvents, QueueEntryEvents } from './events';
 import { acceptsSignups, modeLabel } from './signup-mode';
-import { ROLES } from './manage/signups';
+import { ROLES, signupMention } from './manage/signups';
 import { S } from '../../../../strings';
 
 type QueueEntryState = Record<string, never>;
@@ -41,15 +41,34 @@ export default createView<QueueEntryState, typeof QueueEntryEvents>()({
     const pages = script?.hasPdf ? await countScriptPages(script.id) : 0;
 
     // Accepted signups by role, numbered; under each, those not yet answered. Declined ones are not shown.
+    // Backpackers sit under the Player they mean to follow; one whose Player is not listed keeps a line of their own.
+    const live = signups.filter((s) => s.accepted !== false);
+    const listed = new Set(live.filter((s) => s.role === 'Player').map((s) => s.member));
+    const backpackersOf = (member: bigint) =>
+      live.filter((s) => s.role === 'Backpacker' && s.follows === member).map((s) => `<@${s.member}>`);
     const sections = ROLES.map((role) => {
-      const ofRole = signups.filter((s) => s.role === role);
-      const accepted = ofRole.filter((s) => s.accepted === true).map((s) => `<@${s.member}>`);
-      const pending = ofRole.filter((s) => s.accepted === null).map((s) => `<@${s.member}>`);
+      const ofRole = live.filter(
+        (s) => s.role === role && (role !== 'Backpacker' || s.follows === null || !listed.has(s.follows)),
+      );
+      const accepted = ofRole.filter((s) => s.accepted === true);
+      const pending = ofRole.filter((s) => s.accepted === null);
       if (accepted.length === 0 && pending.length === 0) return null;
+      const under = (member: bigint) => {
+        const backpackers = role === 'Player' ? backpackersOf(member) : [];
+        return backpackers.length > 0 ? [S.proxies.backpackersLine(backpackers)] : [];
+      };
       return [
         `**${role}s:**`,
-        ...accepted.map((m, i) => `${i + 1}. ${m}`),
-        ...(pending.length > 0 ? [S.games.pendingLine(pending)] : []),
+        ...accepted.flatMap((s, i) => [`${i + 1}. ${signupMention(s)}`, ...under(s.member)]),
+        ...(pending.length > 0
+          ? [
+              S.games.pendingLine(
+                pending.map(
+                  (s) => signupMention(s) + (role === 'Player' ? S.proxies.backpackedBy(backpackersOf(s.member)) : ''),
+                ),
+              ),
+            ]
+          : []),
       ].join('\n');
     }).filter((section) => section !== null);
     const signupText = sections.length > 0 ? sections.join('\n\n') : '*No signups yet.*';
@@ -102,6 +121,7 @@ export default createView<QueueEntryState, typeof QueueEntryEvents>()({
           state: {
             mode: existing ? 'existing' : 'new',
             signupId: existing?.id ?? null,
+            entry: entry.id,
           },
         },
       );

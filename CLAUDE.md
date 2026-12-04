@@ -188,9 +188,11 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   Storyteller is never open). `/signups signup` goes through `signUp`, which reads the mode; a
   claimed entry's single mode seeds all three.
 - **Backpacking**: a Backpacker is a fourth role (`games/backpack.ts`): a spectator who reads what
-  one Player reads and writes nowhere. A `Follow` row ties them to that Player; `joinThreads` and
-  `leaveThreads` carry a Player's followers along, which is the only way a new whisper reaches
-  them, and `memberOverwrite` denies them every way of speaking. The request is a signup naming
+  one Player reads. A `Follow` row ties them to that Player; `joinThreads` and `leaveThreads` carry
+  a Player's followers along, which is the only way a new whisper reaches them. They may write in
+  that Player's ST thread and are on their honour everywhere else: nothing enforces it, because a
+  thread takes its permissions from the channel and Discord cannot open one and shut the rest.
+  The request is a signup naming
   its host by member (`Signup.follows`), so it can be made while the host has only asked to play,
   or on a queue entry (`QueueEntrySignup.follows`, turned into a request on claim). The host
   agrees on the `gbackpack` card first, then a Storyteller accepts once the host is a Player. A
@@ -204,7 +206,8 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   tracked Discord roles (`games/roles.ts`, one per logical role) follow the Participant rows:
   grant on arrival, revoke on departure, delete at the end. They carry no guild permissions, only
   overwrites on the game channel (`grantChannelOverwrites`): the Kibitzers get Manage Threads,
-  which is how Discord lets a role see every private thread, and the Storytellers get Manage
+  which is how Discord lets a role see every private thread (they are also joined to every ST
+  thread, at Start and on arrival, so those sit in their thread list), and the Storytellers get Manage
   Threads and Pin Messages. Startup re-applies them to every running game. A member's own overwrite on the game channel
   has two reasons: an open synchronous whisper (no Send Messages, Send Messages in Threads allowed)
   and being a Moderator (not a Manager) who plays (no Manage Threads, no Pin Messages). Only

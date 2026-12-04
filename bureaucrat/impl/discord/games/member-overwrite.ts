@@ -43,9 +43,7 @@ export const applyMemberOverwrite = async (client: Client, game: GameRow, member
     recused = archetypes !== null && archetypes.moderator && !archetypes.manager;
   }
 
-  const muted = state !== 'completed' && participant?.role === 'Backpacker';
-
-  const wanted = memberOverwrite(silenced, recused, muted);
+  const wanted = memberOverwrite(silenced, recused);
   const existing = channel.permissionOverwrites.cache.get(String(member));
   if (!wanted) {
     if (existing) await channel.permissionOverwrites.delete(String(member), `Game: ${game.name}`);
@@ -57,9 +55,7 @@ export const applyMemberOverwrite = async (client: Client, game: GameRow, member
     ...new PermissionsBitField(wanted.allow).toArray().map((flag) => [flag, true]),
     ...new PermissionsBitField(wanted.deny).toArray().map((flag) => [flag, false]),
   ]);
-  const why = [silenced ? 'whispering' : null, recused ? 'moderator playing' : null, muted ? 'backpacking' : null]
-    .filter(Boolean)
-    .join(', ');
+  const why = [silenced ? 'whispering' : null, recused ? 'moderator playing' : null].filter(Boolean).join(', ');
   await channel.permissionOverwrites.create(String(member), options, { reason: `Game: ${game.name} - ${why}` });
 };
 

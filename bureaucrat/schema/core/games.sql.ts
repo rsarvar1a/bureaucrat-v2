@@ -1,7 +1,7 @@
 import { boolean, integer, jsonb, text, timestamp, unique } from 'drizzle-orm/pg-core';
 import { primary, snowflake, snowflakes, timestamps } from '../helpers';
 import { core } from './.schema.sql';
-import { Alignment, GameState, Phase, PlayerState, WhisperMode } from './enums.sql';
+import { Alignment, GameState, Phase, PlayerState, SignupMode, WhisperMode } from './enums.sql';
 import { Queue } from './queues.sql';
 import { fk } from '../helpers/foreign-key';
 
@@ -10,8 +10,12 @@ export const Game = core.table('Game', {
   queue: fk(Queue.id, { nullable: true, onDelete: 'set null' }),
   creator: snowflake().notNull(),
   name: text().notNull(),
+  /** The queue entry's pitch, kept so a withdrawn game can go back into the queue as it came. */
+  description: text(),
   state: GameState().notNull().default('signups'),
   endedAt: timestamp(),
+  /** Set with `endedAt` when the game was withdrawn rather than played out: it has no result and counts in none. */
+  withdrawnAt: timestamp(),
   /** The last `/recruit`, from which the cooldown runs. */
   recruitedAt: timestamp(),
   ...snowflakes('guild', 'channel'),
@@ -37,6 +41,10 @@ export const GameSettings = core.table('GameSettings', {
   game: fk(Game.id, { onDelete: 'cascade' }).unique(),
   plannedThreads: text().array().notNull().default([]),
   playerCount: integer(),
+  /** How `/signups signup` treats each role. A Storyteller is never `open` (`games/signup-modes.ts`). */
+  playerSignups: SignupMode().notNull().default('applications'),
+  kibitzerSignups: SignupMode().notNull().default('applications'),
+  storytellerSignups: SignupMode().notNull().default('applications'),
   /** Null means by the table: as many as the base counts give evil for the players seated. */
   whispersPerDay: integer(),
   whisperMode: WhisperMode().notNull().default('sync'),

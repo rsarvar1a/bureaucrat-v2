@@ -83,6 +83,11 @@ export const adoptEntryScript = async (entryId: string, gameId: string) => {
   await db.update(Script).set({ game: gameId, entry: null }).where(eq(Script.entry, entryId));
 };
 
+/** The other way: a withdrawn game hands its script to the entry it goes back into the queue as. */
+export const returnScriptToEntry = async (gameId: string, entryId: string) => {
+  await db.update(Script).set({ game: null, entry: entryId }).where(eq(Script.game, gameId));
+};
+
 /** The rendered pages, replaced wholesale: a new PDF never shares pages with the old. */
 export const replaceScriptPages = async (scriptId: string, pngs: Uint8Array[]) => {
   await db.transaction(async (tx) => {

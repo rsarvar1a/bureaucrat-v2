@@ -36,6 +36,20 @@ const cameFromView = (
     ? interaction.isFromMessage() && interaction.message.id === String(view.message)
     : interaction.message.id === String(view.message);
 
+/**
+ * Renders a view and edits its message where it lives, with no interaction
+ * behind it. A failure is thrown for the caller to judge: the notify path
+ * destroys the view over it, a progress redraw simply tries again later.
+ */
+export const renderInPlace = async (
+  view: ViewRow,
+  def: Parameters<LifecycleEventHandler['execute']>[0]['def'],
+  client: Client,
+): Promise<void> => {
+  const rendered = await def.render(injectCustomId(view), db, client);
+  await editInPlace(view, client, { ...rendered, attachments: [] });
+};
+
 export const renderHandler: LifecycleEventHandler = {
   event: LifecycleEvent.Render,
   async execute({ view, def, client, interaction }) {

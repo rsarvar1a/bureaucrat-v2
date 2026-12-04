@@ -109,6 +109,16 @@ is `/recruit`: see `games/recruitment/`.
 says how many nominations there are and who is on the block, with a button above the phase row
 that opens, closes or reopens the day's nominations; any move closes the day, and a move backwards
 first takes down the cards of the days it deletes and gives back the ghost votes spent in them.
+A move is carried out by `games/phase-move/`, one per game at a time: the press claims the game
+(`moving.ts`), the window redraws with a ⏳ line and every control disabled, and the work runs in
+the background, redrawing the line as it goes and repainting the game when it is done; any other
+press meanwhile is refused. The record and the nominations go first, then the whispers are
+_settled_ (`settle.ts`): each open whisper kept, carried or closed and each whisper thread locked
+or not by where the game now stands (`plan.ts`), so only what differs is touched. A day straight
+after a day leaves the neighbours' whispers open as they are and closes the rest; a night closes
+and locks everything. Each Discord change is retried, and what still fails is recorded and counted:
+the window then says so and offers **Finish the phase change**, which settles again. Startup
+settles every running game, so a move a restart cut short is finished.
 On a Night the window also lists the night order, `n. <emote> reminder`, Night 1 as the first night and every other as
 other nights (`games/script/night.ts`), with a button above the phase row cycling
 **Apparent** (the default: seated players' true roles plus the roles they believe they have),
@@ -130,12 +140,21 @@ already waiting) left pending: a role filter narrows the dropdown, which takes a
 ticks; Accept (each a participant, joined to the threads its role gets) or Decline acts on the
 batch, with one toast for the lot. The planned player count sits beneath as a stepper.
 
+A row of three buttons says how each role signs up, and a press moves that role to its next mode
+(`games/signup-modes.ts`, on `GameSettings`): **Open** lets a signup straight in (`signUp` in
+`games/signups.ts` requests and accepts in one), **Applications** leaves it pending here, **Closed**
+refuses it and drops the role from the `gsignup` select. A Storyteller is never Open. A game
+claimed from a queue starts with its entry's mode on every role; one made by hand, with
+Applications. Changing the mode does not answer what is already pending.
+
 ### `gmembers` (window C)
 
 Participants by role. A user select adds one as the role whose list is up; a participant select
 and a Remove confirm take one out, refusing the last Storyteller. The window writes names, since
 a mention in the private thread would pull the person in; Peek members (and `/signups list`, for everyone) opens `gpeek`, an
-ephemeral numbered list per role as mentions, where a ping reaches nobody.
+ephemeral numbered list per role as mentions, where a ping reaches nobody. `/kibitz add|remove` and
+`/player add|remove` (`commands/game/roster.ts`) are the same add and remove for one role, run by a
+Storyteller from any of the game's channels.
 
 ### `gsubstitute` (window C)
 
@@ -291,6 +310,15 @@ A backward phase move deletes the phases beyond the target and, by cascade, thei
 changes nothing on the seat: the Storyteller handles the traveler in Seating.
 
 ## Ending and archiving
+
+`/game withdraw` (a Storyteller's) forfeits the game instead: an ephemeral confirm (`gwithdraw`)
+and then `games/withdraw.ts`, which ends it as below with no result and `Game.withdrawnAt` set, so
+the rankings, the message stats and `/my` results leave it out, and it is not copied offsite by
+itself. Unless run with `requeue: False`, a game claimed from a queue goes back in as an entry at
+the queue's bounceback position (the Description tab of `queuemanage`; the back when unset):
+`claimEntry` read backwards, with the title and the pitch kept on `Game.description`, the script,
+the members as accepted signups and the applicants pending. The vacancy is then offered to the
+next entry, skipping the one that just gave it up.
 
 `/game end` (a Storyteller's), or the header's End game button that replaces Start once the game
 runs, opens an ephemeral pane (`gend`, beside the stack rather than in it): a Good / Evil select, then the seated players in a multi-select with their true roles as

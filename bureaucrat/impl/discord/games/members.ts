@@ -7,6 +7,7 @@ import {
   insertParticipant,
 } from '../../../drizzle/participants';
 import { getSeatOfParticipant } from '../../../drizzle/seating';
+import { deleteSignup, getSignupByMember } from '../../../drizzle/signups';
 import type { Game } from '../../../schema/core/games.sql';
 import { joinByRole, leaveAllThreads, type JoinOutcome, type ParticipantRow } from './membership';
 import { grantGameRole, revokeGameRole } from './roles';
@@ -28,6 +29,10 @@ export const addMember = async (client: Client, game: GameRow, member: bigint, r
   const threads = await joinByRole(client, participant);
   await grantGameRole(client, game, participant);
   await syncMemberOverwrite(client, game, member);
+
+  // Being added answers whatever they had asked for.
+  const pending = await getSignupByMember(game.id, member);
+  if (pending) await deleteSignup(pending.id);
 
   return { ok: true, participant, threads };
 };

@@ -186,6 +186,8 @@ export const nominationRefused: Record<string, string> = {
   noChannel: 'There is nowhere to post the nomination.',
 };
 export const nominationsClosed = nominationRefused['closed']!;
+/** A press on Phases while a phase change is still being carried out. */
+export const phaseMoving = 'A phase change is still under way. The window comes back when it is done.';
 export const votingClosed = 'That day is over: votes and arguments have closed.';
 export const notVoting = 'You have no vote in this nomination.';
 export const voteLocked = 'That vote has been locked.';
@@ -245,3 +247,11 @@ export const recruitCooldown = (when: string) => `This game has recruited recent
 export const recruitUnmentionable = (roles: string) =>
   `The bot cannot ping ${roles}. It needs **Mention @everyone, @here and All Roles** in the game channel, or the roles must be mentionable.`;
 export const recruitFailed = 'The recruitment could not be posted in the game channel.';
+
+/** `/signups signup` for a role the game's Storytellers have closed. */
+export const gameSignupsClosed = (role: string) => `This game is not taking ${role} signups.`;
+export const gameTakesNoSignups = 'This game is not taking signups.';
+/** `/kibitz` and `/player`, the Storytellers' shortcuts into a game's membership. */
+export const cannotAddBot = 'A bot cannot join a game.';
+export const memberAlreadyInGame = (who: string, role: string) => `${who} is already in the game as a ${role}.`;
+export const notRoleInGame = (who: string, role: string) => `${who} is not a ${role} in this game.`;

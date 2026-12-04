@@ -20,6 +20,8 @@ export const Queue = core.table('Queue', {
   /** Recruitment for this queue's games, instead of the server's: no roles or a null cooldown follow the server. */
   recruitRoles: snowflake().array().notNull().default([]),
   recruitCooldown: integer(),
+  /** Where a withdrawn game's entry rejoins the queue, counted from the front; null is the back. */
+  bounceback: integer(),
   ...timestamps(),
 });
 

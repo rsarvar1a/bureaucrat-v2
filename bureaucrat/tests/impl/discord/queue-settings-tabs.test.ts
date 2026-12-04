@@ -3,7 +3,7 @@ import { buildCustomId } from '../../../engine/discord/views/custom-id';
 import { MAX_TABS } from '../../../engine/discord/components/tabs';
 import { nudges } from '../../../engine/discord/components/stepper';
 import { ACTIONS, TABS } from '../../../impl/discord/views/queue/settings/tabs';
-import { BUMP_ACTIONS, RESOURCES, parseBump } from '../../../impl/discord/views/queue/settings/resources';
+import { BUMP_ACTIONS, RESOURCES, STEPPERS, parseBump } from '../../../impl/discord/views/queue/settings/resources';
 
 test('the strip fits on one row', () => {
   expect(TABS.length).toBeLessThanOrEqual(MAX_TABS);
@@ -27,8 +27,13 @@ test('the resources tab stays inside five rows', () => {
   expect(1 + RESOURCES.length + 1).toBeLessThanOrEqual(5);
 });
 
+test('the description tab stays inside five rows', () => {
+  // The strip, Edit and previews, the bounceback stepper, and the Dismiss row.
+  expect(STEPPERS.length - RESOURCES.length + 3).toBeLessThanOrEqual(5);
+});
+
 test('every press on every cap has an action, and parses back to it', () => {
-  expect(BUMP_ACTIONS.length).toBe(RESOURCES.reduce((n, spec) => n + nudges(spec).length, 0));
+  expect(BUMP_ACTIONS.length).toBe(STEPPERS.reduce((n, spec) => n + nudges(spec).length, 0));
 
   for (const action of BUMP_ACTIONS) {
     const press = parseBump(action);

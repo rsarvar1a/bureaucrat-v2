@@ -41,3 +41,47 @@ export const recruited = (where: string, next: string) =>
 
 /** Under a role's members: who has asked to join as it and not been answered. */
 export const pendingLine = (names: string[]) => `-# pending: ${names.join(', ')}`;
+
+/** The Phases window while a move is carried out (or finished later): where to, and what is being done now. */
+export const phaseMoving = (to: string, doing: string) => `⏳ **Settling into ${to}** · ${doing}`;
+export const phaseMovingNote =
+  '-# Discord limits how fast threads lock and unlock, so this can take a while. The window comes back by itself.';
+const counted = (done: number, total: number) => (total > 0 ? ` (${done}/${total})` : '');
+export const phaseStep: Record<
+  'rows' | 'nominations' | 'whispers' | 'neighbours' | 'threads' | 'voices',
+  (done: number, total: number) => string
+> = {
+  rows: () => 'turning the page…',
+  nominations: () => 'closing nominations…',
+  whispers: () => 'closing whispers…',
+  neighbours: () => "opening the neighbours' whispers…",
+  threads: (done, total) => `locking and unlocking whisper threads${counted(done, total)}…`,
+  voices: (done, total) => `giving town voices back${counted(done, total)}…`,
+};
+/** The Phases window after a move that Discord did not let finish. */
+export const phaseLeftover = (n: number) =>
+  `⚠️ ${n} ${n === 1 ? 'change' : 'changes'} did not go through, so a whisper thread or a town voice may be out of step.`;
+export const phaseFinish = 'Finish the phase change';
+
+/** `/signups signup` while the role is open: in at once, nobody to wait for. */
+export const joined = (game: string, role: string) => `You have joined **${game}** as a ${role}.`;
+/** The Applications window's line and buttons for how each role signs up. */
+export const signupModeButton = (role: string, mode: string) => `${role}s · ${mode}`;
+export const signupModesNote =
+  '-# Open lets a signup straight in, Applications holds it for you to accept, Closed refuses it. Press to change.';
+
+/** `/kibitz` and `/player`. */
+export const memberAdded = (who: string, role: string, failedThreads: number) =>
+  `${who} joins as a ${role}.` + (failedThreads > 0 ? ` Could not add them to ${failedThreads} thread(s).` : '');
+export const memberRemoved = (who: string, role: string) => `${who} is no longer a ${role} in this game.`;
+
+/** The pane behind `/game withdraw`, and what it says once done. */
+export const withdrawTitle = (game: string) => `### Withdrawing ${game}`;
+export const withdrawWarning =
+  'The game ends here with no result and counts in no statistics. Its channel stays, to be archived like any ended game. This cannot be undone.';
+export const withdrawRequeue = (queue: string, place: number | null) =>
+  `It goes back into **${queue}** ${place === null ? 'at the back of the queue' : `at position ${place}`}, with its script, its members as accepted signups and its applicants still pending.`;
+export const withdrawNoRequeue = 'It does not go back into a queue.';
+export const withdrawButton = 'Withdraw game';
+export const gameWithdrawn = (game: string, queue: string | null) =>
+  `**${game}** has been withdrawn.${queue ? ` It is back in **${queue}**.` : ''}`;

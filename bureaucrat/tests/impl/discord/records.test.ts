@@ -145,3 +145,12 @@ test('pages keep every entry whole and carry a split group on under its title', 
   ]);
   expect(paginate([{ title: 'Big', blocks: ['y'.repeat(500)] }], 100)).toHaveLength(1);
 });
+
+test('a withdrawn game says so instead of finished, and shows no result', () => {
+  const lines = recordLines(
+    record({ state: 'completed', endedAt: new Date('2026-02-01T00:00:00Z'), withdrawn: true }),
+    look,
+  );
+  expect(lines[1]).toContain('withdrawn on');
+  expect(lines.some((line) => line.includes('won') || line.includes('lost'))).toBe(false);
+});

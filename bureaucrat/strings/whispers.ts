@@ -6,6 +6,8 @@ export const ended = 'You have left the whisper; you may speak in town again.';
 export const closed = 'The whisper is closed.';
 export const renamed = (name: string) => `This thread is now **${name}**.`;
 export const neighbourReopened = (day: number) => `Day ${day}: your neighbour whisper is open again.`;
+/** Said when a day follows a day with no night between, so the thread never locked. */
+export const neighbourCarried = (day: number) => `Day ${day}: your neighbour whisper stays open.`;
 export const promoteAsked = (where: string) => `Asked in <#${where}>; the whisper goes async once everyone accepts.`;
 /** Said in the fresh thread the rest of a group whisper moves to when one of them leaves. */
 export const continued = (who: string) =>

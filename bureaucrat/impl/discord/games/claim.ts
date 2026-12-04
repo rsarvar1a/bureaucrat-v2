@@ -1,10 +1,12 @@
 import type { SpawnTarget } from '../../../engine/discord/views/lifecycle';
 import { countActiveGames } from '../../../drizzle/games';
+import { updateGameSettings } from '../../../drizzle/game-settings';
 import { listAcceptedSignups, listPendingSignups } from '../../../drizzle/queue-entry-signups';
 import { adoptEntryScript } from '../../../drizzle/scripts';
 import { insertSignups } from '../../../drizzle/signups';
 import type { Queue, QueueEntry } from '../../../schema/core/queues.sql';
 import { createGame } from './create';
+import { modesFromEntry } from './signup-modes';
 import { freeSlots } from './vacancy';
 
 type QueueRow = typeof Queue.$inferSelect;
@@ -24,12 +26,16 @@ export const claimEntry = async (target: SpawnTarget, queue: QueueRow, entry: En
     guild: queue.guild,
     creator: entry.storyteller,
     name: entry.title,
+    description: entry.description,
     queue: queue.id,
     category: queue.category,
     storytellers: of('Storyteller'),
     kibitzers: of('Kibitzer'),
     players: of('Player'),
   });
+
+  // The entry's signup mode carries over, to each role of the game.
+  await updateGameSettings(created.id, modesFromEntry(entry.signups));
 
   // The script the entry showed hopefuls is the game's from the start.
   await adoptEntryScript(entry.id, created.id);

@@ -1,4 +1,4 @@
-import { eq, and, asc, count, gt, sql } from 'drizzle-orm';
+import { eq, and, asc, count, gt, gte, sql } from 'drizzle-orm';
 import { db } from '../utilities/db';
 import { Queue, QueueEntry } from '../schema/core/queues.sql';
 import { View } from '../schema/abc/views.sql';
@@ -26,6 +26,39 @@ export const insertQueueEntry = async (data: InsertQueueEntry) => {
     const [row] = await tx
       .insert(QueueEntry)
       .values({ ...data, position: maxRow!.max + 1 })
+      .returning();
+    return row!;
+  });
+};
+
+/**
+ * An entry put in at `place`, counted from the front of the queue (1 is next
+ * up), everything from there on moving back one. Past the end, or with no
+ * place, it joins the back.
+ */
+export const insertQueueEntryAt = async (data: InsertQueueEntry, place: number | null) => {
+  if (place === null) return insertQueueEntry(data);
+
+  return db.transaction(async (tx) => {
+    const entries = await tx
+      .select({ position: QueueEntry.position })
+      .from(QueueEntry)
+      .where(eq(QueueEntry.queue, data.queue))
+      .orderBy(asc(QueueEntry.position));
+
+    const taken = entries[Math.max(1, place) - 1];
+    const position = taken ? taken.position : (entries.at(-1)?.position ?? 0) + 1;
+
+    if (taken) {
+      await tx
+        .update(QueueEntry)
+        .set({ position: sql`${QueueEntry.position} + 1` })
+        .where(and(eq(QueueEntry.queue, data.queue), gte(QueueEntry.position, position)));
+    }
+
+    const [row] = await tx
+      .insert(QueueEntry)
+      .values({ ...data, position })
       .returning();
     return row!;
   });

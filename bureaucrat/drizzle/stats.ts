@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../utilities/db';
 import { ExportMember, GameExport } from '../schema/core/exports.sql';
 import { Game } from '../schema/core/games.sql';
@@ -110,7 +110,7 @@ export const listGameMessageStats = (guild: bigint) =>
     })
     .from(GameMessageStats)
     .innerJoin(Game, eq(Game.id, GameMessageStats.game))
-    .where(eq(Game.guild, guild));
+    .where(and(eq(Game.guild, guild), isNull(Game.withdrawnAt)));
 
 /** Each author's count in each game, with the role they held in it as of now. */
 export const listMemberMessageStats = (guild: bigint) =>
@@ -130,7 +130,7 @@ export const listMemberMessageStats = (guild: bigint) =>
       Participant,
       and(eq(Participant.game, GameMessageStats.game), eq(Participant.member, GameMemberMessageStats.member)),
     )
-    .where(eq(Game.guild, guild));
+    .where(and(eq(Game.guild, guild), isNull(Game.withdrawnAt)));
 
 /** One row per Participant and result of every game in the guild with a result. */
 export const listPlayerResults = async (guild: bigint) => {
@@ -145,7 +145,7 @@ export const listPlayerResults = async (guild: bigint) => {
     .innerJoin(Game, eq(Game.id, Participant.game))
     .innerJoin(GameOutcome, eq(GameOutcome.game, Participant.game))
     .leftJoin(GameWinner, and(eq(GameWinner.outcome, GameOutcome.id), eq(GameWinner.member, Participant.member)))
-    .where(eq(Game.guild, guild));
+    .where(and(eq(Game.guild, guild), isNull(Game.withdrawnAt)));
   return rows.map(({ winnerRow, ...row }) => ({ ...row, won: winnerRow !== null }));
 };
 

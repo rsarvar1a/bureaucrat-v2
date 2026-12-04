@@ -1,4 +1,4 @@
-import { ButtonStyle } from 'discord.js';
+import { ButtonStyle, type Client } from 'discord.js';
 import { createView } from '../../../../engine/discord/views/create-view';
 import { deleteViewMessage } from '../../../../engine/discord/views/lifecycle';
 import {
@@ -12,8 +12,8 @@ import {
   select,
   v2,
 } from '../../../../engine/discord/elements';
-import type { HandlerResult, ViewContext, ViewInteraction } from '../../../../engine/discord/views/types';
-import { currentPhase, listPhases, setPhases } from '../../../../drizzle/game-phases';
+import type { HandlerResult, ViewContext, ViewInteraction, ViewRow } from '../../../../engine/discord/views/types';
+import { currentPhase } from '../../../../drizzle/game-phases';
 import { listNominationsOfPhase } from '../../../../drizzle/nominations';
 import { getSeatedPlayer } from '../../../../drizzle/seating';
 import { toast } from '../../../../engine/discord/reply';
@@ -21,15 +21,7 @@ import { getGame } from '../../../../drizzle/games';
 import { getScriptSummary } from '../../../../drizzle/scripts';
 import { parseNights, SCOPE_LABEL, SCOPES, type Scope } from '../../games/script/night';
 import { listSeating } from '../../../../drizzle/seating';
-import {
-  closeDay,
-  closeOpenDays,
-  isOpen,
-  openNominations,
-  reopenDay,
-  repaintDay,
-  teardownPhases,
-} from '../../games/nominations/open';
+import { closeDay, isOpen, openNominations, reopenDay } from '../../games/nominations/open';
 import { namer } from '../naming';
 import { parseScript } from '../../games/script/parse';
 import { nightOrderText } from './night-order';
@@ -37,7 +29,8 @@ import { roleLook } from './seating/render';
 import { inGuild } from '../../guards';
 import { storytells } from '../../guards/game';
 import { FIRST, key, label, next, ordinal, parse, previous, sequence, shift, type PhaseRef } from '../../games/phases';
-import { closeAllWhispers, reopenNeighbourWhispers } from '../../games/whispers/close';
+import { claimPhaseMove, startPhaseMove, startSettle } from '../../games/phase-move/move';
+import { leftoverOf, moveOf, releaseMove } from '../../games/phase-move/moving';
 import { GameEvents } from './events';
 import { S } from '../../../../strings';
 
@@ -48,49 +41,143 @@ const scopeOf = (view: { state: PhasesState | null }): Scope =>
 
 const current = async (gameId: string): Promise<PhaseRef> => (await currentPhase(gameId)) ?? FIRST;
 
-const moveTo = async (
+/** Any press while a move is in flight: told so, and the window left as it is. */
+const refuseBusy = async (interaction: ViewInteraction): Promise<HandlerResult> => {
+  await toast.followUp(interaction, S.errors.phaseMoving, { accent: accent.warning });
+  return { action: 'noop' };
+};
+
+/**
+ * Claims the game, shows the window as busy, and only then lets `start` begin
+ * the work in the background: the busy edit is this press's answer, so it
+ * cannot land after the edit that brings the window back.
+ */
+const begin = async (
   interaction: ViewInteraction,
   ctx: ViewContext<PhasesState>,
-  target: PhaseRef | null,
+  pick: (now: PhaseRef) => PhaseRef | null,
+  start: (game: NonNullable<Awaited<ReturnType<typeof getGame>>>, target: PhaseRef) => void,
+  options: { evenIfHere?: boolean } = {},
 ): Promise<HandlerResult> => {
   if (!interaction.isMessageComponent()) return;
   await interaction.deferUpdate();
-
-  if (!target) return { action: 'render' };
-
   const gameId = ctx.view.entityId!;
-  const before = await currentPhase(gameId);
-  const wanted = sequence(target);
-  const keep = new Set(wanted.map(key));
+  if (moveOf(gameId)) return refuseBusy(interaction);
 
-  // A backward move deletes the phases beyond the target, and their
-  // nominations with them: their cards come down and spent ghost votes return first.
-  const doomed = (await listPhases(gameId)).filter((row) => !keep.has(key(row))).map((row) => row.id);
-  await teardownPhases(interaction.client, gameId, doomed);
+  const [game, now] = await Promise.all([getGame(gameId), current(gameId)]);
+  const target = pick(now);
+  if (!game || !target || (!options.evenIfHere && key(target) === key(now))) return { action: 'render' };
+  if (!claimPhaseMove(game, target)) return refuseBusy(interaction);
 
-  await setPhases(gameId, wanted);
+  try {
+    await interaction.editReply({ ...(await paint(ctx.view, interaction.client)), attachments: [] } as never);
+  } catch (error) {
+    releaseMove(gameId, leftoverOf(gameId));
+    throw error;
+  }
+  start(game, target);
+  return { action: 'noop' };
+};
 
-  // Leaving a day closes its nominations; standing still leaves them be.
-  const after = await currentPhase(gameId);
-  await closeOpenDays(interaction.client, gameId, after && before?.id === after.id ? after.id : undefined);
+const moveTo = (
+  interaction: ViewInteraction,
+  ctx: ViewContext<PhasesState>,
+  pick: (now: PhaseRef) => PhaseRef | null,
+): Promise<HandlerResult> =>
+  begin(interaction, ctx, pick, (game, target) => startPhaseMove(interaction.client, game, target));
 
-  // Votes follow the current day, so the day left and the day returned to both
-  // repaint. Leaving one still open already did, through its close.
-  if (after && before?.id !== after.id) {
-    if (before?.nominationsClosedAt) await repaintDay(interaction.client, before.id);
-    if (after.phase === 'day' && after.nominationsOpenedAt) await repaintDay(interaction.client, after.id);
+const paint = async (view: ViewRow<PhasesState>, client: Client) => {
+  const now = await current(view.entityId!);
+
+  // A move in flight: everything below is drawn, and nothing can be pressed.
+  const move = moveOf(view.entityId!);
+  const busy = move !== undefined;
+  const leftover = busy ? 0 : leftoverOf(view.entityId!);
+  const moving = move ? S.games.phaseMoving(label(move.to), S.games.phaseStep[move.step](move.done, move.total)) : null;
+
+  // A night shows the Storyteller the order to wake the script in.
+  let order: string | null = null;
+  if (now.phase === 'night') {
+    const [game, script, seated] = await Promise.all([
+      getGame(view.entityId!),
+      getScriptSummary(view.entityId!),
+      listSeating(view.entityId!),
+    ]);
+    const parsed = script?.json ? parseScript(script.json) : null;
+    const nights = script?.nights ? parseNights(script.nights) : null;
+    const roles = (pick: (seat: (typeof seated)[number]['seat']) => string | null) =>
+      seated.map((row) => pick(row.seat)).filter((role): role is string => role !== null);
+    order = nightOrderText(
+      parsed?.ok ? parsed.script : null,
+      nights?.ok ? nights.nights : null,
+      now.on === 1 ? 'first' : 'other',
+      roleLook(client, game?.guild ?? 0n, parsed?.ok ? parsed.script.characters : null),
+      scopeOf(view),
+      { trueRoles: roles((seat) => seat.trueRole), apparentRoles: roles((seat) => seat.apparentRole) },
+    );
   }
 
-  // Night falls on every whisper: threads lock, town voices come back. Day
-  // breaks on the neighbours' standing threads.
-  if (after && before?.id !== after.id) {
-    const game = await getGame(gameId);
-    if (game && after.phase === 'night') await closeAllWhispers(interaction.client, game, 'night');
-    if (game && after.phase === 'day') await reopenNeighbourWhispers(interaction.client, game);
-  }
-  await ctx.notify(GameEvents.Changed);
+  // Everything played so far plus the one phase ahead, so a jump forward
+  // is one step and a jump back is any distance. The last 25 fit a select.
+  const choices = sequence(next(now)).slice(-25);
 
-  return { action: 'render' };
+  // A day carries its nominations: how many, who is on the block, and the
+  // button that opens, closes or reopens them.
+  const day = now.phase === 'day' ? await currentPhase(view.entityId!) : undefined;
+  let summary: string | null = null;
+  let nominationsButton: ReturnType<typeof button> | null = null;
+  if (day) {
+    const nominations = await listNominationsOfPhase(day.id);
+    const onBlock = nominations.find((n) => n.block);
+    const nominee = onBlock?.defendant ? await getSeatedPlayer(onBlock.defendant) : null;
+    const game = await getGame(view.entityId!);
+    const name = game ? await namer(client, game.guild, view.channel, [nominee?.member]) : null;
+    const blockText = onBlock ? ` · ${nominee && name ? name(nominee.member) : 'the Storyteller'} on the block` : '';
+    summary = `${nominations.length} nomination${nominations.length === 1 ? '' : 's'} today${blockText}.`;
+    nominationsButton = !day.nominationsOpenedAt
+      ? button(view.customId('nominations'), 'Open nominations', ButtonStyle.Primary).setDisabled(busy)
+      : isOpen(day)
+        ? button(view.customId('nominations'), 'Close nominations', ButtonStyle.Secondary).setDisabled(busy)
+        : button(view.customId('nominations'), 'Reopen nominations', ButtonStyle.Secondary).setDisabled(busy);
+  }
+
+  return v2(
+    linear(
+      text('### Phases'),
+      ...(order ? [text(order)] : []),
+      ...(summary ? [text(summary)] : []),
+      ...(moving ? [text(`${moving}\n${S.games.phaseMovingNote}`)] : []),
+      ...(leftover > 0 ? [text(S.games.phaseLeftover(leftover))] : []),
+      separator(),
+      ...(leftover > 0 ? [buttonRow(button(view.customId('settle'), S.games.phaseFinish, ButtonStyle.Primary))] : []),
+      ...(nominationsButton ? [buttonRow(nominationsButton)] : []),
+      // A row holds five buttons and the phase row is full, so the scope
+      // cycle (all roles, in play, apparent) takes the row above it.
+      ...(order
+        ? [
+            buttonRow(
+              button(view.customId('scope'), SCOPE_LABEL[scopeOf(view)], ButtonStyle.Secondary).setDisabled(busy),
+            ),
+          ]
+        : []),
+      buttonRow(
+        button(view.customId('day-back'), S.common.nudgeFaces.downBig, ButtonStyle.Secondary).setDisabled(
+          busy || ordinal(now) <= 2,
+        ),
+        button(view.customId('back'), S.common.nudgeFaces.down, ButtonStyle.Secondary).setDisabled(
+          busy || previous(now) === null,
+        ),
+        button(view.customId('now'), `It is ${label(now)}...`, ButtonStyle.Primary).setDisabled(true),
+        button(view.customId('next'), S.common.nudgeFaces.up, ButtonStyle.Secondary).setDisabled(busy),
+        button(view.customId('day-forward'), S.common.nudgeFaces.upBig, ButtonStyle.Secondary).setDisabled(busy),
+      ),
+      selectRow(
+        select(view.customId('jump'), 'Jump to a phase')
+          .setDisabled(busy)
+          .addOptions(choices.map((ref) => ({ label: label(ref), value: key(ref), default: key(ref) === key(now) }))),
+      ),
+    ).setAccentColor(now.phase === 'night' ? accent.neutral : accent.warning),
+  );
 };
 
 export default createView<PhasesState>()({
@@ -105,92 +192,13 @@ export default createView<PhasesState>()({
     await deleteViewMessage(view, client);
   },
 
-  render: async (view, _db, client) => {
-    const now = await current(view.entityId!);
-
-    // A night shows the Storyteller the order to wake the script in.
-    let order: string | null = null;
-    if (now.phase === 'night') {
-      const [game, script, seated] = await Promise.all([
-        getGame(view.entityId!),
-        getScriptSummary(view.entityId!),
-        listSeating(view.entityId!),
-      ]);
-      const parsed = script?.json ? parseScript(script.json) : null;
-      const nights = script?.nights ? parseNights(script.nights) : null;
-      const roles = (pick: (seat: (typeof seated)[number]['seat']) => string | null) =>
-        seated.map((row) => pick(row.seat)).filter((role): role is string => role !== null);
-      order = nightOrderText(
-        parsed?.ok ? parsed.script : null,
-        nights?.ok ? nights.nights : null,
-        now.on === 1 ? 'first' : 'other',
-        roleLook(client, game?.guild ?? 0n, parsed?.ok ? parsed.script.characters : null),
-        scopeOf(view),
-        { trueRoles: roles((seat) => seat.trueRole), apparentRoles: roles((seat) => seat.apparentRole) },
-      );
-    }
-
-    // Everything played so far plus the one phase ahead, so a jump forward
-    // is one step and a jump back is any distance. The last 25 fit a select.
-    const choices = sequence(next(now)).slice(-25);
-
-    // A day carries its nominations: how many, who is on the block, and the
-    // button that opens, closes or reopens them.
-    const day = now.phase === 'day' ? await currentPhase(view.entityId!) : undefined;
-    let summary: string | null = null;
-    let nominationsButton: ReturnType<typeof button> | null = null;
-    if (day) {
-      const nominations = await listNominationsOfPhase(day.id);
-      const onBlock = nominations.find((n) => n.block);
-      const nominee = onBlock?.defendant ? await getSeatedPlayer(onBlock.defendant) : null;
-      const game = await getGame(view.entityId!);
-      const name = game ? await namer(client, game.guild, view.channel, [nominee?.member]) : null;
-      const blockText = onBlock ? ` · ${nominee && name ? name(nominee.member) : 'the Storyteller'} on the block` : '';
-      summary = `${nominations.length} nomination${nominations.length === 1 ? '' : 's'} today${blockText}.`;
-      nominationsButton = !day.nominationsOpenedAt
-        ? button(view.customId('nominations'), 'Open nominations', ButtonStyle.Primary)
-        : isOpen(day)
-          ? button(view.customId('nominations'), 'Close nominations', ButtonStyle.Secondary)
-          : button(view.customId('nominations'), 'Reopen nominations', ButtonStyle.Secondary);
-    }
-
-    return v2(
-      linear(
-        text('### Phases'),
-        ...(order ? [text(order)] : []),
-        ...(summary ? [text(summary)] : []),
-        separator(),
-        ...(nominationsButton ? [buttonRow(nominationsButton)] : []),
-        // A row holds five buttons and the phase row is full, so the scope
-        // cycle (all roles, in play, apparent) takes the row above it.
-        ...(order
-          ? [buttonRow(button(view.customId('scope'), SCOPE_LABEL[scopeOf(view)], ButtonStyle.Secondary))]
-          : []),
-        buttonRow(
-          button(view.customId('day-back'), S.common.nudgeFaces.downBig, ButtonStyle.Secondary).setDisabled(
-            ordinal(now) <= 2,
-          ),
-          button(view.customId('back'), S.common.nudgeFaces.down, ButtonStyle.Secondary).setDisabled(
-            previous(now) === null,
-          ),
-          button(view.customId('now'), `It is ${label(now)}...`, ButtonStyle.Primary).setDisabled(true),
-          button(view.customId('next'), S.common.nudgeFaces.up, ButtonStyle.Secondary),
-          button(view.customId('day-forward'), S.common.nudgeFaces.upBig, ButtonStyle.Secondary),
-        ),
-        selectRow(
-          select(view.customId('jump'), 'Jump to a phase').addOptions(
-            choices.map((ref) => ({ label: label(ref), value: key(ref), default: key(ref) === key(now) })),
-          ),
-        ),
-      ).setAccentColor(now.phase === 'night' ? accent.neutral : accent.warning),
-    );
-  },
+  render: (view, _db, client) => paint(view, client),
 
   interactions: {
-    'day-back': async (interaction, ctx) => moveTo(interaction, ctx, shift(await current(ctx.view.entityId!), -2)),
-    back: async (interaction, ctx) => moveTo(interaction, ctx, previous(await current(ctx.view.entityId!))),
-    next: async (interaction, ctx) => moveTo(interaction, ctx, next(await current(ctx.view.entityId!))),
-    'day-forward': async (interaction, ctx) => moveTo(interaction, ctx, shift(await current(ctx.view.entityId!), 2)),
+    'day-back': (interaction, ctx) => moveTo(interaction, ctx, (now) => shift(now, -2)),
+    back: (interaction, ctx) => moveTo(interaction, ctx, previous),
+    next: (interaction, ctx) => moveTo(interaction, ctx, next),
+    'day-forward': (interaction, ctx) => moveTo(interaction, ctx, (now) => shift(now, 2)),
     // The readout between the arrows: disabled, so never pressed.
     now: async () => undefined,
 
@@ -198,6 +206,8 @@ export default createView<PhasesState>()({
     nominations: async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;
       await interaction.deferUpdate();
+      // A move closes and repaints the day itself; opening it underneath would race that.
+      if (moveOf(ctx.view.entityId!)) return refuseBusy(interaction);
 
       const [game, day] = await Promise.all([getGame(ctx.view.entityId!), currentPhase(ctx.view.entityId!)]);
       if (!game || !day || day.phase !== 'day') return { action: 'render' };
@@ -227,7 +237,18 @@ export default createView<PhasesState>()({
 
     jump: async (interaction, ctx) => {
       if (!interaction.isStringSelectMenu()) return;
-      return moveTo(interaction, ctx, parse(interaction.values[0] ?? ''));
+      const target = parse(interaction.values[0] ?? '');
+      return moveTo(interaction, ctx, () => target);
     },
+
+    // After a move Discord did not let finish: the same phase, settled again.
+    settle: (interaction, ctx) =>
+      begin(
+        interaction,
+        ctx,
+        (now) => now,
+        (game) => startSettle(interaction.client, game),
+        { evenIfHere: true },
+      ),
   },
 });

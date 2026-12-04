@@ -11,6 +11,8 @@ export type GameRecord = {
   state: 'signups' | 'running' | 'completed';
   channel: bigint | null;
   endedAt: Date | null;
+  /** Forfeited with `/game withdraw`: over, with no result to show. */
+  withdrawn?: boolean;
   createdAt: Date;
   role: 'Player' | 'Storyteller' | 'Kibitzer';
   trueRole: string | null;
@@ -140,10 +142,10 @@ export const recordLines = (record: GameRecord, look: RecordLook): string[] => {
       ? 'taking signups'
       : record.state === 'running'
         ? 'in progress'
-        : `finished on ${record.endedAt ? stamp(record.endedAt) : 'an unknown day'}`;
+        : `${record.withdrawn ? 'withdrawn' : 'finished'} on ${record.endedAt ? stamp(record.endedAt) : 'an unknown day'}`;
   const lines = [`**${record.name}**`, `-# ${record.channel !== null ? `in <#${record.channel}> · ` : ''}${status}`];
   if (record.role !== 'Kibitzer') {
-    const verb = over ? 'participated' : 'participating';
+    const verb = record.withdrawn ? 'was to participate' : over ? 'participated' : 'participating';
     const as =
       record.role === 'Storyteller'
         ? 'the Storyteller'

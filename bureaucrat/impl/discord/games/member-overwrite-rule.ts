@@ -3,21 +3,22 @@ import { PermissionFlagsBits } from 'discord.js';
 export type MemberOverwrite = { allow: bigint; deny: bigint };
 
 /**
- * What one member's own overwrite on the game channel says, from the three
+ * What one member's own overwrite on the game channel says, from the two
  * reasons there are to have one. A player in an open synchronous whisper may
- * speak in threads and not in town. A Moderator who plays loses Manage
- * Threads, which would show them every private thread (and every thread
- * inherits it from the channel), and Pin Messages. A Backpacker reads and
- * does nothing else: on the member, not their role, because another role's
- * allow would beat a role's deny. Null: no overwrite at all.
+ * speak in threads and not in town. A Moderator who plays, or backpacks,
+ * loses Manage Threads, which would show them every private thread (and
+ * every thread inherits it from the channel), and Pin Messages. Null: no
+ * overwrite at all.
+ *
+ * A Backpacker has none for being one. They may speak in their Player's ST
+ * thread and are on their honour everywhere else: a thread takes its
+ * permissions from the channel, so Discord cannot open one and shut the rest.
  */
-export const memberOverwrite = (silenced: boolean, recused: boolean, muted = false): MemberOverwrite | null => {
-  if (!silenced && !recused && !muted) return null;
+export const memberOverwrite = (silenced: boolean, recused: boolean): MemberOverwrite | null => {
+  if (!silenced && !recused) return null;
   const F = PermissionFlagsBits;
-  const voice =
-    F.SendMessages | F.SendMessagesInThreads | F.AddReactions | F.CreatePublicThreads | F.CreatePrivateThreads;
   return {
-    allow: silenced && !muted ? F.SendMessagesInThreads : 0n,
-    deny: (muted ? voice : silenced ? F.SendMessages : 0n) | (recused ? F.ManageThreads | F.PinMessages : 0n),
+    allow: silenced ? F.SendMessagesInThreads : 0n,
+    deny: (silenced ? F.SendMessages : 0n) | (recused ? F.ManageThreads | F.PinMessages : 0n),
   };
 };

@@ -21,8 +21,9 @@ export const threadKindsForRole = (role: Role): Kind[] => {
   switch (role) {
     case 'Storyteller':
       return ['storyteller', 'config', 'kibitz', 'ST thread', 'whisper', 'reveal', 'reactions'];
+    // Their role already shows a Kibitzer every thread; joining the ST threads puts those in their list and notifies them.
     case 'Kibitzer':
-      return ['kibitz'];
+      return ['kibitz', 'ST thread'];
     case 'Player':
     case 'Backpacker':
       return [];

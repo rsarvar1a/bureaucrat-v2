@@ -6,7 +6,7 @@ import { listSeating } from '../../../drizzle/seating';
 import type { Game } from '../../../schema/core/games.sql';
 import { logger } from '../../../utilities/logger';
 import { displayNames } from '../views/queue/members';
-import { joinThreads } from './membership';
+import { joinThreads, threadKindsForRole } from './membership';
 import { stThreadName } from './names';
 
 type GameRow = typeof Game.$inferSelect;
@@ -16,7 +16,7 @@ export type StThreadReport = { created: number; failed: string[] };
 
 export type StThreadOptions = {
   /**
-   * Join the Storytellers and the player to every thread, not just new ones.
+   * Join the Storytellers, the Kibitzers and the player to every thread, not just new ones.
    * Start uses it so a run cut short between a row and its members is
    * finished; later calls leave threads that already work alone.
    */
@@ -38,7 +38,7 @@ const rowOf = async (rows: ThreadRow[], seatId: string, player: string | null): 
 };
 
 /**
- * Every seat has its private thread with the Storytellers: one made for a
+ * Every seat has its private thread with the Storytellers (and the Kibitzers, who watch): one made for a
  * seat without, a seated player joined to theirs if they are not in it, and
  * the row retagged to the player when it was found another way, so
  * broadcasts and reminders reach everyone at the table. Sequential and
@@ -57,9 +57,8 @@ export const ensureStThreads = async (
   const channel = (await client.channels.fetch(String(game.channel)).catch(() => null)) as TextChannel | null;
   if (!channel || !('threads' in channel)) return { created: 0, failed: ['channel'] };
 
-  const [rows, storytellers, participants, names] = await Promise.all([
+  const [rows, participants, names] = await Promise.all([
     listManagedThreads(game.id, 'ST thread'),
-    listParticipants(game.id, 'Storyteller'),
     listParticipants(game.id),
     displayNames(
       client,
@@ -67,6 +66,9 @@ export const ensureStThreads = async (
       seated.map((s) => s.member),
     ),
   ]);
+
+  // Whoever sits in every ST thread by role: the Storytellers, and the Kibitzers who watch.
+  const watchers = participants.filter((p) => threadKindsForRole(p.role).includes('ST thread'));
 
   for (const { seat, member } of seated) {
     const player = participants.find((p) => p.id === seat.player) ?? null;
@@ -95,7 +97,7 @@ export const ensureStThreads = async (
       }
 
       if (fresh || options.rejoin) {
-        for (const st of storytellers) await joinThreads(client, st, [row]);
+        for (const watcher of watchers) await joinThreads(client, watcher, [row]);
       }
       if (player) {
         const inIt = (await listThreadsOfParticipant(player.id)).some((t) => t.id === row!.id);

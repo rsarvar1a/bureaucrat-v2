@@ -41,3 +41,6 @@ export const backpackersLine = (names: string[]) => `-# backpackers: ${names.joi
 /** After a name in a comma-separated listing, where there is no line beneath it. */
 export const backpackedBy = (names: string[]) => (names.length > 0 ? ` (backpackers: ${names.join(', ')})` : '');
 export const backpackPending = (name: string) => `${name} *(pending)*`;
+/** Said in a Player's ST thread when their Backpacker arrives: the rule kept on honour. */
+export const backpackWelcome = (backpacker: string, host: string) =>
+  `**${backpacker}** is now backpacking **${host}**.\n-# Feel free to type in this ST thread unless requested otherwise, but do not type in any other channel or thread in this game!`;

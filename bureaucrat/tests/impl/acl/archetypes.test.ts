@@ -67,8 +67,9 @@ test("a queue's gate is met as well as the server's, never instead of it", () =>
   expect(meetsGate([1n], server, [])).toBe(true);
 });
 
-test('a Player in a game leaves their archetype outside it; a Storyteller or Kibitzer does not', () => {
+test('a Player in a game leaves their archetype outside it, as does a Backpacker; a Storyteller or Kibitzer does not', () => {
   expect(recuses('Player')).toBe(true);
+  expect(recuses('Backpacker')).toBe(true);
   expect(recuses('Storyteller')).toBe(false);
   expect(recuses('Kibitzer')).toBe(false);
   expect(recuses(null)).toBe(false);

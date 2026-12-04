@@ -82,7 +82,7 @@ export const renameReveal = async (client: Client, game: GameRow, name: string):
 };
 
 /**
- * Out it goes: the Players and Kibitzers are pinged into both threads (a
+ * Out it goes: the Players, Kibitzers and Backpackers are pinged into both threads (a
  * role mention adds its members), then the write-up is locked so nobody
  * adds to it. The threads stay private, so only those let in can read.
  */
@@ -90,7 +90,7 @@ export const publishReveal = async (client: Client, game: GameRow): Promise<bool
   const threads = await revealThreads(game.id);
   if (!threads) return false;
 
-  const who = roleMentions(['Player', 'Kibitzer'], await trackedRoles(game.id));
+  const who = roleMentions(['Player', 'Kibitzer', 'Backpacker'], await trackedRoles(game.id));
   const reveal = await threadOf(client, threads.reveal);
   const reactions = await threadOf(client, threads.reactions);
 

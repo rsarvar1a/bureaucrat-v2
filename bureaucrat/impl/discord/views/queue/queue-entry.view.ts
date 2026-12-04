@@ -10,7 +10,7 @@ import { listSignups, getSignupByMemberAndEntry } from '../../../../drizzle/queu
 import { countScriptPages, getEntryScriptSummary } from '../../../../drizzle/scripts';
 import { QueueEvents, QueueEntryEvents } from './events';
 import { acceptsSignups, modeLabel } from './signup-mode';
-import { ROLES } from './manage/signups';
+import { ROLES, signupMention } from './manage/signups';
 import { S } from '../../../../strings';
 
 type QueueEntryState = Record<string, never>;
@@ -43,8 +43,8 @@ export default createView<QueueEntryState, typeof QueueEntryEvents>()({
     // Accepted signups by role, numbered; under each, those not yet answered. Declined ones are not shown.
     const sections = ROLES.map((role) => {
       const ofRole = signups.filter((s) => s.role === role);
-      const accepted = ofRole.filter((s) => s.accepted === true).map((s) => `<@${s.member}>`);
-      const pending = ofRole.filter((s) => s.accepted === null).map((s) => `<@${s.member}>`);
+      const accepted = ofRole.filter((s) => s.accepted === true).map(signupMention);
+      const pending = ofRole.filter((s) => s.accepted === null).map(signupMention);
       if (accepted.length === 0 && pending.length === 0) return null;
       return [
         `**${role}s:**`,
@@ -102,6 +102,7 @@ export default createView<QueueEntryState, typeof QueueEntryEvents>()({
           state: {
             mode: existing ? 'existing' : 'new',
             signupId: existing?.id ?? null,
+            entry: entry.id,
           },
         },
       );

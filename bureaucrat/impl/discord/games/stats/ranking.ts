@@ -3,7 +3,7 @@ export type Alignment = 'good' | 'evil';
 /** One Participant against one result of a game. */
 export type ResultRow = {
   member: bigint;
-  role: 'Player' | 'Storyteller' | 'Kibitzer';
+  role: 'Player' | 'Storyteller' | 'Kibitzer' | 'Backpacker';
   winner: Alignment;
   won: boolean;
 };

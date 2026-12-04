@@ -45,6 +45,7 @@ export const GameSettings = core.table('GameSettings', {
   playerSignups: SignupMode().notNull().default('applications'),
   kibitzerSignups: SignupMode().notNull().default('applications'),
   storytellerSignups: SignupMode().notNull().default('applications'),
+  backpackerSignups: SignupMode().notNull().default('closed'),
   /** Null means by the table: as many as the base counts give evil for the players seated. */
   whispersPerDay: integer(),
   whisperMode: WhisperMode().notNull().default('sync'),

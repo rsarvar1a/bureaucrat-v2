@@ -24,7 +24,7 @@ import { toast } from '../../../../../engine/discord/reply';
 import type { HandlerResult, ViewContext, ViewInteraction } from '../../../../../engine/discord/views/types';
 import { getGame } from '../../../../../drizzle/games';
 import { getOrCreateGameSettings, updateGameSettings } from '../../../../../drizzle/game-settings';
-import { listSignups } from '../../../../../drizzle/signups';
+import { getSignup, listSignups } from '../../../../../drizzle/signups';
 import { inGuild } from '../../../guards';
 import { storytells } from '../../../guards/game';
 import { acceptSignup, declineSignup } from '../../../games/signups';
@@ -99,19 +99,20 @@ export default createView<ApplicationsState>()({
     if (!game) return v2(linear(text('Game not found.')).setAccentColor(accent.danger));
 
     const [pending, settings] = await Promise.all([listSignups(game.id), getOrCreateGameSettings(game.id)]);
+    const hostOf = (s: (typeof pending)[number]) => s.follows;
     const [names, name] = await Promise.all([
       displayNames(
         client,
         game.guild,
         pending.map((s) => s.member),
       ),
-      namer(
-        client,
-        game.guild,
-        view.channel,
-        pending.map((s) => s.member),
-      ),
+      namer(client, game.guild, view.channel, [...pending.map((s) => s.member), ...pending.map(hostOf)]),
     ]);
+    // What a request is for: a role, and for a Backpacker whom, and whether that Player has said yes.
+    const wants = (s: (typeof pending)[number]) =>
+      s.role === 'Backpacker'
+        ? `${s.role} ${S.proxies.backpackApplication(name(hostOf(s)) || '*nobody*', s.hostAgreedAt !== null)}`
+        : s.role;
     const roles = view.state?.roles ?? [];
     const shownRows = byRoles(pending, roles);
     const { rows, note } = firstPage(shownRows);
@@ -122,7 +123,7 @@ export default createView<ApplicationsState>()({
     const listing =
       pending.length === 0
         ? 'Members can sign up with `/signups signup` in the game channel.'
-        : shownRows.map((s) => `${name(s.member)} · ${s.role}${s.message ? ` · ${s.message}` : ''}`).join('\n') +
+        : shownRows.map((s) => `${name(s.member)} · ${wants(s)}${s.message ? ` · ${s.message}` : ''}`).join('\n') +
           (note ? `\n*${note}*` : '') +
           (hidden > 0 ? `\n-# ${hidden} other${hidden === 1 ? '' : 's'} hidden by the role filter.` : '');
 
@@ -214,9 +215,15 @@ export default createView<ApplicationsState>()({
 
         const result = await acceptSignup(interaction.client, game, id);
         if (!result.ok) {
-          return result.reason === 'already-member'
-            ? { kind: 'warning', message: 'They are already in the game!' }
-            : null;
+          if (result.reason === 'already-member') return { kind: 'warning', message: 'They are already in the game!' };
+          if (result.reason === 'not-found') return null;
+
+          const signup = await getSignup(id);
+          const who = signup
+            ? (await namer(interaction.client, game.guild, interaction.channelId, [signup.member]))(signup.member)
+            : 'They';
+          const line = result.reason === 'awaiting-host' ? S.proxies.backpackAwaiting : S.proxies.backpackHostGone;
+          return { kind: 'warning', message: line(who) };
         }
 
         const { failed } = result.threads;

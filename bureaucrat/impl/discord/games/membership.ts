@@ -6,6 +6,7 @@ import {
   insertThreadMemberships,
   listThreadsOfParticipant,
 } from '../../../drizzle/managed-thread-participants';
+import { listFollowersOf } from '../../../drizzle/follows';
 import { logger } from '../../../utilities/logger';
 import type { Participant } from '../../../schema/core/people.sql';
 import type { ManagedThread } from '../../../schema/core/threads.sql';
@@ -15,7 +16,7 @@ export type ManagedThreadRow = typeof ManagedThread.$inferSelect;
 type Role = ParticipantRow['role'];
 type Kind = ManagedThreadRow['kind'];
 
-/** Which of a game's threads a role belongs in by default. Players join theirs by seat, not by role. */
+/** Which of a game's threads a role belongs in by default. Players join theirs by seat, not by role, and a Backpacker goes where their Player does. */
 export const threadKindsForRole = (role: Role): Kind[] => {
   switch (role) {
     case 'Storyteller':
@@ -23,6 +24,7 @@ export const threadKindsForRole = (role: Role): Kind[] => {
     case 'Kibitzer':
       return ['kibitz'];
     case 'Player':
+    case 'Backpacker':
       return [];
   }
 };
@@ -42,6 +44,20 @@ const threadOf = async (client: Client, row: ManagedThreadRow) => {
  * still written, because the row is what substitution and removal read.
  */
 export const joinThreads = async (
+  client: Client,
+  participant: ParticipantRow,
+  threads: ManagedThreadRow[],
+): Promise<JoinOutcome> => {
+  const outcome = await joinAlone(client, participant, threads);
+  // Whoever backpacks a Player reads what the Player reads: this is the one place a new thread reaches them.
+  for (const follower of await followersOf(participant)) await joinAlone(client, follower, threads);
+  return outcome;
+};
+
+const followersOf = async (participant: ParticipantRow): Promise<ParticipantRow[]> =>
+  participant.role === 'Player' ? listFollowersOf(participant.id) : [];
+
+const joinAlone = async (
   client: Client,
   participant: ParticipantRow,
   threads: ManagedThreadRow[],
@@ -123,6 +139,11 @@ export const leaveThreads = async (
   participant: ParticipantRow,
   threads: ManagedThreadRow[],
 ): Promise<void> => {
+  await leaveAlone(client, participant, threads);
+  for (const follower of await followersOf(participant)) await leaveAlone(client, follower, threads);
+};
+
+const leaveAlone = async (client: Client, participant: ParticipantRow, threads: ManagedThreadRow[]): Promise<void> => {
   for (const row of threads) {
     try {
       const thread = await threadOf(client, row);

@@ -35,6 +35,16 @@ export const listSignups = async (gameId: string, role?: SignupRole) =>
     .where(role ? and(eq(Signup.game, gameId), eq(Signup.role, role)) : eq(Signup.game, gameId))
     .orderBy(asc(Signup.createdAt));
 
+export const markHostAgreed = async (id: string) => {
+  const [row] = await db.update(Signup).set({ hostAgreedAt: new Date() }).where(eq(Signup.id, id)).returning();
+  return row;
+};
+
+/** The backpack requests that named `member`, once they are not going to play. */
+export const deleteSignupsFollowing = async (gameId: string, member: bigint) => {
+  await db.delete(Signup).where(and(eq(Signup.game, gameId), eq(Signup.follows, member)));
+};
+
 export const deleteSignup = async (id: string) => {
   await db.delete(Signup).where(eq(Signup.id, id));
 };

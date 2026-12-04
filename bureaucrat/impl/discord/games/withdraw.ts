@@ -1,5 +1,6 @@
 import type { Client, TextBasedChannel } from 'discord.js';
 import { listViews } from '../../../engine/discord/views/query';
+import { listFollows } from '../../../drizzle/follows';
 import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { listParticipants } from '../../../drizzle/participants';
 import { insertQueueEntryAt } from '../../../drizzle/queue-entries';
@@ -22,7 +23,13 @@ type QueueRow = typeof Queue.$inferSelect;
 type EntryRow = typeof QueueEntry.$inferSelect;
 
 /** What a withdrawn game goes back into its queue as: `claimEntry`, read backwards. */
-type Roster = { member: bigint; role: 'Player' | 'Storyteller' | 'Kibitzer'; message?: string | null }[];
+type Roster = {
+  member: bigint;
+  role: 'Player' | 'Storyteller' | 'Kibitzer' | 'Backpacker';
+  message?: string | null;
+  /** Whom a Backpacker follows, or asked to. */
+  follows?: bigint | null;
+}[];
 
 export type WithdrawResult = {
   game: GameRow;
@@ -67,13 +74,21 @@ const requeue = async (
 
   const others = (rows: Roster) => rows.filter((row) => row.member !== game.creator);
   await insertSignups([
-    ...others(members).map((row) => ({ entry: entry.id, member: row.member, role: row.role, accepted: true })),
+    // A Backpacker goes back as a request: their Player is asked again when the entry is next a game.
+    ...others(members).map((row) => ({
+      entry: entry.id,
+      member: row.member,
+      role: row.role,
+      accepted: row.role === 'Backpacker' ? null : true,
+      follows: row.follows ?? null,
+    })),
     ...others(pending).map((row) => ({
       entry: entry.id,
       member: row.member,
       role: row.role,
       message: row.message ?? undefined,
       accepted: null,
+      follows: row.follows ?? null,
     })),
   ]);
 
@@ -104,7 +119,16 @@ export const withdrawGame = async (
   const queue = game.queue ? ((await getQueue(game.queue)) ?? null) : null;
 
   // Read before the end: the roster is what the entry is rebuilt from.
-  const [members, pending] = await Promise.all([listParticipants(game.id), listSignups(game.id)]);
+  const [participants, pending, follows] = await Promise.all([
+    listParticipants(game.id),
+    listSignups(game.id),
+    listFollows(game.id),
+  ]);
+  const hostOf = (id: string) => {
+    const target = follows.find((f) => f.follower === id)?.target;
+    return participants.find((p) => p.id === target)?.member ?? null;
+  };
+  const members: Roster = participants.map((p) => ({ member: p.member, role: p.role, follows: hostOf(p.id) }));
 
   const ended = await endGame(client, game, [], { withdrawn: true });
   const entry = queue && options.requeue ? await requeue(client, game, queue, members, pending) : null;

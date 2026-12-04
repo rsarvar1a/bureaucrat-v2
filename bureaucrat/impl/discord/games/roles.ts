@@ -10,13 +10,14 @@ import { syncPlayerOverwrites } from './member-overwrite';
 type GameRow = typeof Game.$inferSelect;
 export type LogicalRole = ParticipantRow['role'];
 
-export const LOGICAL_ROLES: LogicalRole[] = ['Player', 'Storyteller', 'Kibitzer'];
+export const LOGICAL_ROLES: LogicalRole[] = ['Player', 'Storyteller', 'Kibitzer', 'Backpacker'];
 
 /** What a game's set of people is called, in a mention or as a role name. */
 export const ROLE_LABEL: Record<LogicalRole, string> = {
   Player: 'Players',
   Storyteller: 'Storytellers',
   Kibitzer: 'Kibitzers',
+  Backpacker: 'Backpackers',
 };
 
 const NAME_LIMIT = 100;

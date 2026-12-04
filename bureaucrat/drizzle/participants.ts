@@ -46,6 +46,11 @@ export const getParticipantByMember = async (gameId: string, member: bigint) => 
   return row;
 };
 
+export const updateParticipantRole = async (id: string, role: ParticipantRole) => {
+  const [row] = await db.update(Participant).set({ role }).where(eq(Participant.id, id)).returning();
+  return row;
+};
+
 export const deleteParticipant = async (id: string) => {
   await db.delete(Participant).where(eq(Participant.id, id));
 };

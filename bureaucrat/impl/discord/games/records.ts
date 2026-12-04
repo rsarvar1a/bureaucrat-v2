@@ -14,7 +14,7 @@ export type GameRecord = {
   /** Forfeited with `/game withdraw`: over, with no result to show. */
   withdrawn?: boolean;
   createdAt: Date;
-  role: 'Player' | 'Storyteller' | 'Kibitzer';
+  role: 'Player' | 'Storyteller' | 'Kibitzer' | 'Backpacker';
   trueRole: string | null;
   trueAlignment: Alignment | null;
   /** One, or one per colour of a multicolour game; none until the game ends. */
@@ -49,7 +49,7 @@ export const FILTER_LABEL: Record<Filter, string> = {
 };
 
 const STATE_ORDER: GameRecord['state'][] = ['signups', 'running', 'completed'];
-const ROLE_ORDER: GameRecord['role'][] = ['Player', 'Storyteller', 'Kibitzer'];
+const ROLE_ORDER: GameRecord['role'][] = ['Player', 'Storyteller', 'Kibitzer', 'Backpacker'];
 const STATE_TITLE: Record<GameRecord['state'], string> = {
   signups: 'Taking signups',
   running: 'In progress',
@@ -59,6 +59,7 @@ const ROLE_TITLE: Record<GameRecord['role'], string> = {
   Player: 'As a Player',
   Storyteller: 'As a Storyteller',
   Kibitzer: 'As a Kibitzer',
+  Backpacker: 'As a Backpacker',
 };
 
 const isGrouping = (value: string | undefined): value is Grouping => GROUPINGS.includes(value as Grouping);
@@ -144,7 +145,7 @@ export const recordLines = (record: GameRecord, look: RecordLook): string[] => {
         ? 'in progress'
         : `${record.withdrawn ? 'withdrawn' : 'finished'} on ${record.endedAt ? stamp(record.endedAt) : 'an unknown day'}`;
   const lines = [`**${record.name}**`, `-# ${record.channel !== null ? `in <#${record.channel}> · ` : ''}${status}`];
-  if (record.role !== 'Kibitzer') {
+  if (record.role === 'Player' || record.role === 'Storyteller') {
     const verb = record.withdrawn ? 'was to participate' : over ? 'participated' : 'participating';
     const as =
       record.role === 'Storyteller'

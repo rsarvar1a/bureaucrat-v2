@@ -1,23 +1,25 @@
 import type { SignupMode } from '../views/queue/signup-mode';
 
-export type SignupRole = 'Player' | 'Storyteller' | 'Kibitzer';
+export type SignupRole = 'Player' | 'Storyteller' | 'Kibitzer' | 'Backpacker';
 
-/** The three columns of `GameSettings` this reads and writes. */
+/** The columns of `GameSettings` this reads and writes. */
 export type SignupModeColumns = {
   playerSignups: SignupMode;
   kibitzerSignups: SignupMode;
   storytellerSignups: SignupMode;
+  backpackerSignups: SignupMode;
 };
 
 const COLUMN: Record<SignupRole, keyof SignupModeColumns> = {
   Player: 'playerSignups',
   Kibitzer: 'kibitzerSignups',
   Storyteller: 'storytellerSignups',
+  Backpacker: 'backpackerSignups',
 };
 
-/** A co-Storyteller is always vetted, so `open` is not on offer for the role. */
+/** A co-Storyteller is always vetted and a Backpacker needs their Player's word, so `open` is not on offer for either. */
 export const modesFor = (role: SignupRole): SignupMode[] =>
-  role === 'Storyteller' ? ['applications', 'closed'] : ['open', 'applications', 'closed'];
+  role === 'Storyteller' || role === 'Backpacker' ? ['applications', 'closed'] : ['open', 'applications', 'closed'];
 
 const allowed = (role: SignupRole, mode: SignupMode): SignupMode =>
   modesFor(role).includes(mode) ? mode : 'applications';
@@ -35,8 +37,8 @@ export const signupModePatch = (role: SignupRole, mode: SignupMode): Partial<Sig
   [COLUMN[role]]: allowed(role, mode),
 });
 
-/** A claimed entry's one mode, spread over the game's roles. */
-export const modesFromEntry = (mode: SignupMode): SignupModeColumns => ({
+/** A claimed entry's one mode, spread over the roles an entry has; backpacking stays as the game has it. */
+export const modesFromEntry = (mode: SignupMode): Omit<SignupModeColumns, 'backpackerSignups'> => ({
   playerSignups: mode,
   kibitzerSignups: mode,
   storytellerSignups: allowed('Storyteller', mode),

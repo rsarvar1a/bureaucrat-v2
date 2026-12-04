@@ -16,36 +16,48 @@ import {
 } from '../../../../../engine/discord/elements';
 import { toast, tryDeleteReply } from '../../../../../engine/discord/reply';
 import { getGame } from '../../../../../drizzle/games';
-import { getSignup } from '../../../../../drizzle/signups';
+import { listParticipants } from '../../../../../drizzle/participants';
+import { getSignup, listSignups } from '../../../../../drizzle/signups';
 import { inGuild } from '../../../guards';
 import { getQueue } from '../../../../../drizzle/queues';
 import { actorOf, mayJoinAs } from '../../../access';
 import type { ViewInteraction } from '../../../../../engine/discord/views/types';
 import { getOrCreateGameSettings } from '../../../../../drizzle/game-settings';
+import { requestBackpack } from '../../../games/backpack';
 import { declineSignup, signUp } from '../../../games/signups';
 import { signupModeOf } from '../../../games/signup-modes';
 import { modeLabel } from '../../queue/signup-mode';
 import { GameEvents } from '../events';
-import { isRole, type Role } from './roles';
+import { displayNames } from '../../queue/members';
+import { firstPage, isRole, type Role } from './roles';
 import { S } from '../../../../../strings';
 
-type SignupState = { signupId: string | null; role?: Role };
+/** `host` is whom a Backpacker picked: a member id, of a Player or of somebody who has asked to play. */
+type SignupState = { signupId: string | null; role?: Role; host?: string };
 
 const dismiss = dismissButton<SignupState>()({ action: 'dismiss' });
 
-const refusal = (reason: 'ended' | 'already-member' | 'already-pending' | 'closed', role?: Role) =>
+const refusal = (
+  reason: 'ended' | 'already-member' | 'already-pending' | 'closed' | 'no-host' | 'self',
+  role?: Role,
+) =>
   reason === 'ended'
     ? S.errors.gameAlreadyEnded
     : reason === 'already-member'
       ? S.errors.alreadyInGame(role ?? 'member')
       : reason === 'closed'
         ? S.errors.gameSignupsClosed(role ?? 'these')
-        : S.errors.alreadySignedUp;
+        : reason === 'no-host'
+          ? S.proxies.backpackNoHost
+          : reason === 'self'
+            ? S.proxies.backpackSelf
+            : S.errors.alreadySignedUp;
 
 const CHOICES: { role: Role; description: string }[] = [
   { role: 'Player', description: 'Play in the game' },
   { role: 'Storyteller', description: 'Co-Storytell the game' },
   { role: 'Kibitzer', description: 'Spectate the game' },
+  { role: 'Backpacker', description: S.proxies.backpackChoice },
 ];
 
 /** Why the presser may not ask to join this game as `role` (the server's roles, and its queue's), or null. */
@@ -78,17 +90,31 @@ const note = modal<SignupState>()({
       return;
     }
 
-    const result = await signUp(interaction.client, game, BigInt(interaction.user.id), role, values['message'] || null);
+    const member = BigInt(interaction.user.id);
+    const message = values['message'] || null;
+    const host = role === 'Backpacker' && ctx.view.state?.host ? BigInt(ctx.view.state.host) : null;
+    const result =
+      role === 'Backpacker'
+        ? await requestBackpack(interaction.client, game, member, host, message)
+        : await signUp(interaction.client, game, member, role, message);
+
     if (!result.ok) {
       await toast.followUp(interaction, refusal(result.reason, 'role' in result ? result.role : role), {
         accent: accent.warning,
       });
     } else {
       await ctx.notify(GameEvents.Changed);
+      const asked: boolean | null = 'asked' in result ? result.asked === true : null;
+      const hostName =
+        host !== null ? (await displayNames(interaction.client, game.guild, [host]))[String(host)] : null;
       await toast.followUp(
         interaction,
-        result.joined ? S.games.joined(game.name, role) : `You have asked to join **${game.name}** as a ${role}.`,
-        { accent: accent.success, timeoutMs: 10_000 },
+        result.joined
+          ? S.games.joined(game.name, role)
+          : asked !== null
+            ? S.proxies.backpackAsked(game.name, `**${hostName ?? 'them'}**`, asked)
+            : `You have asked to join **${game.name}** as a ${role}.`,
+        { accent: asked === false ? accent.warning : accent.success, timeoutMs: 10_000 },
       );
     }
 
@@ -111,7 +137,7 @@ export default createView<SignupState>()({
     await deleteViewMessage(view, client);
   },
 
-  render: async (view) => {
+  render: async (view, _db, client) => {
     const pending = view.state?.signupId ? await getSignup(view.state.signupId) : null;
 
     if (pending) {
@@ -123,6 +149,48 @@ export default createView<SignupState>()({
           separator(),
           buttonRow(button(view.customId('withdraw'), 'Withdraw', ButtonStyle.Danger)),
           dismiss.row(view),
+        ),
+      );
+    }
+
+    if (view.state?.role === 'Backpacker') {
+      const game = await getGame(view.entityId!);
+      // Whoever plays, and whoever has asked to: a backpack can be lined up before its Player is in.
+      const [seated, hopeful] = await Promise.all([
+        listParticipants(view.entityId!, 'Player'),
+        listSignups(view.entityId!, 'Player'),
+      ]);
+      const players = [
+        ...seated.map((p) => ({ member: p.member, waiting: false })),
+        ...hopeful.map((s) => ({ member: s.member, waiting: true })),
+      ].filter((p) => p.member !== view.member);
+      const names = game
+        ? await displayNames(
+            client,
+            game.guild,
+            players.map((p) => p.member),
+          )
+        : {};
+      const { rows, note: cut } = firstPage(players);
+      return v2(
+        linear(
+          text(S.proxies.backpackPickTitle),
+          text(S.proxies.backpackPickNote),
+          separator(),
+          ...(rows.length > 0
+            ? [
+                selectRow(
+                  select(view.customId('host'), `Pick a player${cut ? ` (${cut})` : ''}`).addOptions(
+                    rows.map((p) => ({
+                      label: names[String(p.member)] ?? String(p.member),
+                      description: p.waiting ? S.proxies.backpackSignedUp : undefined,
+                      value: String(p.member),
+                    })),
+                  ),
+                ),
+              ]
+            : [text(S.proxies.backpackNobody)]),
+          buttonRow(button(view.customId('back'), 'Back', ButtonStyle.Secondary), dismiss.button(view)),
         ),
       );
     }
@@ -172,8 +240,28 @@ export default createView<SignupState>()({
         return;
       }
 
+      // A Backpacker says whom first; the note comes after.
+      if (role === 'Backpacker') {
+        await interaction.deferUpdate();
+        await ctx.updateState({ role, host: undefined });
+        return { action: 'render' };
+      }
+
       await ctx.updateState({ role });
       await note.show(interaction, ctx, { title: `Sign up as ${role}` });
+    },
+
+    host: async (interaction, ctx) => {
+      if (!interaction.isStringSelectMenu()) return;
+      await ctx.updateState({ host: interaction.values[0] });
+      await note.show(interaction, ctx, { title: 'Ask to backpack' });
+    },
+
+    back: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+      await ctx.updateState({ role: undefined, host: undefined });
+      return { action: 'render' };
     },
 
     withdraw: async (interaction, ctx) => {

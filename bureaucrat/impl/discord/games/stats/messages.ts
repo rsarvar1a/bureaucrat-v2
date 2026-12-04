@@ -64,7 +64,7 @@ export type MemberRow = {
   game: string;
   member: bigint;
   played: number;
-  role: Role | null;
+  role: Role | 'Backpacker' | null;
   firstAt: Date | null;
   lastAt: Date | null;
 };
@@ -75,14 +75,15 @@ export type UserSort = (typeof USER_SORTS)[number];
 export type UserStats = { member: bigint; messages: number; games: number; perGame: number; perDay: number };
 
 /**
- * What each user said while in one of `roles`; no recorded role is a Kibitzer.
+ * What each user said while in one of `roles`; no recorded role is a Kibitzer, and so is a Backpacker.
  * Per day is their rate in each game, weighted by their own messages in it.
  */
 export const userStats = (rows: MemberRow[], roles: Role[]): UserStats[] => {
   const tallies = new Map<bigint, { messages: number; games: number; weighted: number }>();
 
   for (const row of rows) {
-    if (row.played === 0 || !roles.includes(row.role ?? 'Kibitzer')) continue;
+    const role = row.role === null || row.role === 'Backpacker' ? 'Kibitzer' : row.role;
+    if (row.played === 0 || !roles.includes(role)) continue;
     const tally = tallies.get(row.member) ?? { messages: 0, games: 0, weighted: 0 };
     tally.messages += row.played;
     tally.games++;

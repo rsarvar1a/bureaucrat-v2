@@ -9,6 +9,7 @@ import {
   listUnseatedPlayers,
   updateSeat,
 } from '../../../drizzle/seating';
+import { repointFollows } from '../../../drizzle/follows';
 import { getParticipant } from '../../../drizzle/participants';
 import { listThreadsOfParticipant } from '../../../drizzle/managed-thread-participants';
 import type { Seating } from '../../../schema/core/seating.sql';
@@ -129,6 +130,7 @@ export const associate = async (client: Client, seatId: string, participantId: s
   await updateSeat(seat.id, { player: incoming.id });
 
   if (outgoing) {
+    await repointFollows(outgoing.id, incoming.id);
     const threads = await listThreadsOfParticipant(outgoing.id);
     await joinThreads(client, incoming, threads);
     await leaveThreads(client, outgoing, threads);

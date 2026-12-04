@@ -11,6 +11,7 @@ test('open accepts players and kibitzers on arrival, never a co-Storyteller', ()
   expect(initialAcceptance('open', 'Player')).toBe(true);
   expect(initialAcceptance('open', 'Kibitzer')).toBe(true);
   expect(initialAcceptance('open', 'Storyteller')).toBeNull();
+  expect(initialAcceptance('open', 'Backpacker')).toBeNull();
 });
 
 test('applications hold everyone for vetting', () => {

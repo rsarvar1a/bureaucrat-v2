@@ -58,7 +58,7 @@ export const startGame = async (client: Client, game: GameRow): Promise<StartRes
 
   // A role mentioned in a thread brings its members in, so one ping seats the
   // whole town, Kibitzers included, in each public thread without a member call apiece.
-  const welcome = roleMentions(['Player', 'Storyteller', 'Kibitzer'], await trackedRoles(game.id));
+  const welcome = roleMentions(['Player', 'Storyteller', 'Kibitzer', 'Backpacker'], await trackedRoles(game.id));
 
   for (const name of threadsToCreate(
     settings.plannedThreads,

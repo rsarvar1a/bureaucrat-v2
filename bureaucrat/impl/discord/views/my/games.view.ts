@@ -86,7 +86,7 @@ export default createView<MyGamesState>()({
     const guild = BigInt(view.entityId!);
 
     const all = (await listGameRecordsByMember(member, guild)) as GameRecord[];
-    const mine = all.filter((r) => (r.role === 'Kibitzer') === kibitz);
+    const mine = all.filter((r) => (r.role === 'Kibitzer' || r.role === 'Backpacker') === kibitz);
     const shown = sorted(
       mine.filter((r) => matches(r, state.filter)),
       state.sort,

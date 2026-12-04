@@ -156,6 +156,21 @@ ephemeral numbered list per role as mentions, where a ping reaches nobody. `/kib
 `/player add|remove` (`commands/game/roster.ts`) are the same add and remove for one role, run by a
 Storyteller from any of the game's channels.
 
+Backpackers are the fourth list. Nobody is added to it by hand: it shows each with the Player they
+follow, and Promote makes the one picked a Kibitzer (`/backpack promote`).
+
+### `gbackpack` (card)
+
+Not a window: the card `requestBackpack` posts for the Player somebody asked to backpack, in that
+Player's ST thread once they have one and in the game channel before. Agree and Refuse are theirs
+alone. A yes only marks the request (`Signup.hostAgreedAt`); a Storyteller accepts it in
+`gapplications`, which says whom each Backpacker request is for and whether they agreed, and
+refuses to accept one whose Player has not agreed or is not in the game yet. The request comes
+from the Backpacker choice of `gsignup` (a second select of the Players and of those who have asked
+to play), from `/backpack request`, or from a queue entry's signup pane, whose requests become
+game requests when the entry is claimed. `/backpack remove` is a Storyteller's, or the Player's
+to take their yes back.
+
 ### `gsubstitute` (window C)
 
 A seated player going out, and an applicant or unseated Player coming in. The newcomer takes the

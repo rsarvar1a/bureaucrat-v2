@@ -46,6 +46,8 @@ export const QueueEntrySignup = core.table(
     role: Role().notNull(),
     message: text(),
     accepted: boolean(),
+    /** Whom a Backpacker means to follow; asked once the entry is a game (`games/claim.ts`). */
+    follows: snowflake(),
     ...timestamps(),
   },
   (table) => [unique().on(table.member, table.entry)],

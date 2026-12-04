@@ -17,11 +17,13 @@ import {
 } from '../../../../../engine/discord/elements';
 import { toast } from '../../../../../engine/discord/reply';
 import { getGame } from '../../../../../drizzle/games';
+import { listFollows } from '../../../../../drizzle/follows';
 import { listParticipants } from '../../../../../drizzle/participants';
 import { listSeating } from '../../../../../drizzle/seating';
 import { listSignups } from '../../../../../drizzle/signups';
 import { inGuild } from '../../../guards';
 import { storytells } from '../../../guards/game';
+import { promoteBackpacker } from '../../../games/backpack';
 import { addMember, removeMember } from '../../../games/members';
 import { displayNames } from '../../queue/members';
 import { namer } from '../../naming';
@@ -67,12 +69,17 @@ export default createView<MembersState>()({
     if (!game) return v2(linear(text('Game not found.')).setAccentColor(accent.danger));
 
     const role = roleOf(view);
-    const [members, seating, pending] = await Promise.all([
+    const [members, seating, pending, follows] = await Promise.all([
       listParticipants(game.id),
       listSeating(game.id),
       listSignups(game.id),
+      listFollows(game.id),
     ]);
     const seatOf = new Map(seating.map((row) => [row.seat.player, row.seat.seat]));
+    const hostOf = (m: (typeof members)[number]) => {
+      const target = follows.find((f) => f.follower === m.id)?.target;
+      return members.find((x) => x.id === target)?.member ?? null;
+    };
     const [names, name] = await Promise.all([
       displayNames(
         client,
@@ -92,17 +99,28 @@ export default createView<MembersState>()({
     const { rows, note } = firstPage(ofRole);
     const selected = ofRole.find((m) => m.id === view.state?.selected) ?? null;
 
+    const backpacking = (m: (typeof members)[number], called: (member: bigint) => string) => {
+      const host = hostOf(m);
+      return S.proxies.backpackerOf(host === null ? null : called(host));
+    };
     const describe = (m: (typeof members)[number]) =>
-      m.role === 'Player' && seatOf.has(m.id) ? `seat ${seatOf.get(m.id)}` : m.role === 'Player' ? 'unseated' : m.role;
+      m.role === 'Backpacker'
+        ? backpacking(m, (host) => names[String(host)] ?? String(host))
+        : m.role === 'Player' && seatOf.has(m.id)
+          ? `seat ${seatOf.get(m.id)}`
+          : m.role === 'Player'
+            ? 'unseated'
+            : m.role;
+    const suffix = (m: (typeof members)[number]) =>
+      m.role === 'Backpacker'
+        ? ` (${backpacking(m, name)})`
+        : m.role === 'Player' && seatOf.has(m.id)
+          ? ` (${seatOf.get(m.id)})`
+          : '';
 
     const listing = ROLES.map((r) => {
       const group = members.filter((m) => m.role === r);
-      const line =
-        group.length === 0
-          ? '*none*'
-          : group
-              .map((m) => `${name(m.member)}${m.role === 'Player' && seatOf.has(m.id) ? ` (${seatOf.get(m.id)})` : ''}`)
-              .join(', ');
+      const line = group.length === 0 ? '*none*' : group.map((m) => `${name(m.member)}${suffix(m)}`).join(', ');
       const waiting = pending.filter((p) => p.role === r).map((p) => name(p.member));
       return [`**${r}s:** ${line}`, ...(waiting.length > 0 ? [S.games.pendingLine(waiting)] : [])].join('\n');
     }).join('\n');
@@ -116,7 +134,9 @@ export default createView<MembersState>()({
           ...ROLES.map((r) => button(customId(`role-${r}`), `${r}s`, ButtonStyle.Secondary).setDisabled(r === role)),
           button(view.customId('peek'), 'Peek members', ButtonStyle.Primary),
         ),
-        userSelectRow(userSelect(view.customId('add'), `Add a ${role}`)),
+        role === 'Backpacker'
+          ? text(S.proxies.backpackAddNote)
+          : userSelectRow(userSelect(view.customId('add'), `Add a ${role}`)),
         ...(rows.length > 0
           ? [
               selectRow(
@@ -131,7 +151,18 @@ export default createView<MembersState>()({
               ),
               remove.isConfirming(view) && selected
                 ? remove.confirmRow(view)
-                : remove.row(view).setComponents(remove.button(view).setDisabled(!selected)),
+                : remove
+                    .row(view)
+                    .setComponents(
+                      remove.button(view).setDisabled(!selected),
+                      ...(role === 'Backpacker'
+                        ? [
+                            button(view.customId('promote'), 'Promote to Kibitzer', ButtonStyle.Primary).setDisabled(
+                              !selected,
+                            ),
+                          ]
+                        : []),
+                    ),
             ]
           : []),
       ),
@@ -147,7 +178,7 @@ export default createView<MembersState>()({
 
       const game = await getGame(ctx.view.entityId!);
       const member = interaction.values[0];
-      if (!game || !member) return { action: 'render' };
+      if (!game || !member || roleOf(ctx.view) === 'Backpacker') return { action: 'render' };
 
       const result = await addMember(interaction.client, game, BigInt(member), roleOf(ctx.view));
       if (!result.ok) {
@@ -170,6 +201,25 @@ export default createView<MembersState>()({
       }
 
       return { action: 'render' };
+    },
+
+    promote: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+
+      const game = await getGame(ctx.view.entityId!);
+      const selected = ctx.view.state?.selected;
+      const result = game && selected ? await promoteBackpacker(interaction.client, game, selected) : null;
+
+      await ctx.updateState({ selected: null, 'confirming:remove': false });
+      await ctx.notifyAll(GameEvents.Changed);
+
+      if (game && result?.ok) {
+        const name = await namer(interaction.client, game.guild, interaction.channelId, [result.participant.member]);
+        await toast.followUp(interaction, S.proxies.backpackPromoted(name(result.participant.member)), {
+          accent: accent.success,
+        });
+      }
     },
 
     select: async (interaction, ctx) => {

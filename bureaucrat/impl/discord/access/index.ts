@@ -83,7 +83,7 @@ type QueueGates = Pick<typeof Queue.$inferSelect, 'storytellerRoles' | 'playerRo
 /**
  * Whether the actor may join as this role: a Storyteller needs one of the
  * server's Storyteller roles and one of the queue's, where either is set; a
- * Player or Kibitzer the same of the Player roles. Managers pass. No queue
+ * Player, Kibitzer or Backpacker the same of the Player roles. Managers pass. No queue
  * (a game made with `/game new`) means the server's gate alone. Checked when
  * joining only: once in, the membership decides (ADR-005).
  */
@@ -91,7 +91,7 @@ export const mayJoinAs = async (
   guild: bigint,
   actor: Actor,
   queue: QueueGates | null | undefined,
-  role: 'Storyteller' | 'Player' | 'Kibitzer',
+  role: 'Storyteller' | 'Player' | 'Kibitzer' | 'Backpacker',
 ): Promise<AccessResult> => {
   const config = await getGuildAccess(guild);
   if (archetypesOf(actor.roles, config, bypassOf(actor)).manager) return { ok: true };

@@ -1,7 +1,7 @@
 import type { QueueEntry } from '../../../../schema/core/queues.sql';
 
 export type SignupMode = (typeof QueueEntry.$inferSelect)['signups'];
-export type SignupRole = 'Player' | 'Storyteller' | 'Kibitzer';
+export type SignupRole = 'Player' | 'Storyteller' | 'Kibitzer' | 'Backpacker';
 
 export const SIGNUP_MODES: { value: SignupMode; label: string; description: string }[] = [
   { value: 'open', label: 'Open', description: 'Signups are accepted as they arrive' },
@@ -15,6 +15,6 @@ export const isSignupMode = (value: string): value is SignupMode => SIGNUP_MODES
 
 export const acceptsSignups = (mode: SignupMode) => mode !== 'closed';
 
-// A co-Storyteller is always vetted; nobody shares a grimoire by default.
+// A co-Storyteller is always vetted; nobody shares a grimoire by default. A Backpacker waits on their Player's word.
 export const initialAcceptance = (mode: SignupMode, role: SignupRole): true | null =>
-  mode === 'open' && role !== 'Storyteller' ? true : null;
+  mode === 'open' && role !== 'Storyteller' && role !== 'Backpacker' ? true : null;

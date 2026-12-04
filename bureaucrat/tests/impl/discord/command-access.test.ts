@@ -66,6 +66,12 @@ test('ending a game is open here, because who may end it is a question for the h
   expect(commandAccess('game::end')).toBe('open');
 });
 
+test("withdrawing a game and the Storytellers' roster shortcuts are open here and decided by who storytells it", () => {
+  for (const path of ['game::withdraw', 'kibitz::add', 'kibitz::remove', 'player::add', 'player::remove']) {
+    expect(commandAccess(path), path).toBe('open');
+  }
+});
+
 test('rebuilding a config menu is open here and decided by game ownership in the handler', () => {
   expect(commandAccess('game::config')).toBe('open');
 });

@@ -103,6 +103,9 @@ export const ACTIONS: Record<string, readonly string[]> = {
     'select',
     'accept',
     'decline',
+    'mode:Player',
+    'mode:Storyteller',
+    'mode:Kibitzer',
     'bump:pc:downBig',
     'bump:pc:down',
     'bump:pc:up',
@@ -121,6 +124,7 @@ export const ACTIONS: Record<string, readonly string[]> = {
     'peek',
   ],
   gpeek: ['dismiss'],
+  gwithdraw: ['withdraw', 'cancel'],
   grating: ['rate', 'ratings'],
   gratingform: [
     'script',
@@ -137,7 +141,7 @@ export const ACTIONS: Record<string, readonly string[]> = {
   gratings: ['dismiss'],
   goffsite: ['retry'],
   gsubstitute: ['out', 'in', 'substitute', 'substitute-confirm', 'substitute-cancel'],
-  gphases: ['scope', 'day-back', 'back', 'now', 'next', 'day-forward', 'jump', 'nominations'],
+  gphases: ['scope', 'day-back', 'back', 'now', 'next', 'day-forward', 'jump', 'nominations', 'settle'],
   // The nomination cards and the console live outside the stack but dispatch the same way.
   gnomday: ['nominate', 'nominate-submit', 'proxy-submit', 'vote-submit', 'manage'],
   gnomblock: ['block', 'dismiss'],

@@ -1,10 +1,12 @@
 import type { Client } from 'discord.js';
+import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { getParticipantByMember, insertParticipant } from '../../../drizzle/participants';
 import { deleteSignup, getSignup, getSignupByMember, insertSignup } from '../../../drizzle/signups';
 import type { Game } from '../../../schema/core/games.sql';
 import type { Signup } from '../../../schema/core/people.sql';
 import { joinByRole, type JoinOutcome, type ParticipantRow } from './membership';
 import { grantGameRole } from './roles';
+import { signupModeOf } from './signup-modes';
 import { syncMemberOverwrite } from './member-overwrite';
 
 type GameRow = typeof Game.$inferSelect;
@@ -31,6 +33,35 @@ export const requestSignup = async (
   if (await getSignupByMember(game.id, member)) return { ok: false, reason: 'already-pending' };
 
   return { ok: true, signup: await insertSignup({ game: game.id, member, role, message: message ?? null }) };
+};
+
+export type SignUpResult =
+  | { ok: true; joined: false; signup: SignupRow }
+  | { ok: true; joined: true; participant: ParticipantRow; threads: JoinOutcome }
+  | Extract<RequestResult, { ok: false }>
+  | { ok: false; reason: 'closed' };
+
+/**
+ * A member asking to join, by the game's mode for the role: refused while
+ * closed, a pending request under applications, and membership at once when open.
+ */
+export const signUp = async (
+  client: Client,
+  game: GameRow,
+  member: bigint,
+  role: Role,
+  message?: string | null,
+): Promise<SignUpResult> => {
+  const mode = signupModeOf(await getOrCreateGameSettings(game.id), role);
+  if (mode === 'closed') return { ok: false, reason: 'closed' };
+
+  const requested = await requestSignup(game, member, role, message);
+  if (!requested.ok) return requested;
+  if (mode !== 'open') return { ok: true, joined: false, signup: requested.signup };
+
+  const accepted = await acceptSignup(client, game, requested.signup.id);
+  if (!accepted.ok) return { ok: false, reason: 'already-pending' };
+  return { ok: true, joined: true, participant: accepted.participant, threads: accepted.threads };
 };
 
 export type AcceptResult =

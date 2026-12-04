@@ -28,10 +28,13 @@ import { listSignups } from '../../../../../drizzle/signups';
 import { inGuild } from '../../../guards';
 import { storytells } from '../../../guards/game';
 import { acceptSignup, declineSignup } from '../../../games/signups';
+import { nextSignupMode, signupModeOf, signupModePatch } from '../../../games/signup-modes';
+import { modeLabel } from '../../queue/signup-mode';
+import { S } from '../../../../../strings';
 import { displayNames } from '../../queue/members';
 import { namer } from '../../naming';
 import { GameEvents } from '../events';
-import { firstPage, ROLES, type Role } from './roles';
+import { firstPage, isRole, ROLES, type Role } from './roles';
 
 /** The applications ticked for a batch decision, and the roles the dropdown is narrowed to (none means all). */
 type ApplicationsState = { selected: string[]; roles: Role[] };
@@ -118,7 +121,7 @@ export default createView<ApplicationsState>()({
     const hidden = pending.length - shownRows.length;
     const listing =
       pending.length === 0
-        ? 'Members can apply with `/signups signup` in the game channel.'
+        ? 'Members can sign up with `/signups signup` in the game channel.'
         : shownRows.map((s) => `${name(s.member)} · ${s.role}${s.message ? ` · ${s.message}` : ''}`).join('\n') +
           (note ? `\n*${note}*` : '') +
           (hidden > 0 ? `\n-# ${hidden} other${hidden === 1 ? '' : 's'} hidden by the role filter.` : '');
@@ -128,6 +131,17 @@ export default createView<ApplicationsState>()({
         text('### Applications'),
         text(listing),
         separator(),
+        text(S.games.signupModesNote),
+        buttonRow(
+          ...ROLES.map((r) => {
+            const mode = signupModeOf(settings, r);
+            return button(
+              customId(`mode:${r}`),
+              S.games.signupModeButton(r, modeLabel(mode)),
+              mode === 'open' ? ButtonStyle.Success : mode === 'closed' ? ButtonStyle.Danger : ButtonStyle.Secondary,
+            );
+          }),
+        ),
         ...(pending.length > 0
           ? [
               selectRow(
@@ -221,12 +235,18 @@ export default createView<ApplicationsState>()({
         return null;
       }),
 
-    // The player-count stepper: `bump:pc:<nudge>`.
+    // `mode:<Role>` moves that role's signups to the next mode; the player-count stepper is `bump:pc:<nudge>`.
     '*': async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;
       await interaction.deferUpdate();
 
       const [verb, slug, nudge] = ctx.action.split(':');
+      if (verb === 'mode' && slug && isRole(slug)) {
+        const current = signupModeOf(await getOrCreateGameSettings(ctx.view.entityId!), slug);
+        await updateGameSettings(ctx.view.entityId!, signupModePatch(slug, nextSignupMode(slug, current)));
+        await ctx.notify(GameEvents.Changed);
+        return { action: 'render' };
+      }
       if (verb !== 'bump' || slug !== PLAYER_COUNT.slug || !nudge) return { action: 'render' };
 
       const settings = await getOrCreateGameSettings(ctx.view.entityId!);

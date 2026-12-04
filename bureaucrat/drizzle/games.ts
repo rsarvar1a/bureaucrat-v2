@@ -84,6 +84,7 @@ export const listGameRecordsByMember = async (member: bigint, guildId: bigint) =
       state: Game.state,
       channel: Game.channel,
       endedAt: Game.endedAt,
+      withdrawnAt: Game.withdrawnAt,
       createdAt: Game.createdAt,
       role: Participant.role,
       trueRole: Seating.trueRole,
@@ -116,8 +117,9 @@ export const listGameRecordsByMember = async (member: bigint, guildId: bigint) =
           )
           .orderBy(asc(GameOutcome.position));
 
-  return games.map((game) => ({
+  return games.map(({ withdrawnAt, ...game }) => ({
     ...game,
+    withdrawn: withdrawnAt !== null,
     results: results
       .filter((r) => r.game === game.id)
       .map((r) => ({ position: r.position, winner: r.winner, wonAs: r.wonAs, won: r.winnerId !== null })),

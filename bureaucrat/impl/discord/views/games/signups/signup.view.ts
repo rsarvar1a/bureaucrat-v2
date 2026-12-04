@@ -21,7 +21,10 @@ import { inGuild } from '../../../guards';
 import { getQueue } from '../../../../../drizzle/queues';
 import { actorOf, mayJoinAs } from '../../../access';
 import type { ViewInteraction } from '../../../../../engine/discord/views/types';
-import { declineSignup, requestSignup } from '../../../games/signups';
+import { getOrCreateGameSettings } from '../../../../../drizzle/game-settings';
+import { declineSignup, signUp } from '../../../games/signups';
+import { signupModeOf } from '../../../games/signup-modes';
+import { modeLabel } from '../../queue/signup-mode';
 import { GameEvents } from '../events';
 import { isRole, type Role } from './roles';
 import { S } from '../../../../../strings';
@@ -30,12 +33,20 @@ type SignupState = { signupId: string | null; role?: Role };
 
 const dismiss = dismissButton<SignupState>()({ action: 'dismiss' });
 
-const refusal = (reason: 'ended' | 'already-member' | 'already-pending', role?: Role) =>
+const refusal = (reason: 'ended' | 'already-member' | 'already-pending' | 'closed', role?: Role) =>
   reason === 'ended'
     ? S.errors.gameAlreadyEnded
     : reason === 'already-member'
       ? S.errors.alreadyInGame(role ?? 'member')
-      : S.errors.alreadySignedUp;
+      : reason === 'closed'
+        ? S.errors.gameSignupsClosed(role ?? 'these')
+        : S.errors.alreadySignedUp;
+
+const CHOICES: { role: Role; description: string }[] = [
+  { role: 'Player', description: 'Play in the game' },
+  { role: 'Storyteller', description: 'Co-Storytell the game' },
+  { role: 'Kibitzer', description: 'Spectate the game' },
+];
 
 /** Why the presser may not ask to join this game as `role` (the server's roles, and its queue's), or null. */
 const roleRefusal = async (interaction: ViewInteraction, gameId: string, role: Role): Promise<string | null> => {
@@ -43,6 +54,7 @@ const roleRefusal = async (interaction: ViewInteraction, gameId: string, role: R
   if (actor === null) return S.errors.guildOnly;
   const game = await getGame(gameId);
   if (!game || game.guild !== BigInt(interaction.guildId!)) return S.errors.notHere;
+  if (signupModeOf(await getOrCreateGameSettings(game.id), role) === 'closed') return S.errors.gameSignupsClosed(role);
   const queue = game.queue ? await getQueue(game.queue) : null;
   const verdict = await mayJoinAs(game.guild, actor, queue, role);
   return verdict.ok ? null : verdict.reason;
@@ -59,24 +71,25 @@ const note = modal<SignupState>()({
     const role = ctx.view.state?.role;
     if (!game || !role) return;
 
-    // Checked again here: the roles may have changed while the modal was open.
+    // Checked again here: the roles or the mode may have changed while the modal was open.
     const refused = await roleRefusal(interaction, game.id, role);
     if (refused) {
       await toast.followUp(interaction, refused, { accent: accent.warning });
       return;
     }
 
-    const result = await requestSignup(game, BigInt(interaction.user.id), role, values['message'] || null);
+    const result = await signUp(interaction.client, game, BigInt(interaction.user.id), role, values['message'] || null);
     if (!result.ok) {
-      await toast.followUp(interaction, refusal(result.reason, 'role' in result ? result.role : undefined), {
+      await toast.followUp(interaction, refusal(result.reason, 'role' in result ? result.role : role), {
         accent: accent.warning,
       });
     } else {
       await ctx.notify(GameEvents.Changed);
-      await toast.followUp(interaction, `You have asked to join **${game.name}** as a ${role}.`, {
-        accent: accent.success,
-        timeoutMs: 10_000,
-      });
+      await toast.followUp(
+        interaction,
+        result.joined ? S.games.joined(game.name, role) : `You have asked to join **${game.name}** as a ${role}.`,
+        { accent: accent.success, timeoutMs: 10_000 },
+      );
     }
 
     await destroyView(ctx.view.id);
@@ -114,6 +127,16 @@ export default createView<SignupState>()({
       );
     }
 
+    // A role the Storytellers have closed is not offered; the rest say how they are answered.
+    const settings = await getOrCreateGameSettings(view.entityId!);
+    const offered = CHOICES.map((choice) => ({ ...choice, mode: signupModeOf(settings, choice.role) })).filter(
+      (choice) => choice.mode !== 'closed',
+    );
+
+    if (offered.length === 0) {
+      return v2(linear(text('### Sign Up'), text(S.errors.gameTakesNoSignups), separator(), dismiss.row(view)));
+    }
+
     return v2(
       linear(
         text('### Sign Up'),
@@ -121,9 +144,11 @@ export default createView<SignupState>()({
         separator(),
         selectRow(
           select(view.customId('role'), 'Select a role').addOptions(
-            { label: 'Player', value: 'Player', description: 'Play in the game' },
-            { label: 'Storyteller', value: 'Storyteller', description: 'Co-Storytell the game' },
-            { label: 'Kibitzer', value: 'Kibitzer', description: 'Spectate the game' },
+            offered.map((choice) => ({
+              label: choice.role,
+              value: choice.role,
+              description: `${choice.description} · ${modeLabel(choice.mode)}`,
+            })),
           ),
         ),
         dismiss.row(view),

@@ -54,7 +54,7 @@ const REASON: Record<LockReason, string> = {
 };
 
 /** A line in a whisper thread, best effort: a thread the bot cannot write to is logged and left. */
-const sayIn = async (client: Client, threadId: bigint, content: string): Promise<void> => {
+export const sayIn = async (client: Client, threadId: bigint, content: string): Promise<void> => {
   const thread = await client.channels.fetch(String(threadId)).catch(() => null);
   if (!thread?.isSendable()) return;
   await thread
@@ -97,6 +97,12 @@ const locks = async (game: GameRow, members: WhisperMember[]): Promise<boolean> 
   );
 };
 
+/** The record's half of a close: every part ended, the row `ended`. */
+export const endWhisperRows = async (whisper: WhisperRow): Promise<WhisperRow> => {
+  await endAllMembers(whisper.id);
+  return (await updateWhisper(whisper.id, { state: 'ended', promoting: false })) ?? whisper;
+};
+
 /**
  * Closes a whisper for everyone: every part ended, the row `ended`, the
  * thread locked unless it is two neighbours' standing channel (a night locks
@@ -104,8 +110,7 @@ const locks = async (game: GameRow, members: WhisperMember[]): Promise<boolean> 
  */
 export const closeWhisper = async (client: Client, game: GameRow, whisper: WhisperRow, reason: CloseReason) => {
   const members = await listWhisperMembers(whisper.id);
-  await endAllMembers(whisper.id);
-  const closed = (await updateWhisper(whisper.id, { state: 'ended', promoting: false })) ?? whisper;
+  const closed = await endWhisperRows(whisper);
 
   // The thread is the pair's, not the whisper's: another whisper still open in it keeps it unlocked.
   const shared = whisper.thread ? await getOpenWhisperOfThread(whisper.thread) : undefined;

@@ -18,40 +18,45 @@ type GameRow = typeof Game.$inferSelect;
  * logged and the game runs on without it.
  */
 export const syncMemberOverwrite = async (client: Client, game: GameRow, member: bigint): Promise<void> => {
-  if (game.channel === 0n) return;
-
   try {
-    const channel = await client.channels.fetch(String(game.channel));
-    if (!channel || channel.isDMBased() || channel.isThread()) return;
-
-    const state = (await getGame(game.id))?.state ?? 'completed';
-    const participant = await getParticipantByMember(game.id, member);
-    const silenced = participant ? await busyWhispering(game.id, participant.id) : false;
-
-    let recused = false;
-    if (state !== 'completed' && recuses(participant?.role)) {
-      const found = await channel.guild.members.fetch(String(member)).catch(() => null);
-      const archetypes = found ? await archetypesFor(game.guild, actorOfMember(found)) : null;
-      recused = archetypes !== null && archetypes.moderator && !archetypes.manager;
-    }
-
-    const wanted = memberOverwrite(silenced, recused);
-    const existing = channel.permissionOverwrites.cache.get(String(member));
-    if (!wanted) {
-      if (existing) await channel.permissionOverwrites.delete(String(member), `Game: ${game.name}`);
-      return;
-    }
-    if (existing && existing.allow.bitfield === wanted.allow && existing.deny.bitfield === wanted.deny) return;
-
-    const options = Object.fromEntries([
-      ...new PermissionsBitField(wanted.allow).toArray().map((flag) => [flag, true]),
-      ...new PermissionsBitField(wanted.deny).toArray().map((flag) => [flag, false]),
-    ]);
-    const why = [silenced ? 'whispering' : null, recused ? 'moderator playing' : null].filter(Boolean).join(', ');
-    await channel.permissionOverwrites.create(String(member), options, { reason: `Game: ${game.name} - ${why}` });
+    await applyMemberOverwrite(client, game, member);
   } catch (error) {
     logger.warn({ message: `Could not update the channel overwrite of ${member} in game ${game.id}.`, error });
   }
+};
+
+/** `syncMemberOverwrite` for a caller that retries and reports: a refusal is thrown. */
+export const applyMemberOverwrite = async (client: Client, game: GameRow, member: bigint): Promise<void> => {
+  if (game.channel === 0n) return;
+
+  const channel = await client.channels.fetch(String(game.channel));
+  if (!channel || channel.isDMBased() || channel.isThread()) return;
+
+  const state = (await getGame(game.id))?.state ?? 'completed';
+  const participant = await getParticipantByMember(game.id, member);
+  const silenced = participant ? await busyWhispering(game.id, participant.id) : false;
+
+  let recused = false;
+  if (state !== 'completed' && recuses(participant?.role)) {
+    const found = await channel.guild.members.fetch(String(member)).catch(() => null);
+    const archetypes = found ? await archetypesFor(game.guild, actorOfMember(found)) : null;
+    recused = archetypes !== null && archetypes.moderator && !archetypes.manager;
+  }
+
+  const wanted = memberOverwrite(silenced, recused);
+  const existing = channel.permissionOverwrites.cache.get(String(member));
+  if (!wanted) {
+    if (existing) await channel.permissionOverwrites.delete(String(member), `Game: ${game.name}`);
+    return;
+  }
+  if (existing && existing.allow.bitfield === wanted.allow && existing.deny.bitfield === wanted.deny) return;
+
+  const options = Object.fromEntries([
+    ...new PermissionsBitField(wanted.allow).toArray().map((flag) => [flag, true]),
+    ...new PermissionsBitField(wanted.deny).toArray().map((flag) => [flag, false]),
+  ]);
+  const why = [silenced ? 'whispering' : null, recused ? 'moderator playing' : null].filter(Boolean).join(', ');
+  await channel.permissionOverwrites.create(String(member), options, { reason: `Game: ${game.name} - ${why}` });
 };
 
 export const syncPlayerOverwrites = async (client: Client, game: GameRow): Promise<void> => {

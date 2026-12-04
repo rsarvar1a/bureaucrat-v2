@@ -16,6 +16,7 @@ export type CreateGameInput = {
   guild: bigint;
   creator: bigint;
   name: string;
+  description?: string | null;
   queue?: string | null;
   category?: bigint | null;
   storytellers: bigint[];
@@ -51,6 +52,7 @@ export const createGame = async (
     guild: input.guild,
     creator: input.creator,
     name: input.name,
+    description: input.description ?? null,
     queue: input.queue ?? null,
     // Filled in once the channel exists; the column is required, and the
     // channel is named after a row that has to exist first.

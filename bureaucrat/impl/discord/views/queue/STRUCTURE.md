@@ -9,7 +9,8 @@ the front: that entry becomes a game and any others they hold stay queued.
 
 ### `queuemanage`
 
-A tabbed management pane for a queue. **Description** edits the name and description and toggles entry previews on the card;
+A tabbed management pane for a queue. **Description** edits the name and description, toggles entry previews on the card and
+steps the bounceback: the position a game withdrawn with `/game withdraw` rejoins the queue at (the back when unset);
 **Resources** steps the concurrency and the entries each Storyteller may hold, with `<<`/`>>` for
 big jumps and `∞` below the minimum; **Category** picks the category its games are created in and
 the archive they are filed in once ended (the server's default archive, from `/archives manage`,

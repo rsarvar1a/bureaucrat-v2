@@ -178,8 +178,18 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   claimed atomically on `Game.recruitedAt` before posting and returned if the post fails. Only those
   roles ring; Announce and Broadcast ring members and the game's roles, never `@everyone`, since the
   bot needs Mention All Roles for recruitment.
+- **Withdrawing**: `/game withdraw` forfeits a game (`games/withdraw.ts`): it ends through
+  `endGame` with no result and `Game.withdrawnAt` set, which keeps it out of the rankings, the
+  message stats and the automatic offsite copy, and unless told not to it goes back into its queue
+  as an entry at `Queue.bounceback` (null is the back), rebuilt from the game as `claimEntry` in
+  reverse. Anything that counts games must leave out a row with `withdrawnAt`.
+- **Signup modes**: each role of a game is open, by applications or closed
+  (`games/signup-modes.ts`, three `GameSettings` columns set from the Applications window; a
+  Storyteller is never open). `/signups signup` goes through `signUp`, which reads the mode; a
+  claimed entry's single mode seeds all three.
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
-  more (ADR-005). Every thread join or leave goes through `games/membership.ts`, which does the
+  more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to
+  `addMember`/`removeMember`. Every thread join or leave goes through `games/membership.ts`, which does the
   Discord call and records the row together; never call `thread.members.add` directly. A game's
   tracked Discord roles (`games/roles.ts`, one per logical role) follow the Participant rows:
   grant on arrival, revoke on departure, delete at the end. They carry no guild permissions, only
@@ -193,6 +203,12 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   Moderator or Manager roles in `/admin config`, a member's roles changing in Discord
   (`onGuildMemberUpdate`, which needs the privileged Server Members intent) and a role's
   permissions changing (`onGuildRoleUpdate`) all go through it.
+- **Phases**: a phase change runs in the background under a per-game claim (`games/phase-move/`),
+  which the Phases window shows as busy until it is released. Whispers are _settled_ from where
+  the game stands, never from the move that got it there (`plan.ts` decides, `settle.ts` applies,
+  retries and counts what failed), so settling again is safe: startup does it for every running
+  game, and the window's Finish button after a move that fell short. Anything a phase should do
+  to Discord belongs in the settle, not in the window's handler.
 - **Errors**: a caught error that is not simply handled is recorded in `ErrorEvent` through
   `impl/discord/errors/record.ts`: `fault(operation, outcome, error)` in a `catch`, or
   `.catch(swallow(operation, outcome, fallback))` where a silent `.catch(() => null)` would have gone.

@@ -7,8 +7,8 @@ import { COOLDOWN } from '../../../games/recruitment/policy';
 type QueueRow = typeof Queue.$inferSelect;
 
 export type Resource = Stepper & {
-  slug: 'conc' | 'per' | 'cool';
-  column: 'concurrency' | 'entriesPerStoryteller' | 'recruitCooldown';
+  slug: 'conc' | 'per' | 'cool' | 'bounce';
+  column: 'concurrency' | 'entriesPerStoryteller' | 'recruitCooldown' | 'bounceback';
 };
 
 // Declared once and read by the renderer, the guards and the handler, so a
@@ -35,13 +35,31 @@ export const RESOURCES: Resource[] = [
   },
 ];
 
+/**
+ * Where a game withdrawn with `/game withdraw` rejoins the queue. It sits on
+ * the Description tab, since Resources is at its five rows, and shares the
+ * press handling.
+ */
+export const BOUNCEBACK: Resource = {
+  slug: 'bounce',
+  column: 'bounceback',
+  label: 'Withdrawn games rejoin at position',
+  min: 1,
+  max: 25,
+  bigStep: 5,
+  unlimited: true,
+  unlimitedLabel: 'the back',
+};
+
+export const STEPPERS: Resource[] = [...RESOURCES, BOUNCEBACK];
+
 export type BumpAction = `bump:${Resource['slug']}:${Nudge}`;
 
-export const BUMP_ACTIONS = RESOURCES.flatMap((spec) =>
+export const BUMP_ACTIONS = STEPPERS.flatMap((spec) =>
   nudges(spec).map((nudge) => `bump:${spec.slug}:${nudge}` as BumpAction),
 );
 
-export const resourceBySlug = (slug: string) => RESOURCES.find((spec) => spec.slug === slug) ?? null;
+export const resourceBySlug = (slug: string) => STEPPERS.find((spec) => spec.slug === slug) ?? null;
 
 export const parseBump = (action: string): { spec: Resource; nudge: Nudge } | null => {
   const [verb, slug, nudge] = action.split(':');

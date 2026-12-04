@@ -4,6 +4,7 @@ import { startReminderEngine } from '../games/reminders/engine';
 import { startNominationEngine } from '../games/nominations/engine';
 import { startOffsiteEngine } from '../games/offsite/engine';
 import { restoreChannelOverwrites } from '../games/roles';
+import { settleRunningGames } from '../games/phase-move/move';
 
 export default async function onClientReady(client: Client) {
   logger.info({ message: `Logged in as ${client.user?.tag}!` });
@@ -26,7 +27,11 @@ export default async function onClientReady(client: Client) {
   logger.info({ message: 'Offsite engine started.' });
 
   // In the background: a running game's roles get whatever channel grants were added since it began.
-  void restoreChannelOverwrites(client).catch((error: unknown) =>
-    logger.warn({ message: 'Could not restore the channel overwrites of running games.', error }),
-  );
+  // Then a phase change a restart cut short is finished from the record.
+  void restoreChannelOverwrites(client)
+    .catch((error: unknown) =>
+      logger.warn({ message: 'Could not restore the channel overwrites of running games.', error }),
+    )
+    .then(() => settleRunningGames(client))
+    .catch((error: unknown) => logger.warn({ message: 'Could not settle the phases of running games.', error }));
 }

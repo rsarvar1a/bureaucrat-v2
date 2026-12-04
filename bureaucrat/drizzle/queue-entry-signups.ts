@@ -15,6 +15,11 @@ export const insertSignup = async (data: InsertSignup) => {
   return row!;
 };
 
+export const insertSignups = async (rows: InsertSignup[]) => {
+  if (rows.length === 0) return [];
+  return db.insert(QueueEntrySignup).values(rows).onConflictDoNothing().returning();
+};
+
 export const getSignupByMemberAndEntry = async (member: bigint, entryId: string) => {
   const [row] = await db
     .select()

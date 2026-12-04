@@ -25,12 +25,25 @@ type GameRow = typeof Game.$inferSelect;
  * that copy here - and the queue is told separately, by whoever called this,
  * because what a vacancy means is the queue's business rather than the game's.
  *
+ * A withdrawn game (`withdraw.ts`) ends the same way with no results and
+ * `withdrawnAt` set, which is what keeps it out of every count.
+ *
  * The game's tracked Discord roles (`roles.ts`) are deleted with it; the
  * Participant rows, which are the membership (ADR-005), stay as the record.
  */
-export const endGame = async (client: Client, game: GameRow, outcomes: OutcomeInput[]): Promise<GameRow> => {
+export const endGame = async (
+  client: Client,
+  game: GameRow,
+  outcomes: OutcomeInput[],
+  options: { withdrawn?: boolean } = {},
+): Promise<GameRow> => {
   const endedAt = new Date();
-  const ended = (await updateGame(game.id, { state: 'completed', endedAt })) ?? game;
+  const ended =
+    (await updateGame(game.id, {
+      state: 'completed',
+      endedAt,
+      ...(options.withdrawn ? { withdrawnAt: endedAt } : {}),
+    })) ?? game;
   await recordOutcomes(game.id, outcomes);
 
   const { viewDefinitions } = await import('../registry/views');
@@ -56,8 +69,9 @@ export const endGame = async (client: Client, game: GameRow, outcomes: OutcomeIn
     logger.warn({ message: `Could not rename channel ${game.channel} of ended game ${game.id}.`, error });
   }
 
-  // Last, after the rename: the copy takes the channel's new name.
-  await autoExport(client, ended);
+  // Last, after the rename: the copy takes the channel's new name. A withdrawn
+  // game is not copied by itself; `/game offsite` still copies one worth keeping.
+  if (!options.withdrawn) await autoExport(client, ended);
 
   return ended;
 };

@@ -25,6 +25,7 @@ export const ACTIONS = [
   'delete-confirm',
   'delete-cancel',
   'queues',
+  'reorder',
   'promote',
   'promote-to',
   'promote-confirm',

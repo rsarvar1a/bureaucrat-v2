@@ -39,10 +39,8 @@ export const notStoryteller = 'Only the Storyteller who created this entry can m
 export const notModerator = 'Only a Moderator or a Manager can do this.';
 export const queueHasNoCard = (name: string) =>
   `**${name}** has no card in the server, so there is no thread to put the entry's card in.`;
-export const cardsChanged = 'The cards in that channel have changed since this was opened.';
 export const queueLocked = 'This queue is locked.';
-export const noFreeSlot = () =>
-  `There are no free slots in that category.`;
+export const noFreeSlot = () => `There are no free slots in that category.`;
 export const notFrontOfQueue = 'Only the Storyteller at the front of the queue can claim a slot.';
 export const signupsClosed = 'This entry is not taking signups.';
 

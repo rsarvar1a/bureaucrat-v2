@@ -89,5 +89,5 @@ export const slotAvailable = async (
   const active = await countActiveGames(queue.id);
   return freeSlots(queue.concurrency, active) > 0
     ? { ok: true }
-    : { ok: false, locked: false, reason: S.errors.noFreeSlot(active, queue.concurrency) };
+    : { ok: false, locked: false, reason: S.errors.noFreeSlot() };
 };

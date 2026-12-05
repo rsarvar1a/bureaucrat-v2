@@ -115,6 +115,14 @@ export type ViewContext<S> = {
   notifyAll(...eventTemplates: string[]): Promise<void>;
   mutateAndNotify(patch: Partial<S>, ...eventTemplates: string[]): Promise<void>;
   spawnView(viewId: string, target: SpawnTarget, options?: SpawnOptions): Promise<ViewRow>;
+  /**
+   * Turns this view into another on the same message and draws it: a pane
+   * that hosts a second view instead of spawning it beside itself. The row
+   * keeps its id, parent and message; its route, entity, ids and state are
+   * replaced, and its subscriptions resolved again. The handler returns
+   * nothing afterwards, since the render has been done by the new route.
+   */
+  become(viewId: string, options?: Pick<SpawnOptions, 'entityId' | 'ids' | 'state'>): Promise<void>;
 };
 
 /**

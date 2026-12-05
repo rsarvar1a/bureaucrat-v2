@@ -171,6 +171,13 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   on a broad event like `Changed`, since a V2 edit re-sends every file; it re-renders from its
   own handlers only (see `gscript`). A tab that opens a header may
   `inline` its strip as a second row instead of a second message; the choice is per tab.
+- **Queues**: a queue is in threads mode (card in a channel, entry cards in the thread under it)
+  or channel mode (card pinned in a channel of its own, entry cards beneath, a thread per entry);
+  anything that posts an entry card or an offer goes through `entryHome`/`postEntryCard`
+  (`views/queue/cards.ts`). `Queue.locked` stops games starting from it (`slotAvailable`,
+  `offerVacancy`). `/queues manage` (`qadmin`) is a Manager's pane over all of them, and a public
+  card that has to move is posted again with `moveViewMessage` and its tree resubscribed
+  (`engine/discord/views/relocate.ts`), never deleted and respawned.
 - **Recruitment**: `/recruit` (or Messaging → Recruit) lets a game's Storytellers ping roles the
   server would not let them ping themselves, while the game takes signups, once per cooldown
   (`games/recruitment/`). The server's roles and cooldown are in `/admin config` (Recruitment); a

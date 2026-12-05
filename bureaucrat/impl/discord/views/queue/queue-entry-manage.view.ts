@@ -6,11 +6,21 @@ import { dismissButton } from '../../../../engine/discord/components/dismiss';
 import { confirmButton, type ConfirmState } from '../../../../engine/discord/components/confirm';
 import { modal, field } from '../../../../engine/discord/components/modal';
 import { tabs } from '../../../../engine/discord/components/tabs';
-import { accent, text, separator, linear, buttonRow, button, v2 } from '../../../../engine/discord/elements';
+import {
+  accent,
+  text,
+  separator,
+  linear,
+  buttonRow,
+  button,
+  select,
+  selectRow,
+  v2,
+} from '../../../../engine/discord/elements';
 import { toast } from '../../../../engine/discord/reply';
 import { fetchUpload } from '../../../../engine/discord/uploads';
 
-import { getQueue } from '../../../../drizzle/queues';
+import { getQueue, listQueuesByGuild } from '../../../../drizzle/queues';
 import { getQueueEntry, listQueueEntries, bumpEntry, updateQueueEntry } from '../../../../drizzle/queue-entries';
 import { listSignups, updateSignup } from '../../../../drizzle/queue-entry-signups';
 import {
@@ -27,17 +37,24 @@ import { S } from '../../../../strings';
 import { tryDeleteReply } from '../../../../engine/discord/reply';
 import type { InteractionHandler } from '../../../../engine/discord/views/types';
 import { inGuild } from '../../guards';
-import { canManageEntry } from '../../guards/queue';
-import { QueueEntryEvents, QueueEvents } from './events';
+import { canManageEntry, canModerateEntry } from '../../guards/queue';
+import { inSameGuild } from '../../guards/scope';
+import { offerVacancy } from '../../games/vacancy';
+import { moveEntryToQueue } from './cards';
+import { QueueEntryEvents, QueueEvents, queueEvents } from './events';
 import { displayNames } from './members';
 import { pdfButtons, renderDetails, signupModeRow } from './manage/details';
 import { filtered, renderSignups, type Role, type SignupsState } from './manage/signups';
 import { TABS, type ManageTab } from './manage/tabs';
 import { isSignupMode } from './signup-mode';
+import { renameEntryThread } from './thread';
+import { listViews } from '../../../../engine/discord/views/query';
 
 type ManageState = ConfirmState<'delete'> &
   SignupsState & {
     tab: ManageTab;
+    /** The Details tab is asking which queue the entry should move to. */
+    moving?: boolean;
   };
 
 const dismiss = dismissButton<ManageState>()({ action: 'dismiss' });
@@ -65,6 +82,11 @@ const editModal = modal<ManageState>()({
     });
 
     await ctx.notify(QueueEvents.EntriesChanged, QueueEntryEvents.SignupsChanged);
+
+    // A channel queue's entry has a thread named for it.
+    for (const card of await listViews({ route: 'qentry', entityId: entryId, visibility: 'public' })) {
+      await renameEntryThread(interaction.client, card, values['title']!);
+    }
 
     return { action: 'render' };
   },
@@ -129,6 +151,7 @@ const decide = (accepted: boolean | null) =>
   }) satisfies InteractionHandler<ManageState>;
 
 const manages = [canManageEntry];
+const moderates = [canModerateEntry];
 
 export default createView<ManageState>()({
   id: 'qmanage',
@@ -145,6 +168,8 @@ export default createView<ManageState>()({
     'edit-submit': manages,
     mode: manages,
     bump: manages,
+    move: moderates,
+    'move-to': moderates,
     pdf: manages,
     'pdf-submit': manages,
     'pdf-remove': manages,
@@ -210,6 +235,37 @@ export default createView<ManageState>()({
       );
     }
 
+    if (view.state?.moving) {
+      const here = await getQueue(entry.queue);
+      const others = here ? (await listQueuesByGuild(here.guild)).filter((queue) => queue.id !== here.id) : [];
+
+      return v2(
+        linear(
+          strip.row(view),
+          separator(),
+          text(`### Manage Entry: ${entry.title}`),
+          text(others.length > 0 ? S.queues.moveToQueue.prompt(entry.title) : S.queues.moveToQueue.nowhere),
+          separator(),
+          ...(others.length > 0
+            ? [
+                selectRow(
+                  select(view.customId('move-to'), S.queues.moveToQueue.pick).addOptions(
+                    others.slice(0, 25).map((queue) => ({
+                      label: queue.name.slice(0, 100),
+                      ...(queue.description ? { description: queue.description.slice(0, 100) } : {}),
+                      value: queue.id,
+                    })),
+                  ),
+                ),
+              ]
+            : []),
+          buttonRow(button(view.customId('move-cancel'), 'Cancel', ButtonStyle.Secondary)),
+          separator(),
+          dismiss.row(view),
+        ),
+      );
+    }
+
     const [entries, script] = await Promise.all([listQueueEntries(entry.queue), getEntryScriptSummary(entry.id)]);
     const isLast = entries[entries.length - 1]?.id === entry.id;
     const pages = script?.hasPdf ? await countScriptPages(script.id) : 0;
@@ -224,6 +280,7 @@ export default createView<ManageState>()({
           button(view.customId('edit'), 'Edit', ButtonStyle.Primary),
           button(view.customId('bump'), 'Bump', ButtonStyle.Secondary).setDisabled(isLast),
           ...pdfButtons(view, script),
+          button(view.customId('move'), S.queues.moveToQueue.button, ButtonStyle.Secondary),
         ),
         separator(),
         dismiss.row(view),
@@ -289,6 +346,51 @@ export default createView<ManageState>()({
       await bumpEntry(ctx.view.entityId!);
 
       await ctx.notify(QueueEvents.EntriesChanged);
+
+      return { action: 'render' };
+    },
+
+    // Which queue an entry waits in is a Moderator's or a Manager's to change, not its Storyteller's.
+    move: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+      await ctx.updateState({ moving: true });
+      return { action: 'render' };
+    },
+
+    'move-cancel': async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+      await ctx.updateState({ moving: false });
+      return { action: 'render' };
+    },
+
+    'move-to': async (interaction, ctx) => {
+      if (!interaction.isStringSelectMenu()) return;
+      await interaction.deferUpdate();
+      await ctx.updateState({ moving: false });
+
+      const entry = await getQueueEntry(ctx.view.entityId!);
+      const target = interaction.values[0] ? await getQueue(interaction.values[0]) : undefined;
+      if (!entry || !target || target.id === entry.queue || !inSameGuild(target.guild, interaction.guildId)) {
+        return { action: 'render' };
+      }
+
+      const result = await moveEntryToQueue(interaction.client, entry, target);
+      if (!result.ok) {
+        await toast.followUp(interaction, S.errors.queueHasNoCard(target.name), { accent: accent.warning });
+        return { action: 'render' };
+      }
+
+      // Concrete labels: by now this pane answers to the queue it moved to.
+      await ctx.notifyAll(queueEvents(entry.queue).EntriesChanged, queueEvents(target.id).EntriesChanged);
+
+      // The slot it had been offered goes to whoever is next where it left.
+      if (result.offerWithdrawn) await offerVacancy(ctx.spawnView, { interaction }, entry.queue);
+
+      await toast.followUp(interaction, S.queues.moveToQueue.moved(entry.title, target.name), {
+        accent: accent.success,
+      });
 
       return { action: 'render' };
     },

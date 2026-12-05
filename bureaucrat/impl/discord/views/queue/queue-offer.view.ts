@@ -63,10 +63,9 @@ export default createView<OfferState>()({
 
       const slot = await slotAvailable(queue);
       if (!slot.ok) {
-        await toast.ephemeral(interaction, `No slot is free: ${slot.active} of ${queue.concurrency} running.`, {
-          accent: accent.warning,
-        });
-        return { action: 'destroy' };
+        await toast.ephemeral(interaction, slot.reason, { accent: accent.warning });
+        // A lock is lifted with the offer still standing; a slot taken meanwhile is gone.
+        return slot.locked ? undefined : { action: 'destroy' };
       }
 
       const created = await claimEntry({ interaction }, queue, entry);

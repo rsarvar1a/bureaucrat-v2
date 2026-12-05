@@ -48,7 +48,8 @@ discord/
 A management pane that would otherwise branch into child panes is one ephemeral
 view with a `tab` field in its state, built on the `tabs` component. `queuemanage`
 (Description | Resources | Category | Roles | Delete), `qmanage` (Details | Signups),
-`statsmessages` (Games | Users) and `adminconfig` (Access | Recruitment) are the four in the tree.
+`statsmessages` (Games | Users), `adminconfig` (Access | Recruitment) and `qadmin` (Settings |
+Entry order | Card order) are the five in the tree.
 
 - The strip is the header, with a separator beneath it so the content does not
   crowd the buttons. Every tab reads top to bottom as navigation (the strip),
@@ -68,6 +69,10 @@ view with a `tab` field in its state, built on the `tabs` component. `queuemanag
   renderer, and the view keys a guarded handler off every press.
 - A `tabs.ts` beside them exports the strip and the action list, which a test
   under `tests/impl/discord/` checks for strip size and custom-id length.
+- A pane that lists entities and opens one does not spawn a second pane: it `ctx.become`s the
+  entity's own view on the same message, passing the ids a parent would have supplied
+  (`{ queue }`) and a `from` in state, and that view puts the way back beside its Dismiss
+  (`queue/admin/back.ts`).
 - Pane state is interface state only (the tab, the selected row, a filter).
   Domain reads happen in `render`, so a pane re-renders rather than going stale
   when it subscribes to the entity's events.

@@ -31,6 +31,8 @@ export type CommandAccess = Permission | 'open';
  */
 const RULES: Record<string, CommandAccess> = {
   'queues::new': Permissions.Queue.Create,
+  // Every queue's settings and where its card sits: the same furniture.
+  'queues::manage': Permissions.Server.Manage,
   // Creating a game by hand bypasses the queue, which is the sanctioned path;
   // ending one is open here and gated in the handler by who storytells it,
   // a question the path alone cannot answer.

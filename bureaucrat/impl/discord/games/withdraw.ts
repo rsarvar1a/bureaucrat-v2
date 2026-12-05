@@ -1,5 +1,4 @@
-import type { Client, TextBasedChannel } from 'discord.js';
-import { listViews } from '../../../engine/discord/views/query';
+import type { Client } from 'discord.js';
 import { listFollows } from '../../../drizzle/follows';
 import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { listParticipants } from '../../../drizzle/participants';
@@ -12,7 +11,7 @@ import type { Game } from '../../../schema/core/games.sql';
 import type { Queue, QueueEntry } from '../../../schema/core/queues.sql';
 import { logger } from '../../../utilities/logger';
 import { queueEvents } from '../views/queue/events';
-import { ensureEntryThread } from '../views/queue/thread';
+import { panelOf, postEntryCard } from '../views/queue/cards';
 import { spawnByRoute } from './create';
 import { endGame } from './end';
 import { publish } from './publish';
@@ -36,19 +35,6 @@ export type WithdrawResult = {
   queue: QueueRow | null;
   /** The entry it went back in as, when it came from a queue and was asked to. */
   entry: EntryRow | null;
-};
-
-/** The entry's card, in the queue's entries thread under its panel, as Join Queue posts it. */
-const postEntryCard = async (client: Client, queue: QueueRow, entry: EntryRow): Promise<void> => {
-  const [panel] = await listViews({ route: 'queue', entityId: queue.id });
-  if (!panel) return;
-
-  const thread = await ensureEntryThread(client, String(panel.channel), String(panel.message), queue.name);
-  await spawnByRoute(
-    'qentry',
-    { client, channel: thread as TextBasedChannel },
-    { parent: panel.id, entityId: entry.id },
-  );
 };
 
 const requeue = async (
@@ -93,7 +79,9 @@ const requeue = async (
   ]);
 
   try {
-    await postEntryCard(client, queue, entry);
+    // The entry's card, where Join Queue would have posted it.
+    const panel = await panelOf(queue.id);
+    if (panel) await postEntryCard(spawnByRoute, { client }, panel, queue, entry);
   } catch (error) {
     logger.warn({ message: `Could not post the card of entry ${entry.id}, bounced back from game ${game.id}.`, error });
   }

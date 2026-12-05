@@ -1,21 +1,22 @@
-import { ButtonStyle, MessageFlags, type TextBasedChannel } from 'discord.js';
+import { ButtonStyle, MessageFlags } from 'discord.js';
 import { createView } from '../../../../engine/discord/views/create-view';
 import { deleteViewMessage } from '../../../../engine/discord/views/lifecycle';
 import { accent, text, separator, linear, buttonRow, button, v2 } from '../../../../engine/discord/elements';
 
-import { getQueue, deleteQueue } from '../../../../drizzle/queues';
+import { getQueue, deleteQueue, updateQueue } from '../../../../drizzle/queues';
 import { claimEntry, slotAvailable } from '../../games/claim';
-import { nextClaimant } from '../../games/vacancy';
+import { nextClaimant, offerVacancy } from '../../games/vacancy';
 import { Permissions } from '../../../acl/permissions';
 import { can, inGuild } from '../../guards';
 import { frontOfQueue, mayStorytellIn, queueFromEntity } from '../../guards/queue';
 import { insertQueueEntry, listQueueEntries, listQueueEntryCards } from '../../../../drizzle/queue-entries';
-import { ensureEntryThread } from './thread';
+import { postEntryCard } from './cards';
 import { fitPreviews, preview } from './preview';
 import { ensureEntrySlotAvailable } from './guards';
 import { QueueEvents, queueEntryEvents } from './events';
 import { modal, field } from '../../../../engine/discord/components/modal';
 import { toast, tryDeleteReply } from '../../../../engine/discord/reply';
+import { S } from '../../../../strings';
 
 type QueueState = {
   threadId: string | null;
@@ -43,22 +44,7 @@ const enterModal = modal<QueueState>()({
       description: values['description']!,
     });
 
-    const thread = await ensureEntryThread(
-      interaction.client,
-      String(ctx.view.channel),
-      String(ctx.view.message),
-      queue.name,
-    );
-
-    await ctx.updateState({ threadId: thread.id });
-
-    await ctx.spawnView(
-      'qentry',
-      { interaction, channel: thread as TextBasedChannel },
-      {
-        entityId: entry.id,
-      },
-    );
+    await postEntryCard(ctx.spawnView, { interaction }, ctx.view, queue, entry);
 
     await ctx.notifyAll(QueueEvents.EntriesChanged);
 
@@ -75,6 +61,8 @@ export default createView<QueueState, typeof QueueEvents>()({
   guards: {
     '*': [inGuild],
     manage: [can(Permissions.Queue.Edit, queueFromEntity)],
+    lock: [can(Permissions.Queue.Edit, queueFromEntity)],
+    order: [can(Permissions.Queue.ManageEntries, queueFromEntity)],
     enter: [mayStorytellIn],
     'enter-submit': [mayStorytellIn],
     claim: [mayStorytellIn, frontOfQueue],
@@ -152,13 +140,18 @@ export default createView<QueueState, typeof QueueEvents>()({
       text(`### ${queue.name}`),
       separator(),
       ...(queue.description ? [text(queue.description), separator()] : []),
+      ...(queue.locked ? [text(S.queues.lockedNotice), separator()] : []),
       text(readyText),
       ...waitingSection,
       separator(),
       buttonRow(
         button(view.customId('enter'), 'Join Queue', ButtonStyle.Primary),
-        button(view.customId('claim'), 'Claim Slot', ButtonStyle.Success).setDisabled(ready.length === 0),
+        button(view.customId('claim'), 'Claim Slot', ButtonStyle.Success).setDisabled(
+          ready.length === 0 || queue.locked,
+        ),
         button(view.customId('manage'), 'Manage Queue', ButtonStyle.Secondary),
+        button(view.customId('order'), 'Reorder Entries', ButtonStyle.Secondary).setDisabled(entries.length < 2),
+        button(view.customId('lock'), queue.locked ? 'Unlock' : 'Lock', ButtonStyle.Secondary),
       ),
     ).setAccentColor(accent.brand);
 
@@ -182,6 +175,28 @@ export default createView<QueueState, typeof QueueEvents>()({
       await ctx.spawnView('queuemanage', { interaction }, { visibility: 'ephemeral' });
     },
 
+    order: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+
+      await ctx.spawnView('qorder', { interaction }, { visibility: 'ephemeral' });
+    },
+
+    // A Manager's hold on the queue: while it is on, nothing is claimed and no slot is offered.
+    lock: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+
+      const queue = await getQueue(ctx.view.entityId!);
+      if (!queue) return { action: 'render' };
+
+      await updateQueue(queue.id, { locked: !queue.locked });
+
+      // Lifting it is a vacancy, same as a raised cap: whoever is next is asked.
+      if (queue.locked) await offerVacancy(ctx.spawnView, { interaction }, queue.id);
+
+      return { action: 'render' };
+    },
+
     // The guard has already said the presser owns the front entry; that entry
     // is the one consumed, and any others they hold stay in the queue.
     claim: async (interaction, ctx) => {
@@ -194,9 +209,7 @@ export default createView<QueueState, typeof QueueEvents>()({
 
       const slot = await slotAvailable(queue);
       if (!slot.ok) {
-        await toast.ephemeral(interaction, `No slot is free: ${slot.active} of ${queue.concurrency} running.`, {
-          accent: accent.warning,
-        });
+        await toast.ephemeral(interaction, slot.reason, { accent: accent.warning });
         return;
       }
 

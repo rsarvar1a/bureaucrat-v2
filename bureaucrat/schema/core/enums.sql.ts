@@ -16,6 +16,9 @@ export const WhisperMode = core.enum('WhisperMode', ['sync', 'async', 'hybrid'])
 
 export const SignupMode = core.enum('SignupMode', ['open', 'applications', 'closed']);
 
+/** Where a queue's entry cards live: one thread under its card, or a channel of its own (`views/queue/thread.ts`). */
+export const QueueMode = core.enum('QueueMode', ['threads', 'channel']);
+
 export const NominationKind = core.enum('NominationKind', ['execution', 'exile', 'storyteller']);
 
 export const ExportState = core.enum('ExportState', ['reading', 'read', 'copying', 'copied', 'failed']);

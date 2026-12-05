@@ -120,6 +120,46 @@ export const bumpEntry = async (entryId: string) => {
   return { bumped: entry.id, swappedWith: next.id };
 };
 
+/**
+ * The queue's entries in the order given, front first. An entry the list does
+ * not name (one that joined while the pane was open) keeps its turn behind them.
+ */
+export const reorderQueueEntries = async (queueId: string, ordered: string[]) =>
+  db.transaction(async (tx) => {
+    const current = await tx
+      .select({ id: QueueEntry.id })
+      .from(QueueEntry)
+      .where(eq(QueueEntry.queue, queueId))
+      .orderBy(asc(QueueEntry.position));
+
+    const held = new Set(current.map((row) => row.id));
+    const named = ordered.filter((id) => held.has(id));
+    const rest = current.map((row) => row.id).filter((id) => !named.includes(id));
+
+    for (const [index, id] of [...named, ...rest].entries()) {
+      await tx
+        .update(QueueEntry)
+        .set({ position: index + 1 })
+        .where(eq(QueueEntry.id, id));
+    }
+  });
+
+/** An entry taken to the back of another queue, signups and script with it. */
+export const moveQueueEntry = async (entryId: string, queueId: string) =>
+  db.transaction(async (tx) => {
+    const [maxRow] = await tx
+      .select({ max: sql<number>`coalesce(max(${QueueEntry.position}), 0)` })
+      .from(QueueEntry)
+      .where(eq(QueueEntry.queue, queueId));
+
+    const [row] = await tx
+      .update(QueueEntry)
+      .set({ queue: queueId, position: maxRow!.max + 1 })
+      .where(eq(QueueEntry.id, entryId))
+      .returning();
+    return row;
+  });
+
 export const listEntriesByStorytellerInGuild = async (storyteller: bigint, guildId: bigint) =>
   db
     .select({ entry: QueueEntry, queueName: Queue.name })

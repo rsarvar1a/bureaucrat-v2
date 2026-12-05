@@ -9,6 +9,7 @@ import { askHost } from './backpack';
 import { createGame } from './create';
 import { modesFromEntry, signupModePatch } from './signup-modes';
 import { freeSlots } from './vacancy';
+import { S } from '../../../strings';
 
 type QueueRow = typeof Queue.$inferSelect;
 type EntryRow = typeof QueueEntry.$inferSelect;
@@ -79,7 +80,14 @@ export const claimEntry = async (target: SpawnTarget, queue: QueueRow, entry: En
   return created;
 };
 
-export const slotAvailable = async (queue: QueueRow): Promise<{ ok: true } | { ok: false; active: number }> => {
+/** Whether a game may start from the queue now: `locked` is a Manager's hold, and outlasts a free slot. */
+export const slotAvailable = async (
+  queue: QueueRow,
+): Promise<{ ok: true } | { ok: false; locked: boolean; reason: string }> => {
+  if (queue.locked) return { ok: false, locked: true, reason: S.errors.queueLocked };
+
   const active = await countActiveGames(queue.id);
-  return freeSlots(queue.concurrency, active) > 0 ? { ok: true } : { ok: false, active };
+  return freeSlots(queue.concurrency, active) > 0
+    ? { ok: true }
+    : { ok: false, locked: false, reason: S.errors.noFreeSlot(active, queue.concurrency) };
 };

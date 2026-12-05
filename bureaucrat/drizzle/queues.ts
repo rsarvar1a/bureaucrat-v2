@@ -30,8 +30,10 @@ export const listQueuesByGuild = async (guildId: bigint) => {
       id: Queue.id,
       name: Queue.name,
       description: Queue.description,
+      mode: Queue.mode,
       channel: View.channel,
       message: View.message,
+      view: View.id,
     })
     .from(Queue)
     .leftJoin(View, and(sql`${View.entityId} = ${Queue.id}::text`, eq(View.route, 'queue')))

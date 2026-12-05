@@ -1,31 +1,25 @@
-import type { Channel, Client, TextBasedChannel } from 'discord.js';
+import type { Client, TextBasedChannel } from 'discord.js';
 import { renderInPlace } from '../../../../engine/discord/views/events/render';
 import { deleteViewMessage, destroyView, type SpawnTarget } from '../../../../engine/discord/views/lifecycle';
 import { listViews, type StoredView } from '../../../../engine/discord/views/query';
 import { moveViewMessage, rebindView, resubscribeTree } from '../../../../engine/discord/views/relocate';
 import { injectCustomId } from '../../../../engine/discord/views/custom-id';
-import { writable } from '../../../../engine/discord/views/threads';
 import type { ViewRow } from '../../../../engine/discord/views/types';
 import type { Spawn } from '../../../../engine/discord/views/windows';
 import { listQueueEntries, moveQueueEntry } from '../../../../drizzle/queue-entries';
-import { getQueue, updateQueue } from '../../../../drizzle/queues';
+import { updateQueue } from '../../../../drizzle/queues';
 import type { Queue, QueueEntry } from '../../../../schema/core/queues.sql';
 import { logger } from '../../../../utilities/logger';
-import { closeEntryThread, entriesThreadName, entriesThreadOf, openEntryThread, pinQueueCard } from './thread';
+import { closeEntryThread, entriesThreadOf, openEntryThread, pinQueueCard } from './thread';
 
 type QueueRow = typeof Queue.$inferSelect;
 type EntryRow = typeof QueueEntry.$inferSelect;
 
 /**
- * Where the queue cards are, and moving them: a new entry's card to its
- * queue's home, an entry's card to another queue, the queue cards of a
- * channel among their own messages, and a threads queue into a channel of
- * its own.
- *
- * Discord cannot reorder messages, so a queue card never moves within a
- * channel: the queues trade messages instead, each one's panel pointed at the
- * message its new place holds. A thread belongs to its message, so the entry
- * cards are what cross, posted again under the queue's new card.
+ * Where the queue cards are, and the few times one has to move: a new
+ * entry's card to its queue's home, an entry's card to another queue, and a
+ * threads queue into a channel of its own. Order within a queue is never a
+ * matter of where a card sits: that is `QueueEntry.position` alone.
  */
 
 // Lazy, as `games/publish.ts` has it: the registry imports every view, and the views import this.
@@ -124,77 +118,6 @@ export const moveEntryToQueue = async (client: Client, entry: EntryRow, target: 
   await carryEntryCards(client, entry, panel, target, home);
 
   return { ok: true, offerWithdrawn: offers.length > 0 };
-};
-
-export type ReorderCardsResult = { ok: true; moved: number } | { ok: false; reason: 'stale' };
-
-/**
- * Puts the cards of a channel's threads queues in the order given, top first.
- * The messages stay where they are and the queues change places among them;
- * each queue that moved has its thread renamed and its entry cards posted
- * again beneath it, in queue order.
- */
-export const reorderQueueCards = async (
-  client: Client,
-  channel: bigint,
-  order: string[],
-): Promise<ReorderCardsResult> => {
-  const defs = await definitions();
-  const queueDef = defs.get('queue');
-
-  const panels = (await listViews({ route: 'queue', entityIds: order, visibility: 'public' }))
-    .filter((panel) => panel.channel === channel)
-    .sort((a, b) => (a.message < b.message ? -1 : 1));
-  const byQueue = new Map(panels.map((panel) => [panel.entityId, panel]));
-  if (!queueDef || order.length === 0 || panels.length !== order.length || !order.every((id) => byQueue.has(id))) {
-    return { ok: false, reason: 'stale' };
-  }
-
-  // The places as they stand, read before any panel is pointed elsewhere.
-  const slots = panels.map((panel) => ({
-    message: panel.message,
-    threadId: (panel.state as { threadId?: string | null } | null)?.threadId ?? null,
-  }));
-
-  const moving: StoredView[] = [];
-  for (const [index, queueId] of order.entries()) {
-    const panel = byQueue.get(queueId)!;
-    const slot = slots[index]!;
-    if (panel.message === slot.message) continue;
-
-    const rebound = await rebindView(panel.id, {
-      message: slot.message,
-      state: { ...((panel.state ?? {}) as object), threadId: slot.threadId },
-    });
-    if (rebound) moving.push(rebound);
-  }
-
-  for (const panel of moving) {
-    const queue = await getQueue(panel.entityId!);
-    if (!queue || queue.mode !== 'threads') continue;
-
-    try {
-      const entries = await listQueueEntries(queue.id);
-      const held = (panel.state as { threadId?: string | null } | null)?.threadId;
-
-      // A place that never had a thread gets one only when there is a card to put in it.
-      if (held || entries.length > 0) {
-        const thread = await entryHome(client, panel, queue);
-        await writable(thread as Channel);
-        if (thread.isThread() && thread.name !== entriesThreadName(queue.name)) {
-          await thread.setName(entriesThreadName(queue.name));
-        }
-
-        for (const entry of entries) await carryEntryCards(client, entry, panel, queue, thread);
-      }
-
-      await renderInPlace(injectCustomId(panel) as ViewRow, queueDef, client);
-    } catch (error) {
-      logger.error({ message: `Could not finish moving the card of queue ${queue.id}.`, error });
-    }
-  }
-
-  return { ok: true, moved: moving.length };
 };
 
 export type PromoteResult = { ok: true } | { ok: false; reason: 'no-card' | 'not-threads' | 'no-channel' };

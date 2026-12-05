@@ -60,9 +60,9 @@ export default createView<QueueState, typeof QueueEvents>()({
   subscribesTo: { render: [QueueEvents.EntriesChanged], destroy: [QueueEvents.Destroyed] },
   guards: {
     '*': [inGuild],
-    manage: [can(Permissions.Queue.Edit, queueFromEntity)],
+    // A Moderator opens the pane for its Reorder Entries; everything else in it is guarded as a Manager's.
+    manage: [can(Permissions.Queue.ManageEntries, queueFromEntity)],
     lock: [can(Permissions.Queue.Edit, queueFromEntity)],
-    order: [can(Permissions.Queue.ManageEntries, queueFromEntity)],
     enter: [mayStorytellIn],
     'enter-submit': [mayStorytellIn],
     claim: [mayStorytellIn, frontOfQueue],
@@ -150,7 +150,6 @@ export default createView<QueueState, typeof QueueEvents>()({
           ready.length === 0 || queue.locked,
         ),
         button(view.customId('manage'), 'Manage Queue', ButtonStyle.Secondary),
-        button(view.customId('order'), 'Reorder Entries', ButtonStyle.Secondary).setDisabled(entries.length < 2),
         button(view.customId('lock'), queue.locked ? 'Unlock' : 'Lock', ButtonStyle.Secondary),
       ),
     ).setAccentColor(accent.brand);
@@ -173,12 +172,6 @@ export default createView<QueueState, typeof QueueEvents>()({
       if (!interaction.isMessageComponent()) return;
 
       await ctx.spawnView('queuemanage', { interaction }, { visibility: 'ephemeral' });
-    },
-
-    order: async (interaction, ctx) => {
-      if (!interaction.isMessageComponent()) return;
-
-      await ctx.spawnView('qorder', { interaction }, { visibility: 'ephemeral' });
     },
 
     // A Manager's hold on the queue: while it is on, nothing is claimed and no slot is offered.

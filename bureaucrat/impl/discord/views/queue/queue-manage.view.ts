@@ -152,6 +152,17 @@ export default createView<ManageState>()({
 
     queues: back as InteractionHandler<ManageState>,
 
+    // Navigation, so ungated like a tab: `qorder` guards its own moves.
+    reorder: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      const queue = ctx.view.entityId!;
+      await ctx.become('qorder', {
+        entityId: queue,
+        ids: { queue },
+        state: { from: ctx.view.state?.from, settings: true },
+      });
+    },
+
     edit: async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;
 

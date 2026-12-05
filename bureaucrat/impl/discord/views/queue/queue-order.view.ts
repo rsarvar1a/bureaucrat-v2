@@ -15,11 +15,12 @@ import { S } from '../../../../strings';
 import { back, lastRow, type HostedState } from './admin/back';
 import { QueueEvents } from './events';
 import { displayNames } from './members';
-import { moveTo, swap, toBack, toFront } from './order';
+import { moveTo, nudge, toBack, toFront } from './order';
 
-type Mode = null | 'move' | 'swap';
+type Mode = null | 'move';
 
-type OrderState = HostedState & { entry: string | null; mode: Mode; page: number };
+/** `settings`: opened from the queue's settings pane, which it goes back to. */
+type OrderState = HostedState & { entry: string | null; mode: Mode; page: number; settings?: boolean };
 
 /** Discord's ceiling on a select's options. */
 const PAGE = 25;
@@ -62,21 +63,23 @@ const arrange = async (
 const orders = [can(Permissions.Queue.ManageEntries, queueFromEntity)];
 
 /**
- * A queue's entries put in order by a Moderator or a Manager, the way the
- * seating pane arranges seats: pick one, then move it to another's place,
- * swap the two, or send it to either end. Opened from the queue card, or as
- * what `/queues manage` becomes on its Entry order tab.
+ * A queue's entries put in order by a Moderator or a Manager: pick one, then
+ * bump it up or down a slot, put it in slot N, or send it to either end. Only
+ * `QueueEntry.position` changes; no card moves. It is what the queue's
+ * settings pane becomes on Reorder Entries, and what `/queues manage`
+ * becomes on its Entry order tab.
  */
 export default createView<OrderState>()({
   id: 'qorder',
   idParams: [],
   events: {},
-  defaultState: { entry: null, mode: null, page: 0, from: null },
+  defaultState: { entry: null, mode: null, page: 0, from: null, settings: false },
   subscribesTo: { render: [QueueEvents.EntriesChanged], destroy: [QueueEvents.Destroyed] },
   guards: {
     '*': [inGuild],
     'move-to': orders,
-    'swap-with': orders,
+    up: orders,
+    down: orders,
     front: orders,
     back: orders,
   },
@@ -102,7 +105,7 @@ export default createView<OrderState>()({
 
     const place = new Map(entries.map((entry, index) => [entry.id, index + 1]));
     const option = (entry: (typeof entries)[number]) => ({
-      label: `${place.get(entry.id)}. ${entry.title}`.slice(0, 100),
+      label: `Slot ${place.get(entry.id)}: ${entry.title}`.slice(0, 100),
       description: (names[String(entry.storyteller)] ?? String(entry.storyteller)).slice(0, 100),
       value: entry.id,
     });
@@ -130,16 +133,9 @@ export default createView<OrderState>()({
 
     if (mode && picked) {
       const targets = shown.filter((entry) => entry.id !== picked.id);
-      body.push(text(mode === 'move' ? S.queues.order.moving(picked.title) : S.queues.order.swapping(picked.title)));
+      body.push(text(S.queues.order.moving(picked.title)));
       if (targets.length > 0) {
-        controls.push(
-          selectRow(
-            select(
-              view.customId(mode === 'move' ? 'move-to' : 'swap-with'),
-              mode === 'move' ? 'Move…' : 'Swap…',
-            ).addOptions(targets.map(option)),
-          ),
-        );
+        controls.push(selectRow(select(view.customId('move-to'), S.queues.order.slot).addOptions(targets.map(option))));
       }
       controls.push(buttonRow(...turn, button(view.customId('cancel'), 'Cancel', ButtonStyle.Secondary)));
     } else if (entries.length > 0) {
@@ -155,8 +151,9 @@ export default createView<OrderState>()({
         const last = entries.at(-1)?.id === picked.id;
         controls.push(
           buttonRow(
-            button(view.customId('move'), 'Move to…', ButtonStyle.Secondary).setDisabled(entries.length < 2),
-            button(view.customId('swap'), 'Swap with…', ButtonStyle.Secondary).setDisabled(entries.length < 2),
+            button(view.customId('up'), 'Up', ButtonStyle.Secondary).setDisabled(first),
+            button(view.customId('down'), 'Down', ButtonStyle.Secondary).setDisabled(last),
+            button(view.customId('move'), 'To slot…', ButtonStyle.Secondary).setDisabled(entries.length < 2),
             button(view.customId('front'), 'To front', ButtonStyle.Secondary).setDisabled(first),
             button(view.customId('back'), 'To back', ButtonStyle.Secondary).setDisabled(last),
           ),
@@ -165,8 +162,12 @@ export default createView<OrderState>()({
       if (turn.length > 0) controls.push(buttonRow(...turn));
     }
 
+    const settings = view.state?.settings
+      ? [button(view.customId('settings'), S.queues.order.settings, ButtonStyle.Secondary)]
+      : [];
+
     return {
-      ...v2(linear(...body, separator(), ...controls, separator(), lastRow(view, dismiss.button(view)))),
+      ...v2(linear(...body, separator(), ...controls, separator(), lastRow(view, dismiss.button(view), ...settings))),
       allowedMentions: { parse: [] },
     };
   },
@@ -177,6 +178,13 @@ export default createView<OrderState>()({
 
     queues: back as InteractionHandler<OrderState>,
 
+    // Back to the settings pane it was opened from, still under `/queues manage` if that is where it began.
+    settings: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      const queue = ctx.view.entityId!;
+      await ctx.become('queuemanage', { entityId: queue, ids: { queue }, state: { from: ctx.view.state?.from } });
+    },
+
     select: async (interaction, ctx) => {
       if (!interaction.isStringSelectMenu()) return;
       await interaction.deferUpdate();
@@ -185,7 +193,6 @@ export default createView<OrderState>()({
     },
 
     move: setMode('move'),
-    swap: setMode('swap'),
     cancel: setMode(null),
 
     'move-to': async (interaction, ctx) => {
@@ -194,12 +201,8 @@ export default createView<OrderState>()({
       return arrange(interaction, ctx, (ids, picked) => (target ? moveTo(ids, picked, target) : ids));
     },
 
-    'swap-with': async (interaction, ctx) => {
-      if (!interaction.isStringSelectMenu()) return;
-      const target = interaction.values[0];
-      return arrange(interaction, ctx, (ids, picked) => (target ? swap(ids, picked, target) : ids));
-    },
-
+    up: (interaction, ctx) => arrange(interaction, ctx, (ids, picked) => nudge(ids, picked, -1)),
+    down: (interaction, ctx) => arrange(interaction, ctx, (ids, picked) => nudge(ids, picked, 1)),
     front: (interaction, ctx) => arrange(interaction, ctx, toFront),
     back: (interaction, ctx) => arrange(interaction, ctx, toBack),
   },

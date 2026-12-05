@@ -33,6 +33,7 @@ const context = (): ViewContext<S> & { patched: Partial<S>[] } => {
     notifyAll: async () => {},
     mutateAndNotify: async () => {},
     spawnView: async () => ({}) as never,
+    become: async () => {},
   };
 };
 

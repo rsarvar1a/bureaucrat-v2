@@ -11,11 +11,17 @@ import { spawnView } from '../../../../engine/discord/views/lifecycle';
 import { viewDefinitions } from '../../registry/views';
 import { insertQueue } from '../../../../drizzle/queues';
 import { toast } from '../../../../engine/discord/reply';
+import { pinQueueCard } from '../../views/queue/thread';
 
 export default new Superbuilder(new SlashCommandSubcommandBuilder())
   .describe('Create a new storyteller queue.')
   .withOption(new Option('name', SlashCommandStringOption, true).describe('Name of the queue'))
   .withOption(new Option('channel', SlashCommandChannelOption).describe('Channel to post the queue in'))
+  .withOption(
+    new Option('mode', SlashCommandStringOption)
+      .describe('Threads: entries in a thread under the card (default). Channel: the channel is the queue')
+      .choices({ name: 'Threads', value: 'threads' }, { name: 'Channel', value: 'channel' }),
+  )
   .withOption(
     new Option('category', SlashCommandChannelOption)
       .describe("Category its games are created in (default: the queue channel's)")
@@ -44,11 +50,15 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
       name: params.name,
       guild: BigInt(guild),
       category: categoryId ? BigInt(categoryId) : null,
+      mode: params.mode === 'channel' ? 'channel' : 'threads',
     });
 
     const viewDef = viewDefinitions.get('queue')!;
 
-    await spawnView(viewDef, { interaction, channel: targetChannel }, { entityId: queue.id });
+    const card = await spawnView(viewDef, { interaction, channel: targetChannel }, { entityId: queue.id });
+
+    // A channel queue's card stays within reach above the entry cards that follow it.
+    if (queue.mode === 'channel') await pinQueueCard(interaction.client, card);
 
     await toast.ephemeral(interaction, `Queue **${params.name}** created!`);
   });

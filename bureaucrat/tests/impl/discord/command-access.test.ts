@@ -19,6 +19,10 @@ test('creating a queue posts server furniture and needs queue.create', () => {
   expect(commandAccess('queues::new')).toBe(Permissions.Queue.Create);
 });
 
+test("the pane over every queue is a Manager's", () => {
+  expect(commandAccess('queues::manage')).toBe(Permissions.Server.Manage);
+});
+
 test('reading commands are open', () => {
   for (const path of ['queues', 'queues::list', 'my', 'my::entries', 'my::signups', 'my::kibitz']) {
     expect(commandAccess(path), path).toBe('open');

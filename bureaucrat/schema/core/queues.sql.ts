@@ -1,7 +1,7 @@
 import { boolean, integer, text, timestamp, unique } from 'drizzle-orm/pg-core';
 import { primary, snowflake, snowflakes, timestamps } from '../helpers';
 import { core } from './.schema.sql';
-import { Role, SignupMode } from './enums.sql';
+import { QueueMode, Role, SignupMode } from './enums.sql';
 import { fk } from '../helpers/foreign-key';
 
 export const Queue = core.table('Queue', {
@@ -22,6 +22,9 @@ export const Queue = core.table('Queue', {
   recruitCooldown: integer(),
   /** Where a withdrawn game's entry rejoins the queue, counted from the front; null is the back. */
   bounceback: integer(),
+  /** No game starts from a locked queue: claims are refused and slots are not offered. Entries still join. */
+  locked: boolean().notNull().default(false),
+  mode: QueueMode().notNull().default('threads'),
   ...timestamps(),
 });
 

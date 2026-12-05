@@ -12,6 +12,7 @@ import { QueueEvents, QueueEntryEvents } from './events';
 import { acceptsSignups, modeLabel } from './signup-mode';
 import { ROLES, signupMention } from './manage/signups';
 import { S } from '../../../../strings';
+import { closeEntryThread } from './thread';
 
 type QueueEntryState = Record<string, never>;
 
@@ -27,6 +28,7 @@ export default createView<QueueEntryState, typeof QueueEntryEvents>()({
   guards: { '*': [inGuild], manage: [canManageEntry] },
 
   destroy: async (view, client) => {
+    await closeEntryThread(client, view);
     await deleteViewMessage(view, client);
     await deleteQueueEntry(view.entityId!);
   },

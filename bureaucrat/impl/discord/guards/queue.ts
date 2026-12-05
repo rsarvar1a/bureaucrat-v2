@@ -34,9 +34,29 @@ export const queueOfEntry: Locator = async (ctx) => {
 };
 
 /**
- * The Storyteller who created the entry may manage it; so may a Manager, and
- * a Moderator (`queue.manage_entries`) unless signed up to play in it
+ * Whether the presser tends this entry by archetype: a Manager, or a
+ * Moderator (`queue.manage_entries`) unless signed up to play in it
  * (`recuses`), which would let them accept themselves.
+ */
+const moderatesEntry = async (
+  interaction: Parameters<ViewGuard>[0],
+  actor: NonNullable<ReturnType<typeof actorOf>>,
+  entry: NonNullable<Awaited<ReturnType<typeof getQueueEntry>>>,
+): Promise<boolean | null> => {
+  const queue = await getQueue(entry.queue);
+  if (!queue || !inSameGuild(queue.guild, interaction.guildId)) return null;
+
+  const signup = await getSignupByMemberAndEntry(actor.id, entry.id);
+  if (signup && signup.accepted !== false && recuses(signup.role)) {
+    return (await archetypesFor(queue.guild, actor)).manager;
+  }
+
+  return (await accessAllows(queue.guild, actor, Permissions.Queue.ManageEntries)).ok;
+};
+
+/**
+ * The Storyteller who created the entry may manage it; so may whoever
+ * moderates it (`moderatesEntry`).
  *
  * One guard rather than two composed, so the entry is fetched once and the
  * refusal names the Storyteller rule, which is the one most people will meet.
@@ -50,17 +70,27 @@ export const canManageEntry: ViewGuard = async (interaction, ctx) => {
 
   if (entry.storyteller === actor.id) return true;
 
-  const queue = await getQueue(entry.queue);
-  if (!queue || !inSameGuild(queue.guild, interaction.guildId)) return S.errors.notHere;
+  const verdict = await moderatesEntry(interaction, actor, entry);
+  if (verdict === null) return S.errors.notHere;
 
-  const signup = await getSignupByMemberAndEntry(actor.id, entry.id);
-  if (signup && signup.accepted !== false && recuses(signup.role)) {
-    return (await archetypesFor(queue.guild, actor)).manager ? true : S.errors.notStoryteller;
-  }
+  return verdict ? true : S.errors.notStoryteller;
+};
 
-  const verdict = await accessAllows(queue.guild, actor, Permissions.Queue.ManageEntries);
+/**
+ * A Moderator's or a Manager's alone, the entry's own Storyteller included:
+ * which queue an entry waits in is the server's to decide, not theirs.
+ */
+export const canModerateEntry: ViewGuard = async (interaction, ctx) => {
+  const actor = actorOf(interaction);
+  if (actor === null) return S.errors.guildOnly;
 
-  return verdict.ok ? true : S.errors.notStoryteller;
+  const entry = ctx.view.entityId ? await getQueueEntry(ctx.view.entityId) : undefined;
+  if (!entry) return S.errors.notHere;
+
+  const verdict = await moderatesEntry(interaction, actor, entry);
+  if (verdict === null) return S.errors.notHere;
+
+  return verdict ? true : S.errors.notModerator;
 };
 
 /**

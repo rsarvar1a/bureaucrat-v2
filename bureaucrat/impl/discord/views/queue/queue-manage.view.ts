@@ -14,14 +14,20 @@ import { offerVacancy } from '../../games/vacancy';
 import { Permissions } from '../../../acl/permissions';
 import { can, inGuild } from '../../guards';
 import { queueFromEntity } from '../../guards/queue';
+import { back, lastRow, type HostedState } from './admin/back';
 import { QueueEvents } from './events';
 import { renderAccess } from './settings/access';
-import { renderCategory } from './settings/category';
+import { renderCategory, type PromoteState } from './settings/category';
+import { panelOf, promoteQueue } from './cards';
+import { S } from '../../../../strings';
+import { accent } from '../../../../engine/discord/elements';
+import { toast } from '../../../../engine/discord/reply';
+import type { TextBasedChannel } from 'discord.js';
 import { renderDescription } from './settings/description';
 import { BUMP_ACTIONS, parseBump, renderResources, type BumpAction } from './settings/resources';
 import { TABS, type SettingsTab } from './settings/tabs';
 
-type ManageState = ConfirmState<'delete'> & { tab: SettingsTab };
+type ManageState = ConfirmState<'delete'> & HostedState & PromoteState & { tab: SettingsTab };
 
 const dismiss = dismissButton<ManageState>()({ action: 'dismiss' });
 
@@ -96,6 +102,9 @@ export default createView<ManageState>()({
     previews: edits,
     category: edits,
     archive: edits,
+    promote: edits,
+    'promote-to': edits,
+    'promote-confirm': edits,
     'storyteller-roles': edits,
     'player-roles': edits,
     'recruit-roles': edits,
@@ -114,7 +123,7 @@ export default createView<ManageState>()({
       tab === 'resources'
         ? renderResources(view, queue)
         : tab === 'category'
-          ? renderCategory(view, queue)
+          ? renderCategory(view, queue, (await panelOf(queue.id))?.channel ?? null)
           : tab === 'access'
             ? renderAccess(view, queue)
             : tab === 'delete'
@@ -129,7 +138,7 @@ export default createView<ManageState>()({
               : renderDescription(view, queue);
 
     return {
-      ...v2(linear(strip.row(view), separator(), ...body, separator(), dismiss.row(view))),
+      ...v2(linear(strip.row(view), separator(), ...body, separator(), lastRow(view, dismiss.button(view)))),
       allowedMentions: { parse: [] },
     };
   },
@@ -140,6 +149,8 @@ export default createView<ManageState>()({
     ...del.interactions,
     ...editModal.interactions,
     ...bumps,
+
+    queues: back as InteractionHandler<ManageState>,
 
     edit: async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;
@@ -193,6 +204,50 @@ export default createView<ManageState>()({
       if (!interaction.isRoleSelectMenu()) return;
       await interaction.deferUpdate();
       await updateQueue(ctx.view.entityId!, { recruitRoles: pickedRoles(interaction.values) });
+      return { action: 'render' };
+    },
+
+    promote: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+      await ctx.updateState({ promoting: true, promoteTo: null });
+      return { action: 'render' };
+    },
+
+    'promote-cancel': async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+      await ctx.updateState({ promoting: false, promoteTo: null });
+      return { action: 'render' };
+    },
+
+    'promote-to': async (interaction, ctx) => {
+      if (!interaction.isChannelSelectMenu()) return;
+      await interaction.deferUpdate();
+      await ctx.updateState({ promoteTo: interaction.values[0] ?? null });
+      return { action: 'render' };
+    },
+
+    // The second half of the confirm: the channel was picked on the press before.
+    'promote-confirm': async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+
+      const picked = ctx.view.state?.promoteTo;
+      const queue = await getQueue(ctx.view.entityId!);
+      const channel = picked ? await interaction.client.channels.fetch(picked).catch(() => null) : null;
+      if (!queue || !picked) return { action: 'render' };
+
+      const here = channel && 'guildId' in channel && channel.guildId === interaction.guildId;
+      const result = here
+        ? await promoteQueue(interaction.client, queue, channel as TextBasedChannel)
+        : ({ ok: false } as const);
+
+      if (result.ok) await ctx.updateState({ promoting: false, promoteTo: null });
+      await toast.followUp(interaction, result.ok ? S.queues.promote.done(picked) : S.queues.promote.failed, {
+        accent: result.ok ? accent.success : accent.warning,
+      });
+
       return { action: 'render' };
     },
 

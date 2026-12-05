@@ -24,5 +24,10 @@ export const ACTIONS = [
   'delete',
   'delete-confirm',
   'delete-cancel',
+  'queues',
+  'promote',
+  'promote-to',
+  'promote-confirm',
+  'promote-cancel',
   ...BUMP_ACTIONS,
 ] as const;

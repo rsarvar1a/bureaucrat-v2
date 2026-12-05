@@ -29,7 +29,7 @@ export const nextClaimant = <T extends Claimant>(entries: T[], passed: string[],
       (entry.minimumStartDate === null || entry.minimumStartDate.getTime() <= now.getTime()),
   ) ?? null;
 
-// Offers the slot to whoever is next, as a card in the queue's entries thread.
+// Offers the slot to whoever is next, as a card where the queue's entry cards are.
 // One offer per queue at a time; a second vacancy while one is pending waits
 // for the answer, since the answer may be the claim that fills it.
 export const offerVacancy = async (
@@ -39,7 +39,7 @@ export const offerVacancy = async (
   passed: string[] = [],
 ): Promise<boolean> => {
   const queue = await getQueue(queueId);
-  if (!queue) return false;
+  if (!queue || queue.locked) return false;
 
   if (freeSlots(queue.concurrency, await countActiveGames(queue.id)) <= 0) return false;
 
@@ -53,12 +53,14 @@ export const offerVacancy = async (
 
   // The queue panel is the offer's parent: it holds the entries thread in its
   // state, and parenting there is what makes `${queue}` resolve for the card.
+  // In a channel queue the offer goes among the entry cards, in the channel itself.
   const [panel] = await listViews({ route: 'queue', entityId: queueId });
   const threadId = (panel?.state as { threadId?: string | null } | null)?.threadId;
-  if (!panel || !threadId) return false;
+  const home = queue.mode === 'channel' ? String(panel?.channel) : threadId;
+  if (!panel || !home) return false;
 
   const thread = await clientOf(target)
-    .channels.fetch(threadId)
+    .channels.fetch(home)
     .catch(() => null);
   if (!thread || !('send' in thread)) return false;
 

@@ -1,7 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { injectCustomId } from './custom-id';
 import { notifyContexts, resolveEventTemplate } from './notify';
-import { spawnView as spawnViewFn } from './lifecycle';
+import { mergeState, spawnView as spawnViewFn } from './lifecycle';
+import { renderHandler } from './events/render';
+import { resubscribe } from './relocate';
 import type { ViewContext, ViewDefinition, ViewInteraction, ViewRow } from './types';
 import { db } from '../../../utilities/db';
 import { View } from '../../../schema/abc/views.sql';
@@ -42,6 +44,25 @@ export const createViewContext = (params: {
       const def = definitions.get(viewId);
       if (!def) throw new Error(`Unknown view "${viewId}"`);
       return spawnViewFn(def, target, { parent: viewRow.id, ...options });
+    },
+    async become(viewId, options = {}) {
+      const def = definitions.get(viewId);
+      if (!def) throw new Error(`Unknown view "${viewId}"`);
+
+      const [row] = await db
+        .update(View)
+        .set({
+          route: def.id,
+          entityId: options.entityId ?? null,
+          ids: options.ids && Object.keys(options.ids).length > 0 ? options.ids : null,
+          state: mergeState(def.defaultState, options.state) ?? null,
+        })
+        .where(eq(View.id, viewRow.id))
+        .returning();
+      if (!row) return;
+
+      await resubscribe(row, def);
+      await renderHandler.execute({ view: row as ViewRow, def, client: interaction.client, interaction });
     },
   };
 

@@ -28,7 +28,7 @@ const PLACES_KEPT = 2000;
 /** Channels looked up lately, so a busy server is not a query a message; null is "no game here". */
 const places = new Map<string, { place: Place | null; at: number }>();
 
-const placeOf = async (message: Message): Promise<Place | null> => {
+export const placeOf = async (message: Message | PartialMessage): Promise<Place | null> => {
   const known = places.get(message.channelId);
   if (known && Date.now() - known.at < FORGET_AFTER) return known.place;
 

@@ -99,3 +99,42 @@ export const relayChunks = (content: string, quote: string | null): string[] => 
   for (let at = 0; at < whole.length; at += LIMIT) chunks.push(whole.slice(at, at + LIMIT));
   return chunks;
 };
+
+/** Opens every line the bot adds for the hydras' reactions, so it is told from a line the author wrote. */
+const REACTION_MARK = '\u200b';
+
+export type ReactionTally = { emoji: string; names: string[] };
+
+/** Who holds what, one line an emoji, in the order each was first used. */
+export const tallyReactions = (held: { emoji: string; name: string }[]): ReactionTally[] => {
+  const tally = new Map<string, string[]>();
+  for (const { emoji, name } of held) tally.set(emoji, [...(tally.get(emoji) ?? []), name]);
+  return [...tally].map(([emoji, names]) => ({ emoji, names }));
+};
+
+/** About as much as fits on a line of small print before Discord wraps it. */
+const REACTION_WIDTH = 80;
+/** A custom emoji is long to write and two characters wide to read. */
+const shownLength = (text: string): number => text.replace(/<a?:\w+:\d+>/g, '__').length;
+
+/**
+ * A relayed message's words with the reactions held on it beneath them, replacing whatever lines it had:
+ * `👍 (Red, Blue); ❤️ (Green)`, on one line while that reads as one and on as many as it takes after.
+ */
+export const withReactions = (content: string, reactions: ReactionTally[]): string => {
+  const words = content
+    .split('\n')
+    .filter((line) => !line.startsWith(`-# ${REACTION_MARK}`))
+    .join('\n')
+    .trimEnd();
+
+  const lines: string[] = [];
+  for (const { emoji, names } of reactions) {
+    const part = `${emoji} (${names.join(', ')})`;
+    const last = lines.at(-1);
+    if (last !== undefined && shownLength(`${last}; ${part}`) <= REACTION_WIDTH)
+      lines[lines.length - 1] = `${last}; ${part}`;
+    else lines.push(part);
+  }
+  return [...(words === '' ? [] : [words]), ...lines.map((line) => `-# ${REACTION_MARK}${line}`)].join('\n');
+};

@@ -60,8 +60,8 @@ side of speaking for it: the card, the prompts and the replies to them, and what
 tell the hydra where splits are hidden. The Speak card is itself what a head replies to: it
 says where the hydra speaks, carries the two destination selects and Reply to…, and belongs to the
 hydra, so a change by one head is a change for all. Its target is the seat's one `Mouthpiece` row
-(`setTarget`), which starts on the town square. `/say` without words points the card and links to
-it; with words it sends at once from its own ephemeral pane. Where this record says a head speaks "from the den" or
+(`setTarget`), which starts on the town square. `/say` never touches the card: its own ephemeral pane sends the words it was given,
+or those written in its Write… form, which keeps a head's typing out of sight. Where this record says a head speaks "from the den" or
 "in the hydra's own thread", the den is meant.
 
 ## Who acts
@@ -103,7 +103,14 @@ Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `
   booth locks and unlocks with its thread. Every copy the bot makes in a booth is a `BoothEcho` row
   naming the whisper-thread message it copies, so a reply made on any side opens with a quote
   linked to the answered message as each side has it (a webhook cannot reply natively). Kibitzers
-  are not joined to the ST threads of such a game, so one may watch without learning the splits. The game's end sets splits back to `known` and says who
+  are not joined to the ST threads of such a game, so one may watch without learning the splits.
+  A head's reaction where the town reads is taken off and held for the hydra as a `MaskedReaction`
+  row (`hydra/reactions.ts`): shown as a line beneath a message the game's webhook wrote, or as
+  the bot's own reaction on one it cannot rewrite. One made in a booth stays and is carried to
+  the whisper thread and the other booths the same way. A reaction made in the whisper thread
+  itself, by someone who plays alone or watches, is held for that member and shown in the booths. A custom emoji from a server the bot
+  is not in is copied into the application's own to react with (`hydra/borrowed-emoji.ts`,
+  `BorrowedEmoji`): 1000 copies across every server, the longest unused evicted past that. The game's end sets splits back to `known` and says who
   each hydra was.
 
 What hiding cannot do: the roster is public (ADR-005), the heads hold the Players role, and Discord

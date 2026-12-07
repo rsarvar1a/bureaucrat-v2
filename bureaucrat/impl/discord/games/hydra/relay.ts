@@ -16,6 +16,7 @@ import {
   getProxiedBySource,
   insertBoothEchoes,
   insertProxied,
+  listMaskedReactions,
   setProxiedMessage,
   type ProxiedRow,
 } from '../../../../drizzle/proxies';
@@ -26,7 +27,8 @@ import { fault } from '../../errors/record';
 import { ensureWebhook } from '../../rest/webhook';
 import { trackedRoles } from '../roles';
 import { boothsOf, parseBoothTag } from '../whispers/rules';
-import { messageLink, quoteLine, relayChunks, replyTarget } from './relay-rule';
+import { writtenEmoji } from './borrowed-emoji';
+import { messageLink, quoteLine, relayChunks, replyTarget, tallyReactions, withReactions } from './relay-rule';
 import { HYDRA, hydraAvatar } from './rules';
 
 type GameRow = typeof Game.$inferSelect;
@@ -252,7 +254,7 @@ export const echoToBooths = async (
  * A whisper-thread message as one booth has it: what its own heads typed
  * when the hydra said it from there, else the copy the bot made.
  */
-const counterpartIn = async (origin: bigint, booth: bigint): Promise<bigint | null> => {
+export const counterpartIn = async (origin: bigint, booth: bigint): Promise<bigint | null> => {
   const said = await getProxiedByMessage(origin);
   if (said?.via === 'booth' && said.sourceChannel === booth) return said.source;
   return (await getBoothEchoOf(origin, booth))?.message ?? null;
@@ -321,6 +323,21 @@ const relayedOf = async (client: Client, game: GameRow, row: ProxiedRow) => {
   return { webhook, threadId };
 };
 
+/** Rewrites any message the game's webhook wrote, in the game channel or one of its threads. */
+export const rewriteAsHydra = async (
+  client: Client,
+  game: GameRow,
+  channel: bigint,
+  message: bigint,
+  content: string,
+): Promise<void> => {
+  const { webhook } = await webhookOf(client, game);
+  await webhook.editMessage(String(message), {
+    content,
+    ...(channel === game.channel ? {} : { threadId: String(channel) }),
+  });
+};
+
 /** A relayed message rewritten: by the head editing the reply it was copied from, or `/hydra edit`. */
 export const editRelayed = async (
   client: Client,
@@ -331,8 +348,19 @@ export const editRelayed = async (
   if (row.message === null || content.trim() === '') return false;
   try {
     const { webhook, threadId } = await relayedOf(client, game, row);
+    // The hydras' reactions are lines of the message itself (`hydra/reactions.ts`), and outlast its words.
+    const held = (await listMaskedReactions(row.message))
+      .filter((r) => r.seat !== null)
+      .map((r) => ({ emoji: r.emoji, name: r.nickname ?? HYDRA }));
+    const tally = await Promise.all(
+      tallyReactions(held).map(async (each) => ({
+        ...each,
+        emoji: await writtenEmoji(client as Client<true>, each.emoji, false),
+      })),
+    );
+    const whole = withReactions(content.slice(0, 2000), tally);
     await webhook.editMessage(String(row.message), {
-      content: content.slice(0, 2000),
+      content: whole.length <= 2000 ? whole : content.slice(0, 2000),
       ...(threadId ? { threadId } : {}),
     });
     return true;

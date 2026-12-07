@@ -108,7 +108,7 @@ export const ACTIONS: Record<string, readonly string[]> = {
   ],
   gseatlive: ['pick:0', 'pick:19', 'prev', 'page', 'next', 'apply', 'dismiss'],
   gnominations: ['toggle:st', 'thread', 'after', 'after-submit'],
-  gseatingconfig: ['thread', 'expose', 'live', 'hydra-voice', 'hydra-relay', 'hydra-splits'],
+  gseatingconfig: ['thread', 'expose', 'live', 'hydra-voice', 'hydra-relay', 'hydra-splits', 'hydra-authority'],
   ghydrasay: ['kind', 'thread', 'send', 'await', 'reply', 'reply-submit', 'dismiss'],
   ghydraden: ['speak'],
   gtownsquare: ['details'],

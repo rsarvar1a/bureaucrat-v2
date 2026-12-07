@@ -3,7 +3,12 @@ import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { getGame, getGameByChannel } from '../../../../drizzle/games';
 import { listThreadsOfParticipant } from '../../../../drizzle/managed-thread-participants';
 import { getManagedThread, getManagedThreadBySnowflake } from '../../../../drizzle/managed-threads';
-import { clearMouthpieceReply, deleteMouthpieceByPrompt, getMouthpieceByPrompt } from '../../../../drizzle/proxies';
+import {
+  clearMouthpieceReply,
+  deleteMouthpieceByPrompt,
+  getMouthpieceByPrompt,
+  getProxiedBySource,
+} from '../../../../drizzle/proxies';
 import type { Game } from '../../../../schema/core/games.sql';
 import { S } from '../../../../strings';
 import { fault, swallow } from '../../errors/record';
@@ -18,6 +23,8 @@ type GameRow = typeof Game.$inferSelect;
 type Place = { game: string; thread: { id: string; kind: string; tag: string | null } | null };
 
 const FORGET_AFTER = 60_000;
+/** Past this many, the stale ones are dropped before another is kept. */
+const PLACES_KEPT = 2000;
 /** Channels looked up lately, so a busy server is not a query a message; null is "no game here". */
 const places = new Map<string, { place: Place | null; at: number }>();
 
@@ -34,6 +41,9 @@ const placeOf = async (message: Message): Promise<Place | null> => {
       ? { game: game.id, thread: null }
       : null;
 
+  if (places.size >= PLACES_KEPT) {
+    for (const [channel, seen] of places) if (Date.now() - seen.at >= FORGET_AFTER) places.delete(channel);
+  }
   places.set(message.channelId, { place, at: Date.now() });
   return place;
 };
@@ -180,6 +190,8 @@ export const onTyped = async (client: Client, message: Message): Promise<void> =
 
 export const onEdited = async (client: Client, message: Message | PartialMessage): Promise<void> => {
   if (message.author?.bot || message.webhookId) return;
+  // The record first: almost no edit is of a message a hydra's words were copied from, and reading one costs a request.
+  if (!(await getProxiedBySource(BigInt(message.id)))) return;
   const content = message.partial ? (await message.fetch().catch(() => null))?.content : message.content;
   if (content == null) return;
   await followSource(client, message, { edited: content });

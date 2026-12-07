@@ -1,5 +1,6 @@
 import { test, expect } from 'bun:test';
 import {
+  barredFromActing,
   hydraAvatar,
   MAX_HEADS,
   headRefusal,
@@ -74,4 +75,11 @@ test('a hydra with no picture of its own gets an identicon that is its alone and
   expect(hydraAvatar({ id: 'seat-red', avatar: null })).toBe(red);
   expect(hydraAvatar({ id: 'seat-blue', avatar: null })).not.toBe(red);
   expect(hydraAvatar({ id: 'seat-red', avatar: 'https://x/y.png' })).toBe('https://x/y.png');
+});
+
+test("only a hydra's other heads are kept from acting, and only where its lead alone acts for it", () => {
+  expect(barredFromActing('lead', true)).toBe(true);
+  expect(barredFromActing('lead', false)).toBe(false);
+  expect(barredFromActing('any', true)).toBe(false);
+  expect(barredFromActing('any', false)).toBe(false);
 });

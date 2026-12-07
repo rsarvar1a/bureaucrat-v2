@@ -39,6 +39,7 @@ type WhisperCardState = { standings: Standing[] | null };
 const invited: ViewGuard = async (interaction, ctx) => {
   const found = await whisperOf(interaction, ctx.view.entityId);
   if (!found?.mine) return S.errors.whisperNotInvited;
+  if (found.barred) return S.errors.hydraLeadOnly;
   return found.whisper.initiator === found.mine.participant.id ? S.errors.whisperNotInvited : true;
 };
 

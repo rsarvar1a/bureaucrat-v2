@@ -4,6 +4,7 @@ import { core } from './.schema.sql';
 import {
   Alignment,
   GameState,
+  HydraAuthority,
   HydraRelay,
   HydraSplits,
   HydraVoice,
@@ -80,6 +81,7 @@ export const GameSettings = core.table('GameSettings', {
   hydraVoice: HydraVoice().notNull().default('separable'),
   hydraRelay: HydraRelay().notNull().default('in-place'),
   hydraSplits: HydraSplits().notNull().default('known'),
+  hydraAuthority: HydraAuthority().notNull().default('any'),
   ...timestamps(),
 });
 

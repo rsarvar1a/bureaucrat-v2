@@ -18,6 +18,7 @@ import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
 import { getSeat, listSeating } from '../../../../drizzle/seating';
 import { actorOf } from '../../access';
 import { inGuild } from '../../guards';
+import { barredHead } from '../../games/hydra/principal';
 import { proposeWhisper } from '../../games/whispers/post';
 import { masker } from '../games/hydra/mask';
 import { seatLabel, seatMembers } from '../games/seating/render';
@@ -95,6 +96,10 @@ export default createView<GroupPickState>()({
       const me = actor && game ? await getPrincipalByMember(game.id, actor.id) : undefined;
       if (!game || !me) {
         await toast.followUp(interaction, S.errors.notInGame, { accent: accent.warning });
+        return { action: 'destroy' };
+      }
+      if (await barredHead(game.id, actor!.id)) {
+        await toast.followUp(interaction, S.errors.hydraLeadOnly, { accent: accent.warning });
         return { action: 'destroy' };
       }
 

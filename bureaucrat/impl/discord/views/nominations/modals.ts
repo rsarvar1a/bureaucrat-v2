@@ -15,6 +15,7 @@ import { votingLive } from '../../games/nominations/open';
 import { publish } from '../../games/nominations/publish';
 import { mayVote } from '../../games/nominations/rules';
 import { nominationChanged } from './events';
+import { barredHead } from '../../games/hydra/principal';
 import { S } from '../../../../strings';
 
 /** The cards keep no state of their own. */
@@ -42,9 +43,16 @@ export const loadNomination = async (nominationId: string | null | undefined) =>
 /** The actor's ballot line in a nomination, if they hold a seat in its game. */
 export const seatOf = async (interaction: ViewInteraction, nomination: NominationRow) => {
   const actor = actorOf(interaction);
+  if (actor && (await barredHead(nomination.game, actor.id))) return null;
   const me = actor ? await getPrincipalByMember(nomination.game, actor.id) : undefined;
   const vote = me ? (await listVotes(nomination.id)).find((v) => v.seat.player === me.id) : undefined;
   return vote ?? null;
+};
+
+/** Why `seatOf` found nothing: the seat is their lead's to act for, or they have no seat in this at all. */
+export const noSeatReason = async (interaction: ViewInteraction, nomination: NominationRow): Promise<string> => {
+  const actor = actorOf(interaction);
+  return actor && (await barredHead(nomination.game, actor.id)) ? S.errors.hydraLeadOnly : S.errors.notVoting;
 };
 
 /** Writes what the player voted, or says why not. */
@@ -55,7 +63,8 @@ export const recordVote = async (
 ): Promise<string | null> => {
   const found = await loadNomination(nominationId);
   const mine = found ? await seatOf(interaction, found.nomination) : null;
-  if (!found || !mine) return S.errors.notVoting;
+  if (!found) return S.errors.notVoting;
+  if (!mine) return noSeatReason(interaction, found.nomination);
   return writeVote(values, interaction, found, mine);
 };
 
@@ -204,7 +213,8 @@ const submitVote = async (
 ): Promise<string | null> => {
   const found = await loadNomination(nominationId);
   const mine = found ? await seatOf(interaction, found.nomination) : null;
-  if (!found || !mine) return S.errors.notVoting;
+  if (!found) return S.errors.notVoting;
+  if (!mine) return noSeatReason(interaction, found.nomination);
   if (!(await votingLive(found.game, found.phase))) return S.errors.votingClosed;
 
   const patch: { accusation?: string | null; defense?: string | null } = {};

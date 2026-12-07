@@ -1,0 +1,2 @@
+CREATE TYPE "core"."HydraAuthority" AS ENUM('any', 'lead');--> statement-breakpoint
+ALTER TABLE "core"."GameSettings" ADD COLUMN "hydraAuthority" "core"."HydraAuthority" DEFAULT 'any'::"core"."HydraAuthority" NOT NULL;

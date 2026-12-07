@@ -1,4 +1,5 @@
 import { S } from '../../../../strings';
+import { barredHead } from '../hydra/principal';
 import { tellHydras } from '../hydra/speak';
 import type { Client } from 'discord.js';
 import { listViews } from '../../../../engine/discord/views/query';
@@ -22,7 +23,7 @@ type NominationRow = typeof Nomination.$inferSelect;
 /** The value the nominee picker uses for the Storyteller, who has no seat id. */
 export const STORYTELLER = 'st';
 
-export type NominateReason = Refusal | 'notSeated' | 'closed' | 'badTarget' | 'noChannel';
+export type NominateReason = Refusal | 'notSeated' | 'notLead' | 'closed' | 'badTarget' | 'noChannel';
 export type NominateResult = { ok: true; nomination: NominationRow } | { ok: false; reason: NominateReason };
 
 export const seatRef = (row: SeatedPlayer): SeatRef => ({
@@ -45,6 +46,7 @@ export const nominate = async (
   accusation: string,
   interaction: Interaction,
 ): Promise<NominateResult> => {
+  if (await barredHead(game.id, actorMember)) return { ok: false, reason: 'notLead' };
   const participant = await getPrincipalByMember(game.id, actorMember);
   const seat = participant ? (await listSeating(game.id)).find((row) => row.seat.player === participant.id) : undefined;
   if (!seat) return { ok: false, reason: 'notSeated' };

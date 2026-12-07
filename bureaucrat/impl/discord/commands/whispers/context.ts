@@ -11,6 +11,7 @@ import { getOpenWhisperOfThread, type WhisperRow } from '../../../../drizzle/whi
 import type { Game } from '../../../../schema/core/games.sql';
 import type { Participant } from '../../../../schema/core/people.sql';
 import { actorOf } from '../../access';
+import { barredHead } from '../../games/hydra/principal';
 import { S } from '../../../../strings';
 
 type GameRow = typeof Game.$inferSelect;
@@ -23,6 +24,8 @@ type ParticipantRow = typeof Participant.$inferSelect;
  */
 export const whisperContext = async (
   interaction: ChatInputCommandInteraction,
+  /** `acting: false` for a command that only reads: a head whose hydra only its lead acts for may still look. */
+  options: { acting?: boolean } = {},
 ): Promise<{ game: GameRow; me: ParticipantRow } | null> => {
   const actor = actorOf(interaction);
   if (actor === null || !interaction.channelId) {
@@ -41,6 +44,10 @@ export const whisperContext = async (
   const me = await getPrincipalByMember(game.id, actor.id);
   if (!me) {
     await toast.ephemeral(interaction, S.errors.notInGame, { accent: accent.warning });
+    return null;
+  }
+  if (options.acting !== false && (await barredHead(game.id, actor.id))) {
+    await toast.ephemeral(interaction, S.errors.hydraLeadOnly, { accent: accent.warning });
     return null;
   }
 
@@ -63,7 +70,8 @@ export const inviteeOf = async (
     const invitee = row?.seat.player ? await getParticipant(row.seat.player) : undefined;
     return invitee ? { ok: true, invitee } : { ok: false, message: S.errors.whisperNoSuchSeat };
   }
-  if (hidden || !named.player) return { ok: false, message: S.errors.whisperBySeat };
+  if (hidden) return { ok: false, message: S.errors.whisperBySeat };
+  if (!named.player) return { ok: false, message: S.errors.whisperNobodyNamed };
 
   const invitee = await getPrincipalByMember(game.id, BigInt(named.player.id));
   return invitee ? { ok: true, invitee } : { ok: false, message: S.errors.whisperRefused['invitee-not-player']! };

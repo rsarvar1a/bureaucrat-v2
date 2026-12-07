@@ -36,6 +36,13 @@ export const headRefusal = (c: HeadCandidate): HeadRefusal | null => {
   return null;
 };
 
+/**
+ * Whether a member is kept from acting for their seat: only where the game
+ * gives a hydra's say to its lead, and only its other heads. Reading, and
+ * speaking as the hydra, are nobody's to lose.
+ */
+export const barredFromActing = (authority: 'any' | 'lead', isHead: boolean): boolean => authority === 'lead' && isHead;
+
 export type HydraModes = {
   voice: 'separable' | 'conjoined';
   relay: 'in-place' | 'den';

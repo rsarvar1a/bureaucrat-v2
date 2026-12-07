@@ -1,8 +1,10 @@
 import type { Client } from 'discord.js';
 import { listHeadsLedBy, standingOf, standingOfParticipant, type Standing } from '../../../../drizzle/seat-heads';
+import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { getParticipant } from '../../../../drizzle/participants';
 import type { Game } from '../../../../schema/core/games.sql';
 import { syncMemberOverwrite } from '../member-overwrite';
+import { barredFromActing } from './rules';
 
 type GameRow = typeof Game.$inferSelect;
 
@@ -16,6 +18,13 @@ export type { Standing };
  */
 export const principalOf = standingOf;
 export const principalOfParticipant = standingOfParticipant;
+
+/** Whether this member is a head whose hydra, in this game, only its lead acts for (`barredFromActing`). */
+export const barredHead = async (gameId: string, member: bigint): Promise<boolean> => {
+  const { hydraAuthority } = await getOrCreateGameSettings(gameId);
+  if (hydraAuthority !== 'lead') return false;
+  return barredFromActing(hydraAuthority, (await standingOf(gameId, member))?.isHead ?? false);
+};
 
 /** Everyone who acts as this participant: themselves and, when they lead a hydra, its other heads. */
 export const membersOfPrincipal = async (participantId: string): Promise<bigint[]> => {

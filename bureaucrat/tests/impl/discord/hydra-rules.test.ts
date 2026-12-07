@@ -1,0 +1,77 @@
+import { test, expect } from 'bun:test';
+import {
+  hydraAvatar,
+  MAX_HEADS,
+  headRefusal,
+  seatCalled,
+  seatCalledPlain,
+  type HeadCandidate,
+} from '../../../impl/discord/games/hydra/rules';
+
+const free: HeadCandidate = {
+  seat: { led: true, heads: 0 },
+  role: 'Player',
+  isHead: false,
+  seated: false,
+  leads: false,
+  running: false,
+};
+
+test('an unseated Player may join a seat somebody holds', () => {
+  expect(headRefusal(free)).toBeNull();
+  expect(headRefusal({ ...free, running: true })).toBeNull();
+});
+
+test('the seat must exist and be held', () => {
+  expect(headRefusal({ ...free, seat: null })).toBe('no-seat');
+  expect(headRefusal({ ...free, seat: { led: false, heads: 0 } })).toBe('empty-seat');
+});
+
+test('only a Player who is in no hydra yet may join', () => {
+  for (const role of ['Storyteller', 'Kibitzer', 'Backpacker', null, undefined]) {
+    expect(headRefusal({ ...free, role }), String(role)).toBe('not-player');
+  }
+  expect(headRefusal({ ...free, isHead: true })).toBe('already-head');
+  expect(headRefusal({ ...free, seated: true, leads: true })).toBe('leads-hydra');
+});
+
+test('a Player seated alone may fold their seat in only before the game starts', () => {
+  expect(headRefusal({ ...free, seated: true })).toBeNull();
+  expect(headRefusal({ ...free, seated: true, running: true })).toBe('seated-midgame');
+});
+
+test('a seat holds its lead and four more', () => {
+  expect(headRefusal({ ...free, seat: { led: true, heads: MAX_HEADS - 2 } })).toBeNull();
+  expect(headRefusal({ ...free, seat: { led: true, heads: MAX_HEADS - 1 } })).toBe('full');
+});
+
+const name = (member: bigint) => `<${member}>`;
+
+test('a seat one member holds is called as it always was', () => {
+  expect(seatCalled({ nickname: null, lead: 1n, heads: [] }, name)).toBe('<1>');
+  expect(seatCalled({ nickname: 'Red', lead: 1n, heads: [] }, name)).toBe('<1> (Red)');
+  expect(seatCalled({ nickname: null, lead: null, heads: [] }, name)).toBe('**Empty seat**');
+  expect(seatCalled({ nickname: 'Fabled', lead: null, heads: [] }, name)).toBe('**Fabled**');
+});
+
+test('a hydra goes by its name, with its heads after it unless masked', () => {
+  const red = { nickname: 'Red', lead: 1n, heads: [2n, 3n] };
+  expect(seatCalled(red, name)).toBe('**Red** (<1>, <2>, <3>)');
+  expect(seatCalled(red, name, 'mask')).toBe('**Red**');
+  expect(seatCalled({ ...red, nickname: null }, name, 'mask')).toBe('**Hydra**');
+});
+
+test('plain names fit a label: the nickname, else the heads joined', () => {
+  expect(seatCalledPlain({ nickname: 'Red', lead: 1n, heads: [2n] }, name)).toBe('Red');
+  expect(seatCalledPlain({ nickname: null, lead: 1n, heads: [2n] }, name)).toBe('<1> + <2>');
+  expect(seatCalledPlain({ nickname: null, lead: 1n, heads: [] }, name)).toBe('<1>');
+  expect(seatCalledPlain({ nickname: null, lead: null, heads: [] }, name)).toBe('Empty seat');
+});
+
+test('a hydra with no picture of its own gets an identicon that is its alone and always the same', () => {
+  const red = hydraAvatar({ id: 'seat-red', avatar: null });
+  expect(red).toMatch(/^https:\/\/gravatar\.com\/avatar\/[0-9a-f]{64}\.png\?d=identicon&f=y&s=256$/);
+  expect(hydraAvatar({ id: 'seat-red', avatar: null })).toBe(red);
+  expect(hydraAvatar({ id: 'seat-blue', avatar: null })).not.toBe(red);
+  expect(hydraAvatar({ id: 'seat-red', avatar: 'https://x/y.png' })).toBe('https://x/y.png');
+});

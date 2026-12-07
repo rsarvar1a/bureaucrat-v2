@@ -75,7 +75,11 @@ export default createView<MembersState>()({
       listSignups(game.id),
       listFollows(game.id),
     ]);
-    const seatOf = new Map(seating.map((row) => [row.seat.player, row.seat.seat]));
+    // A hydra's other heads sit where its lead does.
+    const seatOf = new Map(
+      seating.flatMap((row) => [row.seat.player, ...row.heads.map((head) => head.id)].map((id) => [id, row.seat.seat])),
+    );
+    const headIds = new Set(seating.flatMap((row) => row.heads.map((head) => head.id)));
     const hostOf = (m: (typeof members)[number]) => {
       const target = follows.find((f) => f.follower === m.id)?.target;
       return members.find((x) => x.id === target)?.member ?? null;
@@ -107,7 +111,7 @@ export default createView<MembersState>()({
       m.role === 'Backpacker'
         ? backpacking(m, (host) => names[String(host)] ?? String(host))
         : m.role === 'Player' && seatOf.has(m.id)
-          ? `seat ${seatOf.get(m.id)}`
+          ? `seat ${seatOf.get(m.id)}${headIds.has(m.id) ? ' · head' : ''}`
           : m.role === 'Player'
             ? 'unseated'
             : m.role;

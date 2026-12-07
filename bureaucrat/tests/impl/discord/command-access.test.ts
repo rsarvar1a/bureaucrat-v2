@@ -82,6 +82,18 @@ test('backpacking is open here: the game, its Storytellers and the Player asked 
   }
 });
 
+test('grouping Players into a hydra is open here and decided by who storytells the game', () => {
+  for (const path of ['form', 'add', 'remove', 'lead', 'dissolve', 'list']) {
+    expect(commandAccess(`hydra::${path}`), path).toBe('open');
+  }
+});
+
+test("speaking as a hydra is open here and decided by the game's seats", () => {
+  for (const path of ['say', 'hydra::edit', 'hydra::unsay', 'hydra::who']) {
+    expect(commandAccess(path), path).toBe('open');
+  }
+});
+
 test('rebuilding a config menu is open here and decided by game ownership in the handler', () => {
   expect(commandAccess('game::config')).toBe('open');
 });

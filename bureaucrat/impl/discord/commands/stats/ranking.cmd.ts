@@ -1,5 +1,6 @@
 import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { Superbuilder } from '../../../../engine/discord/commands/builders/superbuilder';
+import { getOrCreateGuildSettings } from '../../../../drizzle/guild-settings';
 import { spawnByRoute } from '../../games/create';
 import { S } from '../../../../strings';
 
@@ -9,6 +10,10 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
   .define(async (interaction) => {
     if (!interaction.guildId) {
       await interaction.reply({ content: S.errors.guildOnly, flags: [MessageFlags.Ephemeral] });
+      return;
+    }
+    if (!(await getOrCreateGuildSettings(BigInt(interaction.guildId))).statsRanking) {
+      await interaction.reply({ content: S.errors.rankingOff, flags: [MessageFlags.Ephemeral] });
       return;
     }
     await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });

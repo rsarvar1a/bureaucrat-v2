@@ -1,5 +1,5 @@
 import type { ViewInteraction } from '../../../../engine/discord/views/types';
-import { getParticipantByMember } from '../../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
 import { getWhisper, listWhisperMembers } from '../../../../drizzle/whispers';
 import { actorOf } from '../../access';
 
@@ -8,7 +8,7 @@ export const whisperOf = async (interaction: ViewInteraction, whisperId: string 
   const actor = actorOf(interaction);
   const whisper = actor && whisperId ? await getWhisper(whisperId) : undefined;
   if (!actor || !whisper) return null;
-  const me = await getParticipantByMember(whisper.game, actor.id);
+  const me = await getPrincipalByMember(whisper.game, actor.id);
   const members = await listWhisperMembers(whisper.id);
   const mine = me ? members.find((m) => m.participant.id === me.id) : undefined;
   return { whisper, me, mine, members };

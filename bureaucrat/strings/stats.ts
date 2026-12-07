@@ -84,3 +84,14 @@ export const sortPlaceholder = 'Sort by';
 export const descending = 'Descending';
 export const ascending = 'Ascending';
 export const pageOf = (page: number, pages: number) => `\n-# Page ${page + 1} of ${pages}`;
+
+/** `/admin config`, Stats. */
+export const adminBody = (ranking: boolean) =>
+  [
+    '### Stats',
+    ranking
+      ? '`/stats ranking` lists every player in this server with their games and win rates.'
+      : '`/stats ranking` is off in this server: nobody can open it, and a ranking already open shows nothing.',
+    '-# Results are still recorded either way, and `/stats messages` is not affected.',
+  ].join('\n');
+export const adminRankingButton = (ranking: boolean) => `Player ranking · ${ranking ? 'on' : 'off'}`;

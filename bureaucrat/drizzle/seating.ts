@@ -1,21 +1,41 @@
-import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { db } from '../utilities/db';
-import { Seating } from '../schema/core/seating.sql';
+import { SeatHead, Seating } from '../schema/core/seating.sql';
 import { Participant } from '../schema/core/people.sql';
 
 type InsertSeat = typeof Seating.$inferInsert;
 type UpdateSeat = Partial<Omit<InsertSeat, 'id' | 'game'>>;
 
-/** `member` is null for an empty seat. */
-export type SeatedPlayer = { seat: typeof Seating.$inferSelect; member: bigint | null };
+export type Head = { id: string; member: bigint };
 
-export const listSeating = async (gameId: string): Promise<SeatedPlayer[]> =>
-  db
-    .select({ seat: Seating, member: Participant.member })
-    .from(Seating)
-    .leftJoin(Participant, eq(Seating.player, Participant.id))
-    .where(eq(Seating.game, gameId))
-    .orderBy(asc(Seating.seat));
+/** `member` is null for an empty seat; `heads` are the others sharing a hydra's seat with it. */
+export type SeatedPlayer = { seat: typeof Seating.$inferSelect; member: bigint | null; heads: Head[] };
+
+export const headsBySeat = async (where: SQL | undefined): Promise<Map<string, Head[]>> => {
+  const rows = await db
+    .select({ seat: SeatHead.seat, id: Participant.id, member: Participant.member })
+    .from(SeatHead)
+    .innerJoin(Participant, eq(SeatHead.participant, Participant.id))
+    .where(where)
+    .orderBy(asc(SeatHead.createdAt));
+
+  const map = new Map<string, Head[]>();
+  for (const { seat, id, member } of rows) map.set(seat, [...(map.get(seat) ?? []), { id, member }]);
+  return map;
+};
+
+export const listSeating = async (gameId: string): Promise<SeatedPlayer[]> => {
+  const [rows, heads] = await Promise.all([
+    db
+      .select({ seat: Seating, member: Participant.member })
+      .from(Seating)
+      .leftJoin(Participant, eq(Seating.player, Participant.id))
+      .where(eq(Seating.game, gameId))
+      .orderBy(asc(Seating.seat)),
+    headsBySeat(eq(SeatHead.game, gameId)),
+  ]);
+  return rows.map((row) => ({ ...row, heads: heads.get(row.seat.id) ?? [] }));
+};
 
 export const getSeatedPlayer = async (id: string): Promise<SeatedPlayer | undefined> => {
   const [row] = await db
@@ -23,7 +43,7 @@ export const getSeatedPlayer = async (id: string): Promise<SeatedPlayer | undefi
     .from(Seating)
     .leftJoin(Participant, eq(Seating.player, Participant.id))
     .where(eq(Seating.id, id));
-  return row;
+  return row ? { ...row, heads: (await headsBySeat(eq(SeatHead.seat, id))).get(id) ?? [] } : undefined;
 };
 
 export const getSeat = async (id: string) => {
@@ -67,7 +87,8 @@ export const listUnseatedPlayers = async (gameId: string) =>
     .select({ participant: Participant })
     .from(Participant)
     .leftJoin(Seating, eq(Seating.player, Participant.id))
-    .where(and(eq(Participant.game, gameId), eq(Participant.role, 'Player'), isNull(Seating.id)))
+    .leftJoin(SeatHead, eq(SeatHead.participant, Participant.id))
+    .where(and(eq(Participant.game, gameId), eq(Participant.role, 'Player'), isNull(Seating.id), isNull(SeatHead.id)))
     .orderBy(asc(Participant.createdAt))
     .then((rows) => rows.map((r) => r.participant));
 

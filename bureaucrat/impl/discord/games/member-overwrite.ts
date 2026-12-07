@@ -1,6 +1,7 @@
 import { PermissionsBitField, type Client } from 'discord.js';
 import { getGame, listRunningGames } from '../../../drizzle/games';
-import { getParticipantByMember, listParticipants } from '../../../drizzle/participants';
+import { listParticipants } from '../../../drizzle/participants';
+import { standingOf } from '../../../drizzle/seat-heads';
 import type { Game } from '../../../schema/core/games.sql';
 import { logger } from '../../../utilities/logger';
 import { recuses } from '../../acl/archetypes';
@@ -33,8 +34,10 @@ export const applyMemberOverwrite = async (client: Client, game: GameRow, member
   if (!channel || channel.isDMBased() || channel.isThread()) return;
 
   const state = (await getGame(game.id))?.state ?? 'completed';
-  const participant = await getParticipantByMember(game.id, member);
-  const silenced = participant ? await busyWhispering(game.id, participant.id) : false;
+  const standing = await standingOf(game.id, member);
+  const participant = standing?.self;
+  // A hydra whispers as one seat, so its lead's open whisper silences every head.
+  const silenced = standing ? await busyWhispering(game.id, standing.principal.id) : false;
 
   let recused = false;
   if (state !== 'completed' && recuses(participant?.role)) {

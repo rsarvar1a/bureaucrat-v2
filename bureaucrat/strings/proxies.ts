@@ -44,3 +44,91 @@ export const backpackPending = (name: string) => `${name} *(pending)*`;
 /** Said in a Player's ST thread when their Backpacker arrives: the rule kept on honour. */
 export const backpackWelcome = (backpacker: string, host: string) =>
   `**${backpacker}** is now backpacking **${host}**.\n-# Feel free to type in this ST thread unless requested otherwise, but do not type in any other channel or thread in this game!`;
+
+/** Hydras: several members, the heads, playing one seat. */
+export const headJoined = (who: string) => `**${who}** is now a head of this hydra!`;
+export const headLeft = (who: string) => `**${who}** is no longer a head of this hydra.`;
+export const hydraFormed = (name: string, heads: string[]) => `**${name}** is a hydra of ${heads.join(', ')}.`;
+export const hydraHeadAdded = (who: string, hydra: string) => `${who} is now a head of ${hydra}.`;
+export const hydraHeadRemoved = (who: string) => `${who} is no longer a head of a hydra.`;
+export const hydraLeadChanged = (who: string) => `${who} now leads their hydra.`;
+export const hydraDissolved = (n: number) =>
+  n === 0 ? 'That seat had no other heads.' : `Dissolved: ${n} ${n === 1 ? 'head was' : 'heads were'} unseated!`;
+export const hydraNone = '*There are no hydras in this game.*';
+export const hydraListTitle = '### Hydras';
+export const hydraListLine = (seat: number, called: string) => `${seat}. ${called}`;
+export const hydraSomeRefused = (reasons: string[]) => `Not everyone could join: ${reasons.join(' ')}`;
+
+/** The Heads pane of a seat (`gseatheads`). */
+export const hydraHeadsButton = 'Heads';
+export const hydraPaneTitle = (seat: number, name: string | null) => `### Seat ${seat}${name ? ` · ${name}` : ''}`;
+export const hydraPaneNote =
+  '-# All players in this hydra have equal permissions; please come to an internal consensus before making actions!';
+export const hydraLeadMark = ' · lead';
+export const hydraEmptySeat = 'This hydra has no player.';
+export const hydraSeatGone = 'That seat is gone.';
+export const hydraAdd = 'Add heads';
+export const hydraFull = 'This hydra is full';
+export const hydraNobodyToAdd = 'No Player is free to join';
+export const hydraCandidateUnseated = 'unseated';
+export const hydraCandidateSeated = (seat: number) => `gives up seat ${seat}`;
+export const hydraPick = 'Pick a head';
+export const hydraNameButton = 'Name';
+export const hydraNameTitle = 'Hydra name';
+export const hydraNameField = 'Name';
+export const hydraMakeLead = 'Make lead';
+export const hydraRemoveHead = 'Remove head';
+export const hydraDissolve = 'Dissolve';
+/** In a member listing, after a head's seat. */
+export const headOf = (hydra: string) => `head of ${hydra}`;
+
+/** Speaking as a hydra in a conjoined game: `/say`, the den's Speak card, and the prompts a head replies to. */
+export const sayTitle = (hydra: string) => `### Speak as ${hydra}`;
+export const sayAwaitNote =
+  "-# Once you choose where to send your message, the bot replies here. Once you reply to the bot's reply, it copies your content and any attachments into the target location.";
+export const sayPreview = (words: string | null, file: string | null) =>
+  [words ? `> ${words.split('\n').join('\n> ')}` : null, file ? `-# with ${file}` : null].filter(Boolean).join('\n');
+export const sayKindPlaceholder = 'Where to speak';
+export const sayKind = { town: 'Town square', public: 'A public thread', whisper: 'A whisper' };
+export const sayThreadPlaceholder = { town: 'Town square', public: 'Which thread', whisper: 'Which whisper' };
+export const saySend = 'Send';
+export const sayAwait = 'Speak here';
+export const saySaid = (url: string) => `Sent! ${url}`;
+export const sayAsked = (url: string) => `Reply to this prompt with what to say. ${url}`;
+export const mouthpiecePrompt = (_hydra: string, where: string) =>
+  `**Reply to this message** to speak as your hydra in ${where}.`;
+export const denCard = () => `### <placeholder>`;
+export const denSpeak = 'Speak';
+
+/** The Seating settings: whether hydras speak as one, and how what a head types gets said. */
+export const hydraVoiceNote = (voice: 'separable' | 'conjoined') =>
+  voice === 'separable'
+    ? 'Each member of a hydra speaks in town square and whispers independently, but shares mechanics with their hydra.'
+    : 'Members of the hydra chat through the bot and are presented externally under a fake profile.';
+export const hydraVoiceButton = (voice: 'separable' | 'conjoined') =>
+  `Hydras · ${voice === 'conjoined' ? 'chat through the hydra profile' : 'chat separately'}`;
+export const hydraRelayButton = (relay: 'in-place' | 'den') =>
+  `Relay · ${relay === 'in-place' ? 'in place' : 'from their ST thread'}`;
+export const hydraAvatarField = 'avatar for the hydra profile';
+export const hydraEdited = 'Edited.';
+export const hydraUnsaid = 'Taken back.';
+export const hydraWho = (who: string, hydra: string) => `${who} wrote that for ${hydra}.`;
+export const hydraSplitsButton = (splits: 'known' | 'hidden') => `Splits · ${splits}`;
+export const hydraSplitsNote = 'Hydras are opaque and only known to Storytellers and Kibitzers.';
+export const hydraRevealTitle = '### Hydras';
+export const hydraRevealLine = (hydra: string, heads: string[]) => `**${hydra}** was ${heads.join(', ')}.`;
+export const hydraHiddenNudge = () =>
+  `Your message was deleted because this game is in proxy mode. Target your **Speak…** button here, or the \`/say\` command.`;
+export const boothNote = (hydra: string) =>
+  `This is **${hydra}**'s side of the whisper. Messages you send here are relayed to the other whisper participants as **${hydra}**, and what they say is relayed to you here.`;
+export const hydraInvited = (hydra: string, where: string) =>
+  `**${hydra}** has been invited to a whisper. Any of you can answer on the card in ${where}.`;
+export const hydraNominated = (hydra: string) => `**${hydra}** has been nominated.`;
+export const sayReply = 'Reply to...';
+export const sayReplyChange = 'Change reply...';
+export const sayReplyTitle = 'Reply to a message';
+export const sayReplyField = 'Message link or ID (empty for none)';
+export const sayReplying = (url: string) => `-# ↩ Replying to ${url}`;
+export const mouthpieceReplying = (url: string) => `-# ↩ Replying to ${url}`;
+export const hydraAvatarUpload = 'Or upload an avatar image';
+export const hydraAvatarKept = (hydra: string) => `Avatar for **${hydra}**.`;

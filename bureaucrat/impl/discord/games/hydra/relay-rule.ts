@@ -1,0 +1,94 @@
+export type Voice = 'separable' | 'conjoined';
+export type Relay = 'in-place' | 'den';
+
+export type Typed = {
+  /** A bot's, a webhook's or Discord's own message is never anybody's to relay: this is also what stops a loop. */
+  automated: boolean;
+  running: boolean;
+  voice: Voice;
+  relay: Relay;
+  /** The author is a head of a seat that is shared. */
+  hydra: boolean;
+  /** The game hides who is in which hydra. */
+  hidden: boolean;
+  /** Where it was typed: the hydra's own thread, its own side of a whisper, or anywhere else in the game. */
+  where: 'den' | 'booth' | 'game';
+  repliesToPrompt: boolean;
+};
+
+export type RelayDecision = 'ignore' | 'in-place' | 'mouthpiece' | 'booth' | 'remove';
+
+/**
+ * What becomes of a message a member typed in a game. Only a conjoined
+ * game's hydras are spoken for. Their own thread is where they talk among
+ * themselves and to the Storytellers, so nothing typed there is said aloud
+ * but a reply to a prompt that asks for exactly that; anywhere else, the
+ * message is replaced by the hydra's when the game relays in place, and
+ * taken away when the game hides who its hydras are.
+ */
+export const relayDecision = (typed: Typed): RelayDecision => {
+  if (typed.automated || !typed.running || typed.voice !== 'conjoined' || !typed.hydra) return 'ignore';
+  if (typed.where === 'den') return typed.repliesToPrompt ? 'mouthpiece' : 'ignore';
+  // A booth is a hydra's side of a whisper: all of it is said to the other side.
+  if (typed.where === 'booth') return 'booth';
+  // Typed under a head's own name where the town reads, it would give the split away.
+  if (typed.hidden) return 'remove';
+  return typed.relay === 'in-place' ? 'in-place' : 'ignore';
+};
+
+/**
+ * A seat in an open synchronous whisper may not write in the game channel
+ * itself (`member-overwrite-rule.ts`), and the mask is no way round that;
+ * threads stay open to it.
+ */
+export const silencedThere = (silenced: boolean, destinationIsChannel: boolean): boolean =>
+  silenced && destinationIsChannel;
+
+export type DestinationKind = 'town' | 'public' | 'whisper';
+export type Destination = { kind: DestinationKind; channel: bigint; label: string };
+
+/** Where a hydra may speak: the game channel, its public threads, and the whispers its seat is in. */
+export const destinationsOf = (
+  gameChannel: bigint,
+  publicThreads: { thread: bigint; tag: string | null }[],
+  whispers: { thread: bigint; label: string }[],
+): Destination[] => [
+  { kind: 'town', channel: gameChannel, label: 'Town square' },
+  ...publicThreads.map((t) => ({ kind: 'public' as const, channel: t.thread, label: t.tag ?? 'Thread' })),
+  ...whispers.map((w) => ({ kind: 'whisper' as const, channel: w.thread, label: w.label })),
+];
+
+export type ReplyTarget = { channel: string | null; message: string };
+
+const SNOWFLAKE = /^\d{17,20}$/;
+const MESSAGE_LINK =
+  /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/channels\/\d+\/(\d{17,20})\/(\d{17,20})\/?$/;
+
+/**
+ * The message a head names to answer: a link to it, which also says where
+ * it is, or its id alone, which is looked for where the hydra is to speak.
+ */
+export const replyTarget = (input: string): ReplyTarget | null => {
+  const given = input.trim().replace(/^<|>$/g, '');
+  if (SNOWFLAKE.test(given)) return { channel: null, message: given };
+  const link = MESSAGE_LINK.exec(given);
+  return link ? { channel: link[1]!, message: link[2]! } : null;
+};
+
+const LIMIT = 2000;
+
+/** What the relayed message opens with when the original replied to something: who and what, linked. */
+export const quoteLine = (author: string, excerpt: string, url: string): string => {
+  const flat = excerpt.replace(/\s+/g, ' ').trim();
+  const short = flat.length > 80 ? `${flat.slice(0, 79)}…` : flat;
+  return `-# ↩ [${author}](${url})${short ? `: ${short.replace(/[[\]]/g, '')}` : ''}`;
+};
+
+/** The words as Discord will take them: 2000 characters a message, the quote on the first. */
+export const relayChunks = (content: string, quote: string | null): string[] => {
+  const whole = quote ? `${quote}\n${content}` : content;
+  if (whole.length <= LIMIT) return [whole];
+  const chunks: string[] = [];
+  for (let at = 0; at < whole.length; at += LIMIT) chunks.push(whole.slice(at, at + LIMIT));
+  return chunks;
+};

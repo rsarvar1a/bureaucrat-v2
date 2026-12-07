@@ -2,7 +2,9 @@ import type { Client } from 'discord.js';
 import type { SpawnTarget } from '../../../../engine/discord/views/lifecycle';
 import type { WhisperRow } from '../../../../drizzle/whispers';
 import { boundChannel } from '../bound-thread';
+import { S } from '../../../../strings';
 import { spawnByRoute } from '../create';
+import { tellHydras } from '../hydra/speak';
 import { checkProposal, openWhisper, recordProposal, type Proposal, type Refusal } from './propose';
 
 export const WHISPER_CARD = 'gwhisper';
@@ -33,6 +35,13 @@ export const proposeWhisper = async (client: Client, target: SpawnTarget, propos
     WHISPER_CARD,
     { ...target, channel: where.channel },
     { entityId: whisper.id, ids: { gconfig: proposal.game.id }, state: { standings: null } },
+  );
+
+  await tellHydras(
+    client,
+    proposal.game,
+    proposal.invitees.map((invitee) => invitee.id),
+    (hydra) => S.proxies.hydraInvited(hydra, `<#${where.channel.id}>`),
   );
 
   return { ok: true, kind: 'invited', whisper, channel: where.channel.id };

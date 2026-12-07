@@ -14,6 +14,7 @@ import { can, inGuild, type Locator } from '../../../guards';
 import { renderAccess } from './access';
 import { isArchetype, type Archetype } from './archetypes';
 import { COOLDOWN_ACTIONS, COOLDOWN_STEPPER, renderRecruitment, type CooldownAction } from './recruitment';
+import { renderStats } from './stats';
 import { TABS, type ConfigTab } from './tabs';
 
 type ConfigState = { tab: ConfigTab; archetype: Archetype | null };
@@ -49,7 +50,8 @@ const cooldown: InteractionHandler<ConfigState> = async (interaction, ctx) => {
 
 /**
  * `/admin config`: who the Managers, Moderators, Storytellers and Players are,
- * by Discord role (`acl/archetypes.ts`), and the server's recruitment. Tabs
+ * by Discord role (`acl/archetypes.ts`), the server's recruitment, and whether
+ * its players may be ranked. Tabs
  * and picking an archetype are navigation and ungated; every write needs a
  * Manager.
  */
@@ -63,15 +65,19 @@ export default createView<ConfigState>()({
     '*': [inGuild],
     roles: manages,
     'recruit-roles': manages,
+    'stats-ranking': manages,
     ...(Object.fromEntries(COOLDOWN_ACTIONS.map((action) => [action, manages])) as Record<CooldownAction, ViewGuard[]>),
   },
 
   render: async (view, _db, client) => {
     const guild = BigInt(view.entityId!);
+    const tab = strip.active(view);
     const body =
-      strip.active(view) === 'recruitment'
+      tab === 'recruitment'
         ? await renderRecruitment(view, await getOrCreateGuildSettings(guild), client)
-        : renderAccess(view, await getAccessConfig(guild), view.state?.archetype ?? null);
+        : tab === 'stats'
+          ? renderStats(view, await getOrCreateGuildSettings(guild))
+          : renderAccess(view, await getAccessConfig(guild), view.state?.archetype ?? null);
 
     return {
       ...v2(linear(strip.row(view), separator(), ...body, separator(), dismiss.row(view))),
@@ -112,6 +118,15 @@ export default createView<ConfigState>()({
           logger.warn({ message: `Could not resync the player overwrites of guild ${guild}.`, error }),
         );
       }
+      return { action: 'render' };
+    },
+
+    'stats-ranking': async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+      const guild = BigInt(ctx.view.entityId!);
+      const { statsRanking } = await getOrCreateGuildSettings(guild);
+      await updateGuildSettings(guild, { statsRanking: !statsRanking });
       return { action: 'render' };
     },
 

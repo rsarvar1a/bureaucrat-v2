@@ -12,7 +12,7 @@ import { ballotLines, headline, quoted, statusLine } from '../../games/nominatio
 import { CONSOLE, votingLive } from '../../games/nominations/open';
 import { mayVote, statusOf, tally } from '../../games/nominations/rules';
 import { GameEvents } from '../games/events';
-import { roleLook, stateTag, who } from '../games/seating/render';
+import { roleLook, stateTag, who, seatMembers } from '../games/seating/render';
 import { namer } from '../naming';
 import { NominationEvents } from './events';
 import { ballotPeek } from './peek';
@@ -28,6 +28,7 @@ import {
   selfVote,
   type Empty,
 } from './modals';
+import { masker, townShow } from '../games/hydra/mask';
 import { S } from '../../../../strings';
 
 type CardState = Empty;
@@ -55,16 +56,13 @@ export default createView<CardState>()({
     if (!found) return v2(linear(text(S.errors.nominationGone)).setAccentColor(accent.neutral));
     const { nomination, game, phase } = found;
 
+    const hide = masker(await townShow(game.id));
     const [ballot, accuser, nominee] = await Promise.all([
-      listVotes(nomination.id),
-      getSeatedPlayer(nomination.plaintiff),
-      nomination.defendant ? getSeatedPlayer(nomination.defendant) : null,
+      listVotes(nomination.id).then((lines) => lines.map(hide)),
+      getSeatedPlayer(nomination.plaintiff).then(hide),
+      nomination.defendant ? getSeatedPlayer(nomination.defendant).then(hide) : null,
     ]);
-    const name = await namer(client, game.guild, view.channel, [
-      accuser?.member,
-      nominee?.member,
-      ...ballot.map((v) => v.member),
-    ]);
+    const name = await namer(client, game.guild, view.channel, [...seatMembers([accuser, nominee, ...ballot])]);
     const look = roleLook(client, game.guild, null);
 
     const votes = ballot.map((v) => v.vote);

@@ -3,6 +3,7 @@ import type { Message, PartialMessage } from 'discord.js';
 import { db } from '../../../utilities/db';
 import { View } from '../../../schema/abc/views.sql';
 import { logger } from '../../../utilities/logger';
+import { onDeleted } from '../games/hydra/listen';
 
 /**
  * Drops view rows whose message was deleted.
@@ -29,4 +30,9 @@ export default async function onMessageDelete(message: Message | PartialMessage)
   } catch (error) {
     logger.error({ message: `Failed to clean up views for deleted message ${message.id}.`, error });
   }
+
+  // A head's reply taken back takes back what the hydra said from it.
+  await onDeleted(message.client, message).catch((error: unknown) =>
+    logger.warn({ message: `Could not follow the deletion of message ${message.id}.`, error }),
+  );
 }

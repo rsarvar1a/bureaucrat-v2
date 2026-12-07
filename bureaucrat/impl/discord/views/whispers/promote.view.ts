@@ -12,6 +12,7 @@ import { GameEvents } from '../games/events';
 import { namer } from '../naming';
 import { whisperOf } from './common';
 import { WhisperEvents } from './events';
+import { hydraMembers, hydrasOf, participantCalled } from '../../games/hydra/names';
 import { S } from '../../../../strings';
 
 /** Who asked, and how it ended once it has: the card keeps its own verdict so a later request cannot repaint it. */
@@ -44,16 +45,14 @@ export default createView<PromoteCardState>()({
     const game = whisper ? await getGame(whisper.game) : undefined;
     if (!whisper || !game) return v2(linear(text(S.errors.notHere)).setAccentColor(accent.danger));
 
-    const members = await listWhisperMembers(whisper.id);
-    const name = await namer(
-      client,
-      game.guild,
-      view.channel,
-      members.map((m) => m.participant.member),
-    );
+    const [members, hydras] = await Promise.all([listWhisperMembers(whisper.id), hydrasOf(game.id)]);
+    const name = await namer(client, game.guild, view.channel, [
+      ...members.map((m) => m.participant.member),
+      ...hydraMembers(hydras),
+    ]);
     const called = (participantId: string) => {
       const m = members.find((x) => x.participant.id === participantId);
-      return m ? name(m.participant.member) : '?';
+      return m ? participantCalled(hydras, m.participant, name) : '?';
     };
     const list = (ids: string[]) => ids.map(called).join(', ');
     const asker = view.state?.asker ?? '';

@@ -7,7 +7,7 @@ import { toast } from '../../../../engine/discord/reply';
 import { getPhase } from '../../../../drizzle/game-phases';
 import { getGame } from '../../../../drizzle/games';
 import { listNominationsOfPhase } from '../../../../drizzle/nominations';
-import { getParticipantByMember } from '../../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
 import { listSeating } from '../../../../drizzle/seating';
 import { listVotes } from '../../../../drizzle/votes';
 import { inGuild } from '../../guards';
@@ -19,11 +19,12 @@ import { BLOCK_PANE, isOpen, NOMINATION_CARD, votingLive } from '../../games/nom
 import { headline, STATUS_MARK } from '../../games/nominations/format';
 import { statusOf, tally } from '../../games/nominations/rules';
 import { GameEvents } from '../games/events';
-import { who } from '../games/seating/render';
+import { who, seatMembers } from '../games/seating/render';
 import { namer } from '../naming';
 import { accuserChoices, nomineeChoices } from './choices';
 import { NominationEvents } from './events';
 import { dayVote, nominateModal, proxyNominateModal, type Empty } from './modals';
+import { masker, townShow } from '../games/hydra/mask';
 import { S } from '../../../../strings';
 
 const link = (guild: bigint, channel: bigint, message: bigint) =>
@@ -46,7 +47,7 @@ const standing = async (
   if (!isOpen(phase)) return refuse(S.errors.nominationsClosed);
 
   const rows = await listSeating(game.id);
-  const me = await getParticipantByMember(game.id, BigInt(interaction.user.id));
+  const me = await getPrincipalByMember(game.id, BigInt(interaction.user.id));
   const mine = me ? rows.find((row) => row.seat.player === me.id) : undefined;
   if (!mine) {
     // An unseated Storyteller acts on a player's behalf; anyone else is turned away.
@@ -83,15 +84,15 @@ export default createView<Empty>()({
     const game = phase ? await getGame(phase.game) : undefined;
     if (!phase || !game) return v2(linear(text('This day is over.')).setAccentColor(accent.neutral));
 
-    const [nominations, rows] = await Promise.all([listNominationsOfPhase(phase.id), listSeating(game.id)]);
+    const [nominations, rows, show] = await Promise.all([
+      listNominationsOfPhase(phase.id),
+      listSeating(game.id),
+      townShow(game.id),
+    ]);
     const cards = await listViews({ route: NOMINATION_CARD, entityIds: nominations.map((n) => n.id) });
-    const name = await namer(
-      client,
-      game.guild,
-      view.channel,
-      rows.map((r) => r.member),
-    );
-    const bySeat = new Map(rows.map((row) => [row.seat.id, row]));
+    const shown = rows.map(masker(show));
+    const name = await namer(client, game.guild, view.channel, seatMembers(shown));
+    const bySeat = new Map(shown.map((row) => [row.seat.id, row]));
 
     const lines = await Promise.all(
       nominations.map(async (n, i) => {

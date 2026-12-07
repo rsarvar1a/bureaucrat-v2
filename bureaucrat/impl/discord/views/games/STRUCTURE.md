@@ -85,7 +85,8 @@ roles** (an ephemeral pane, `gseatroles`: a select and pager each for the true a
 over the script's characters with their emotes when a script JSON is loaded, an alignment button
 after each pager cycling Default, Good and Evil for that slot: the override colours every option in
 the dropdown and survives a pick, so an evil Grandmother is one click, Set custom for the two-field modal, and the
-Traveler toggle), **Set nickname**, and **Set player** (a different
+Traveler toggle), **Set nickname**, **Heads…** (an ephemeral pane, `gseatheads`: who shares the seat, which makes it a hydra;
+add Players to it, name it, change its lead, remove a head or dissolve it), and **Set player** (a different
 unseated Player takes the seat; any occupant stays a Player, unseated; this is how an empty seat
 is filled). The row beneath is where the seat is: move, swap, or remove. A role is shown with a custom emote
 (`games/emotes.ts`, `games/script/alignment.ts`): the release icons are `<id>_g` and `<id>_e`, so
@@ -460,3 +461,17 @@ Game **members are Participants** (Player, Storyteller, Kibitzer). **Signups are
 requests** for a role, and nothing more: Accept inserts the Participant and deletes the Signup,
 Decline deletes it. Seating is built from the Player participants; there is no consume step.
 `docs/interactions/ADR-005-game-membership.md` has the reasoning.
+
+A seat may be shared: its `player` is the lead of a **hydra** and `SeatHead` rows are its other heads,
+all of them Players acting as the one seat (`games/hydra/`, ADR-007). Substitute lists a hydra's seat
+once per head, so any one of them can be swapped out.
+
+Seating config carries the hydras' three settings as cycle buttons: **Voice** (`separable` or
+`conjoined`, refused while the bot lacks Manage Webhooks, Manage Messages, Attach Files or Read
+Message History on the channel), **Relay** (`in-place` or `den`) and **Splits** (`known` or
+`hidden`, which holds the other two at conjoined and den). In a conjoined game each hydra's own
+thread has a pinned **Speak** card (`ghydraden`); it and `/say` open `ghydrasay`, an ephemeral
+picker of where to speak (town square, a public thread, one of the seat's whispers) that sends the
+given text at once or posts a prompt in the den whose replies are copied over. With hidden splits
+the public cards name a hydra alone, `/whispers new` and the group picker take seats, and a hydra's
+side of a whisper is a booth thread.

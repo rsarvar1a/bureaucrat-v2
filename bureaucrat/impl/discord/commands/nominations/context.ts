@@ -3,7 +3,7 @@ import { accent } from '../../../../engine/discord/elements';
 import { toast } from '../../../../engine/discord/reply';
 import { currentPhase } from '../../../../drizzle/game-phases';
 import { getGameByChannel } from '../../../../drizzle/games';
-import { getParticipantByMember } from '../../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
 import { listSeating, type SeatedPlayer } from '../../../../drizzle/seating';
 import type { Game, GamePhase } from '../../../../schema/core/games.sql';
 import { actorOf } from '../../access';
@@ -57,7 +57,7 @@ export const nominationContext = async (
   if (!phase || phase.phase !== 'day' || phase.nominationsOpenedAt === null) return refuse(S.errors.nominationsClosed);
 
   const rows = await listSeating(game.id);
-  const participant = await getParticipantByMember(game.id, actor.id);
+  const participant = await getPrincipalByMember(game.id, actor.id);
   const me = participant ? rows.find((row) => row.seat.player === participant.id) : undefined;
   if (!me && !(await isStorytellerOf(game, actor))) return refuse(S.errors.nominationRefused['notSeated']!);
 

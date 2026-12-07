@@ -14,6 +14,8 @@ export const GuildSettings = core.table(
     offsitePrivate: boolean().notNull().default(false),
     /** A win rate over fewer games than this is padded up to it, half won and half lost; 0 is off. */
     statsNormalization: integer().notNull().default(0),
+    /** Whether `/stats ranking` may be used here at all; a server may not want its players ranked. */
+    statsRanking: boolean().notNull().default(true),
     /** The access archetypes (`impl/acl/archetypes.ts`), each a list of Discord roles. */
     managerRoles: snowflake().array().notNull().default([]),
     moderatorRoles: snowflake().array().notNull().default([]),

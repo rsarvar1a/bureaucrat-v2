@@ -19,6 +19,18 @@ export const SignupMode = core.enum('SignupMode', ['open', 'applications', 'clos
 /** Where a queue's entry cards live: one thread under its card, or a channel of its own (`views/queue/thread.ts`). */
 export const QueueMode = core.enum('QueueMode', ['threads', 'channel']);
 
+/** Whether a hydra's heads speak as themselves, or the bot speaks for the seat under its name (`games/hydra/relay.ts`). */
+export const HydraVoice = core.enum('HydraVoice', ['separable', 'conjoined']);
+
+/** In a conjoined game: a head's message is replaced where it was typed, or heads speak only from their own thread. */
+export const HydraRelay = core.enum('HydraRelay', ['in-place', 'den']);
+
+/** `booth` is a hydra's side of a whisper whose two sides may not see each other's members (`whispers/booths.ts`). */
+export const ProxyVia = core.enum('ProxyVia', ['say', 'in-place', 'den', 'booth']);
+
+/** Whether the town is shown which members make up each hydra. Hidden, the bot never says. */
+export const HydraSplits = core.enum('HydraSplits', ['known', 'hidden']);
+
 export const NominationKind = core.enum('NominationKind', ['execution', 'exile', 'storyteller']);
 
 export const ExportState = core.enum('ExportState', ['reading', 'read', 'copying', 'copied', 'failed']);
@@ -34,4 +46,5 @@ export const ThreadType = core.enum('ThreadType', [
   'config',
   'reveal',
   'reactions',
+  'booth',
 ]);

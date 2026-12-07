@@ -5,6 +5,7 @@ import { startNominationEngine } from '../games/nominations/engine';
 import { startOffsiteEngine } from '../games/offsite/engine';
 import { restoreChannelOverwrites } from '../games/roles';
 import { settleRunningGames } from '../games/phase-move/move';
+import { catchUpHydras } from '../games/hydra/catch-up';
 
 export default async function onClientReady(client: Client) {
   logger.info({ message: `Logged in as ${client.user?.tag}!` });
@@ -33,5 +34,8 @@ export default async function onClientReady(client: Client) {
       logger.warn({ message: 'Could not restore the channel overwrites of running games.', error }),
     )
     .then(() => settleRunningGames(client))
-    .catch((error: unknown) => logger.warn({ message: 'Could not settle the phases of running games.', error }));
+    .catch((error: unknown) => logger.warn({ message: 'Could not settle the phases of running games.', error }))
+    // What a hydra was asked to say while the bot was down.
+    .then(() => catchUpHydras(client))
+    .catch((error: unknown) => logger.warn({ message: 'Could not catch up on what the hydras were saying.', error }));
 }

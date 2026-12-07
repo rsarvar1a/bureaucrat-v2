@@ -123,7 +123,8 @@ offsite), making categories as needed.
 view, so `games/stats/refresh.ts` recounts a game whose largest export has changed, on each
 `/stats messages` render, and the first one in a server can take seconds. `queries/playerstats/`
 keeps the same 2-day stretch of play by hand. `GuildSettings.statsNormalization` is the threshold
-a win rate over fewer games is padded up to, half of the missing games won and half lost.
+a win rate over fewer games is padded up to, half of the missing games won and half lost. `GuildSettings.statsRanking`
+(`/admin config`, Stats) turns `/stats ranking` off for a whole server.
 
 ## Implementation Guidelines
 
@@ -206,6 +207,24 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   Backpacker is never treated as a Kibitzer for sight: check the role by name, not `!== 'Player'`.
   Promotion to Kibitzer is one way. Their words live in `S.proxies`, with the rest of the proxied
   ways of taking part to come.
+- **Hydras**: several members (heads) may share one seat (`games/hydra/`, ADR-007). `Seating.player`
+  is the lead and the rest are `SeatHead` rows; all are Players. Whoever acts for a seat is resolved
+  through `principalOf` / `getPrincipalByMember`, never `getParticipantByMember`, so whispers, votes
+  and nominations stay on the lead and any head may act. `joinThreads` carries a lead's heads as it
+  does Backpackers. The lead changes by two rows trading members (`swapLead`), so never keep a
+  Participant id → member mapping across one. A seat is named with `who` / `seatName`
+  (`seating/render.ts`) or `participantCalled` (`hydra/names.ts`), and a `namer` is fed
+  `seatMembers(rows)` so every head has a name. Formation is a Storyteller's: the Heads pane of a
+  seat (`gseatheads`) and `/hydra`. Count seats for the table, participants for results. Three game settings (Seating config,
+  read through `hydraModes`) say how hydras appear. Voice `conjoined` speaks for a hydra by webhook
+  (`hydra/relay.ts` `speakAs`, a `ProxiedMessage` row first so nothing is said twice); relay
+  `in-place` replaces what a head types in a game thread, `den` deletes nothing, and in both `/say`
+  or a reply to a prompt in the hydra's own thread (`Mouthpiece`, `ghydrasay`) is copied to a picked
+  destination. Splits `hidden` forces conjoined and den, and the bot then never tells the town who is
+  in a hydra: draw seats through `masker` (`views/games/hydra/mask.ts`) or `hydrasOf(...).show`
+  wherever the town reads, never ping a head from a public message (`tellHydras` says it in the
+  den), and never put a hydra's lead in a whisper thread: it gets a booth
+  (`whispers/booths.ts`), relayed both ways by `hydra/listen.ts`.
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
   more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to
   `addMember`/`removeMember`. Every thread join or leave goes through `games/membership.ts`, which does the

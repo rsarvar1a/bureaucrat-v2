@@ -29,7 +29,9 @@ import { boundChannel } from '../bound-thread';
 import { spawnByRoute } from '../create';
 import { publish } from '../publish';
 import { checkProposal, openWhisper, recordProposal, threadFor } from './propose';
-import { syncMemberOverwrite } from '../member-overwrite';
+import { hydraMembers, hydrasOf, participantCalledPlain } from '../hydra/names';
+import { syncSeatOverwrites } from '../hydra/principal';
+import { listBooths } from './booths';
 import { allowanceOf } from './allowance';
 import { lockOnClose, neighbours, promotable, promotedCost, remainingAfter } from './rules';
 import { displayNames } from '../../views/queue/members';
@@ -64,8 +66,9 @@ export const sayIn = async (client: Client, threadId: bigint, content: string): 
 
 /** A member's name as a private thread may carry it: plain, so it adds nobody. */
 const nameOf = async (client: Client, game: GameRow, participant: ParticipantRow): Promise<string> => {
-  const names = await displayNames(client, game.guild, [participant.member]);
-  return names[String(participant.member)] ?? String(participant.member);
+  const hydras = await hydrasOf(game.id);
+  const names = await displayNames(client, game.guild, [participant.member, ...hydraMembers(hydras)]);
+  return participantCalledPlain(hydras, participant, (member) => names[String(member)] ?? String(member));
 };
 
 const lockThread = async (client: Client, whisper: WhisperRow, reason: LockReason): Promise<void> => {
@@ -73,14 +76,17 @@ const lockThread = async (client: Client, whisper: WhisperRow, reason: LockReaso
   if (row) await lockThreadRow(client, row, reason);
 };
 
+/** A whisper thread locks with every booth that is a side of it. */
 const lockThreadRow = async (client: Client, row: ThreadRow, reason: LockReason): Promise<void> => {
-  try {
-    const thread = await client.channels.fetch(String(row.thread));
-    if (!thread?.isThread()) return;
-    await writable(thread);
-    if (!thread.locked) await thread.setLocked(true, REASON[reason]);
-  } catch (error) {
-    logger.warn({ message: `Could not lock whisper thread ${row.thread}.`, error });
+  for (const each of [row, ...(await listBooths(row.game, row))]) {
+    try {
+      const thread = await client.channels.fetch(String(each.thread));
+      if (!thread?.isThread()) continue;
+      await writable(thread);
+      if (!thread.locked) await thread.setLocked(true, REASON[reason]);
+    } catch (error) {
+      logger.warn({ message: `Could not lock whisper thread ${each.thread}.`, error });
+    }
   }
 };
 
@@ -117,7 +123,7 @@ export const closeWhisper = async (client: Client, game: GameRow, whisper: Whisp
   if (whisper.state === 'accepted' && !shared && (reason === 'night' || (await locks(game, members)))) {
     await lockThread(client, whisper, reason);
   }
-  for (const m of members) await syncMemberOverwrite(client, game, m.participant.member);
+  for (const m of members) await syncSeatOverwrites(client, game, m.participant.id);
   await publish(client, [whisperChanged(whisper.id)]);
   return closed;
 };
@@ -203,7 +209,7 @@ export const endFor = async (
   if (mine.part.endedAt !== null) return { ok: false, reason: 'already-ended' };
 
   await endMember(whisper.id, participant.id);
-  await syncMemberOverwrite(client, game, participant.member);
+  await syncSeatOverwrites(client, game, participant.id);
 
   const remaining = remainingAfter(
     members.map((m) => ({ participant: m.participant.id, endedAt: m.part.endedAt })),
@@ -323,7 +329,7 @@ export const answerPromotion = async (
       cost: promotedCost(settings.whisperMode, m.part.cost, members.length),
     })),
   );
-  for (const m of members) await syncMemberOverwrite(client, game, m.participant.member);
+  for (const m of members) await syncSeatOverwrites(client, game, m.participant.id);
   await publish(client, [whisperChanged(whisper.id)]);
   return { ok: true, outcome: 'promoted' };
 };

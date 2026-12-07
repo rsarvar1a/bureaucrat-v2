@@ -1,0 +1,313 @@
+import {
+  PermissionFlagsBits,
+  type Client,
+  type Message,
+  type PartialMessage,
+  type TextChannel,
+  type Webhook,
+} from 'discord.js';
+import { getGame, updateGame } from '../../../../drizzle/games';
+import { getManagedThreadBySnowflake, listManagedThreads } from '../../../../drizzle/managed-threads';
+import {
+  deleteProxied,
+  getProxiedBySource,
+  insertProxied,
+  setProxiedMessage,
+  type ProxiedRow,
+} from '../../../../drizzle/proxies';
+import { standingOf, type Standing } from '../../../../drizzle/seat-heads';
+import type { Game } from '../../../../schema/core/games.sql';
+import type { Seating } from '../../../../schema/core/seating.sql';
+import { fault } from '../../errors/record';
+import { ensureWebhook } from '../../rest/webhook';
+import { trackedRoles } from '../roles';
+import { boothsOf, parseBoothTag } from '../whispers/rules';
+import { quoteLine, relayChunks, replyTarget } from './relay-rule';
+import { HYDRA, hydraAvatar } from './rules';
+
+type GameRow = typeof Game.$inferSelect;
+type SeatRow = typeof Seating.$inferSelect;
+type Via = ProxiedRow['via'];
+
+/** What the bot needs on the game channel to speak for a hydra and to take a head's own message away. */
+export const VOICE_PERMISSIONS = [
+  ['Manage Webhooks', PermissionFlagsBits.ManageWebhooks],
+  ['Manage Messages', PermissionFlagsBits.ManageMessages],
+  ['Attach Files', PermissionFlagsBits.AttachFiles],
+  ['Read Message History', PermissionFlagsBits.ReadMessageHistory],
+] as const;
+
+/** Which of them the bot lacks on the game channel; all of them when the channel cannot be reached. */
+export const missingVoicePermissions = async (client: Client, game: GameRow): Promise<string[]> => {
+  const channel = await client.channels.fetch(String(game.channel)).catch(() => null);
+  const me = channel && 'guild' in channel ? channel.guild.members.me : null;
+  if (!channel || !me || !('permissionsFor' in channel)) return VOICE_PERMISSIONS.map(([label]) => label);
+  const held = channel.permissionsFor(me);
+  return VOICE_PERMISSIONS.filter(([, flag]) => !held.has(flag)).map(([label]) => label);
+};
+
+/** The seat a member speaks for, when they are a head of a hydra. */
+export const hydraOf = async (
+  gameId: string,
+  member: bigint,
+): Promise<(Standing & { seat: SeatRow; hydra: true }) | null> => {
+  const standing = await standingOf(gameId, member);
+  return standing?.seat && standing.hydra ? { ...standing, seat: standing.seat, hydra: true } : null;
+};
+
+const webhookOf = async (client: Client, game: GameRow): Promise<{ webhook: Webhook; channel: TextChannel }> => {
+  const channel = (await client.channels.fetch(String(game.channel))) as TextChannel;
+  // Read again: another relay may have made the webhook since this game row was loaded.
+  const stored = (await getGame(game.id))?.webhook ?? game.webhook;
+  const webhook = await ensureWebhook(client, channel, stored, (id) => updateGame(game.id, { webhook: id }), {
+    name: 'Bureaucrat hydras',
+    reason: `Game: ${game.name}`,
+    operation: 'hydra.webhook.lookup',
+  });
+  return { webhook, channel };
+};
+
+const AVATAR_FRESH_FOR = 6 * 60 * 60_000;
+/** Uploaded pictures by the message that keeps them, and when each link was read. */
+const avatars = new Map<string, { url: string; at: number }>();
+
+/**
+ * The picture a hydra speaks under. An uploaded one is kept as a message
+ * (`Seating.avatar` is then that message's link) because Discord signs an
+ * attachment's own link for a day or so: the message is read again for a
+ * fresh one. If the message is gone the hydra falls back to its identicon.
+ */
+export const avatarOf = async (client: Client, seat: Pick<SeatRow, 'id' | 'avatar'>): Promise<string> => {
+  const kept = seat.avatar ? replyTarget(seat.avatar) : null;
+  if (!kept?.channel) return hydraAvatar(seat);
+
+  const known = avatars.get(seat.avatar!);
+  if (known && Date.now() - known.at < AVATAR_FRESH_FOR) return known.url;
+
+  const channel = await client.channels.fetch(kept.channel).catch(() => null);
+  const message =
+    channel && 'messages' in channel
+      ? await channel.messages.fetch({ message: kept.message, force: true }).catch(() => null)
+      : null;
+  const url = message?.attachments.find((a) => a.contentType?.startsWith('image/') ?? false)?.url;
+  if (!url) return hydraAvatar({ id: seat.id, avatar: null });
+
+  avatars.set(seat.avatar!, { url, at: Date.now() });
+  return url;
+};
+
+export type Spoken = {
+  content: string;
+  files?: { attachment: string; name: string }[];
+  /** What the original replied to, when it did. */
+  reply?: { author: string; excerpt: string; url: string } | null;
+};
+
+export type SpeakResult = { ok: true; message: Message } | { ok: false; reason: 'duplicate' | 'empty' | 'failed' };
+
+/**
+ * Says something as a hydra in the game channel or one of its threads. The
+ * record comes first, keyed on the head's own message when there is one, so
+ * the same message is never said twice; a file Discord will not take again is
+ * left out with a note rather than lose the words.
+ */
+export const speakAs = async (
+  client: Client,
+  game: GameRow,
+  seat: SeatRow,
+  author: bigint,
+  destination: bigint,
+  spoken: Spoken,
+  via: Via,
+  source?: { message: bigint; channel: bigint },
+): Promise<SpeakResult> => {
+  const files = spoken.files ?? [];
+  if (spoken.content.trim() === '' && files.length === 0) return { ok: false, reason: 'empty' };
+
+  const row = await insertProxied({
+    game: game.id,
+    seat: seat.id,
+    author,
+    via,
+    source: source?.message ?? null,
+    sourceChannel: source?.channel ?? null,
+    channel: destination,
+  });
+  if (!row) return { ok: false, reason: 'duplicate' };
+
+  try {
+    const { webhook } = await webhookOf(client, game);
+    const roles = Object.values(await trackedRoles(game.id)).filter((id) => id != null);
+    const quote = spoken.reply ? quoteLine(spoken.reply.author, spoken.reply.excerpt, spoken.reply.url) : null;
+    const chunks = relayChunks(spoken.content, quote);
+    const avatar = await avatarOf(client, seat);
+
+    let last: Message | null = null;
+    for (const [i, content] of chunks.entries()) {
+      const final = i === chunks.length - 1;
+      const payload = {
+        username: (seat.nickname ?? HYDRA).slice(0, 80),
+        avatarURL: avatar,
+        content,
+        // Players, and the game's own roles; never everyone.
+        allowedMentions: { parse: ['users' as const], roles: roles.map(String) },
+        ...(destination === game.channel ? {} : { threadId: String(destination) }),
+      };
+      try {
+        last = await webhook.send(final ? { ...payload, files } : payload);
+      } catch (error) {
+        if (!final || files.length === 0) throw error;
+        fault('hydra.relay.files', 'degraded', error, { game: game.id, channel: destination });
+        last = await webhook.send({
+          ...payload,
+          content: `${content}\n-# *(an attachment could not be carried over)*`.slice(0, 2000),
+        });
+      }
+    }
+
+    await setProxiedMessage(row.id, BigInt(last!.id));
+    if (destination !== game.channel) {
+      await echoToBooths(
+        client,
+        game,
+        destination,
+        { username: seat.nickname ?? HYDRA, avatar },
+        { ...spoken, content: chunks.join('') },
+        via === 'booth' ? (seat.player ?? undefined) : undefined,
+      );
+    }
+    return { ok: true, message: last! };
+  } catch (error) {
+    // Nothing was said: without the row, the same message may be tried again.
+    await deleteProxied(row.id);
+    fault('hydra.relay', 'failed', error, { game: game.id, channel: destination });
+    return { ok: false, reason: 'failed' };
+  }
+};
+
+/**
+ * Copies what was said in a whisper thread into the booths that are sides of
+ * it (`whispers/booths.ts`), under the speaker's name; `except` is the hydra,
+ * by its lead, whose own booth it was typed in. A copy that fails is a line
+ * missing from one side, recorded and no more: the thread itself has it.
+ */
+export const echoToBooths = async (
+  client: Client,
+  game: GameRow,
+  whisperThread: bigint,
+  voice: { username: string; avatar?: string | null },
+  spoken: Spoken,
+  except?: string,
+): Promise<void> => {
+  const main = await getManagedThreadBySnowflake(whisperThread);
+  if (!main || main.kind !== 'whisper') return;
+  const booths = boothsOf(await listManagedThreads(game.id, 'booth'), main.id).filter(
+    (booth) => parseBoothTag(booth.tag)?.participant !== except,
+  );
+  if (booths.length === 0) return;
+
+  const { webhook } = await webhookOf(client, game);
+  const chunks = relayChunks(spoken.content, null).filter((chunk) => chunk !== '');
+  for (const booth of booths) {
+    try {
+      const payload = {
+        username: voice.username.slice(0, 80),
+        ...(voice.avatar ? { avatarURL: voice.avatar } : {}),
+        allowedMentions: { parse: [] },
+        threadId: String(booth.thread),
+      };
+      for (const content of chunks.slice(0, -1)) await webhook.send({ ...payload, content });
+      const content = chunks.at(-1);
+      await webhook.send({ ...payload, ...(content ? { content } : {}), files: spoken.files ?? [] });
+    } catch (error) {
+      fault('hydra.booth.echo', 'degraded', error, { game: game.id, channel: booth.thread });
+    }
+  }
+};
+
+const quoteOf = (replied: Message): NonNullable<Spoken['reply']> => ({
+  author: replied.member?.displayName ?? replied.author.displayName,
+  excerpt: replied.content,
+  url: replied.url,
+});
+
+/** What a head's own message carries over: its words, its files, and what it answered. */
+export const spokenFrom = async (message: Message): Promise<Spoken> => {
+  const replied = message.reference?.messageId ? await message.fetchReference().catch(() => null) : null;
+  return {
+    content: message.content,
+    files: [...message.attachments.values()].map((a) => ({ attachment: a.url, name: a.name })),
+    reply: replied ? quoteOf(replied) : null,
+  };
+};
+
+/**
+ * A message a head named to answer (`replyTarget`), as the quote the hydra's
+ * message opens with: a webhook cannot reply, so this stands in for one.
+ * Null when it is not in `destination`: a reply answers where it is said.
+ */
+export const replyIn = async (
+  client: Client,
+  destination: bigint,
+  messageId: string,
+): Promise<NonNullable<Spoken['reply']> | null> => {
+  const channel = await client.channels.fetch(String(destination)).catch(() => null);
+  if (!channel || !('messages' in channel)) return null;
+  const replied = await channel.messages.fetch(messageId).catch(() => null);
+  return replied ? quoteOf(replied) : null;
+};
+
+const relayedOf = async (client: Client, game: GameRow, row: ProxiedRow) => {
+  const { webhook } = await webhookOf(client, game);
+  const threadId = row.channel === game.channel ? undefined : String(row.channel);
+  return { webhook, threadId };
+};
+
+/** A relayed message rewritten: by the head editing the reply it was copied from, or `/hydra edit`. */
+export const editRelayed = async (
+  client: Client,
+  game: GameRow,
+  row: ProxiedRow,
+  content: string,
+): Promise<boolean> => {
+  if (row.message === null || content.trim() === '') return false;
+  try {
+    const { webhook, threadId } = await relayedOf(client, game, row);
+    await webhook.editMessage(String(row.message), {
+      content: content.slice(0, 2000),
+      ...(threadId ? { threadId } : {}),
+    });
+    return true;
+  } catch (error) {
+    fault('hydra.relay.edit', 'degraded', error, { game: game.id, channel: row.channel });
+    return false;
+  }
+};
+
+export const deleteRelayed = async (client: Client, game: GameRow, row: ProxiedRow): Promise<boolean> => {
+  try {
+    if (row.message !== null) {
+      const { webhook, threadId } = await relayedOf(client, game, row);
+      await webhook.deleteMessage(String(row.message), threadId);
+    }
+    await deleteProxied(row.id);
+    return true;
+  } catch (error) {
+    fault('hydra.relay.delete', 'degraded', error, { game: game.id, channel: row.channel });
+    return false;
+  }
+};
+
+/** The head changed or took back the reply a relayed message was copied from; an in-place original is the bot's own doing. */
+export const followSource = async (
+  client: Client,
+  message: Message | PartialMessage,
+  change: { edited: string } | 'deleted',
+): Promise<void> => {
+  const row = await getProxiedBySource(BigInt(message.id));
+  if (!row || (row.via !== 'den' && row.via !== 'booth')) return;
+  const game = await getGame(row.game);
+  if (!game) return;
+  if (change === 'deleted') await deleteRelayed(client, game, row);
+  else await editRelayed(client, game, row, change.edited);
+};

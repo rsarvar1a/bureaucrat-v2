@@ -1,7 +1,17 @@
 import { boolean, integer, jsonb, text, timestamp, unique } from 'drizzle-orm/pg-core';
 import { primary, snowflake, snowflakes, timestamps } from '../helpers';
 import { core } from './.schema.sql';
-import { Alignment, GameState, Phase, PlayerState, SignupMode, WhisperMode } from './enums.sql';
+import {
+  Alignment,
+  GameState,
+  HydraRelay,
+  HydraSplits,
+  HydraVoice,
+  Phase,
+  PlayerState,
+  SignupMode,
+  WhisperMode,
+} from './enums.sql';
 import { Queue } from './queues.sql';
 import { fk } from '../helpers/foreign-key';
 
@@ -18,6 +28,8 @@ export const Game = core.table('Game', {
   withdrawnAt: timestamp(),
   /** The last `/recruit`, from which the cooldown runs. */
   recruitedAt: timestamp(),
+  /** The webhook in the game channel that speaks for conjoined hydras, made on first use. */
+  webhook: snowflake(),
   ...snowflakes('guild', 'channel'),
   ...timestamps(),
 });
@@ -65,6 +77,9 @@ export const GameSettings = core.table('GameSettings', {
   publishedSeating: jsonb().$type<PublishedSeat[]>(),
   publishedAt: timestamp(),
   liveSeatMap: jsonb().$type<Record<string, string | null>>(),
+  hydraVoice: HydraVoice().notNull().default('separable'),
+  hydraRelay: HydraRelay().notNull().default('in-place'),
+  hydraSplits: HydraSplits().notNull().default('known'),
   ...timestamps(),
 });
 
@@ -72,6 +87,8 @@ export type PublishedSeat = {
   id: string;
   player: string | null;
   member: string | null;
+  /** The other heads of a hydra, as members; absent for a seat nobody shares. */
+  heads?: string[];
   seat: number;
   nickname: string | null;
   state: (typeof PlayerState.enumValues)[number];

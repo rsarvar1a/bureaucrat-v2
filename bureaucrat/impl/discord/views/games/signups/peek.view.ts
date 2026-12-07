@@ -10,6 +10,7 @@ import { listSignups } from '../../../../../drizzle/signups';
 import { inGuild } from '../../../guards';
 import { GameEvents } from '../events';
 import { ROLES } from './roles';
+import { getOrCreateGameSettings } from '../../../../../drizzle/game-settings';
 import { S } from '../../../../../strings';
 
 type Empty = Record<string, never>;
@@ -39,11 +40,12 @@ export default createView<Empty>()({
     const game = await getGame(view.entityId!);
     if (!game) return v2(linear(text(S.errors.notHere), separator(), dismiss.row(view)).setAccentColor(accent.neutral));
 
-    const [members, seating, pending, follows] = await Promise.all([
+    const [members, seating, pending, follows, settings] = await Promise.all([
       listParticipants(game.id),
       listSeating(game.id),
       listSignups(game.id),
       listFollows(game.id),
+      getOrCreateGameSettings(game.id),
     ]);
     // Backpackers sit under the Player they follow or have asked to; one with no such Player keeps a line of their own.
     const hostOf = new Map(
@@ -60,7 +62,15 @@ export default createView<Empty>()({
       const backpackers = backpackersOf(member);
       return backpackers.length > 0 ? [S.proxies.backpackersLine(backpackers)] : [];
     };
-    const seatOf = new Map(seating.map((row) => [row.seat.player, row.seat.seat]));
+    // A hydra's other heads sit where its lead does.
+    // Not where splits are hidden: heads listed side by side would be the split. Everyone is then in joining order.
+    const seatOf = new Map(
+      settings.hydraSplits === 'hidden'
+        ? []
+        : seating.flatMap((row) =>
+            [row.seat.player, ...row.heads.map((head) => head.id)].map((id) => [id, row.seat.seat] as const),
+          ),
+    );
     // Players in seat order, the unseated after; the other roles as they joined.
     const byRole = ROLES.map((role) => ({
       role,

@@ -261,3 +261,36 @@ export const gameTakesNoSignups = 'This game is not taking signups.';
 export const cannotAddBot = 'A bot cannot join a game.';
 export const memberAlreadyInGame = (who: string, role: string) => `${who} is already in the game as a ${role}.`;
 export const notRoleInGame = (who: string, role: string) => `${who} is not a ${role} in this game.`;
+
+/** Why a Player could not become a head of a hydra (`games/hydra/rules.ts`). */
+export const hydraRefused: Record<string, string> = {
+  'no-seat': 'That seat is gone.',
+  'empty-seat': 'There is nobody in this seat.',
+  'not-player': 'Only a Player of this game can be a member of a hydra.',
+  'already-head': 'They are a head of a hydra already.',
+  'leads-hydra': 'This player already leads a hydra.',
+  'seated-midgame': 'This game is in progress; substitute them instead.',
+  full: 'A hydra holds five heads at most.',
+};
+export const notHead = (who: string) => `${who} is not a head of a hydra in this game.`;
+export const notSeatedPlayer = (who: string) => `${who} is not seated in this game.`;
+export const notMaskedHead = 'Only a head of a hydra can do that.';
+export const hydraSilenced = 'Your hydra is in a whisper and cannot speak in the town square until it ends.';
+export const hydraNotSaid = 'Failed to send this message. Please try again or tell a Storyteller.';
+export const hydraNoDen = 'Your hydra has no ST thread yet.';
+export const hydraPermissions = (missing: string[]) =>
+  `To speak for a hydra I need ${missing.join(', ')} on the game channel.`;
+export const hydraAvatarNotUrl = 'Your avatar must be an https:// link to an image.';
+export const hydraNothingSaid = 'Your hydra has said nothing here to change.';
+export const hydraNotRelayed = 'That is not a message a hydra said.';
+export const hydraWhoNotYours = 'Only a Storyteller or a Kibitzer may ask who wrote for a hydra.';
+export const whisperBySeat = 'In this game a whisper is invited by seat: give the seat number.';
+export const whisperNoSuchSeat = 'Nobody holds that seat.';
+export const hydraListHidden = 'Who is in which hydra is hidden in this game.';
+export const hydraReplyNotMessage = 'That is not a message link or ID.';
+export const hydraReplyNotFound =
+  'That message is not somewhere your hydra can speak. Give a link, or pick where it is first and give its ID.';
+export const hydraReplyNotThere = (where: string) => `The message you are replying to is not in ${where}.`;
+export const hydraAvatarNotImage = 'The avatar must be a PNG, JPEG, GIF or WebP image under 8 MB.';
+export const hydraAvatarNotKept = 'I could not post the image here to keep it, so the avatar was not changed.';
+export const rankingOff = 'The player ranking is turned off in this server.';

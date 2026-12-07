@@ -67,6 +67,8 @@ export type ExportExtras = {
   poll?: { question: string; answers: { text: string; votes: number }[] };
   stickers?: { name: string; url: string }[];
   forwards?: { content: string; attachments: ExportAttachment[] }[];
+  /** A webhook's message goes by its own name and face, not the webhook's: what a hydra said, say. */
+  speaker?: { name: string; avatar: string | null };
 };
 
 export const ExportMessage = core.table(

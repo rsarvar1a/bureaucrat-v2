@@ -13,11 +13,12 @@ import { placeOnBlock } from '../../games/nominations/block';
 import { label } from '../../games/phases';
 import { statusOf, tally } from '../../games/nominations/rules';
 import { GameEvents } from '../games/events';
-import { who } from '../games/seating/render';
+import { who, seatMembers } from '../games/seating/render';
 import { namer } from '../naming';
 import { blockChoices } from './choices';
 import { NominationEvents } from './events';
 import type { Empty } from './modals';
+import { masker, townShow } from '../games/hydra/mask';
 import { S } from '../../../../strings';
 
 const dismiss = dismissButton<Empty>()({ action: 'dismiss' });
@@ -47,14 +48,14 @@ export default createView<Empty>()({
       return v2(linear(text(S.errors.nominationGone), separator(), dismiss.row(view)).setAccentColor(accent.neutral));
     }
 
-    const [nominations, rows] = await Promise.all([listNominationsOfPhase(phase.id), listSeating(game.id)]);
-    const name = await namer(
-      client,
-      game.guild,
-      view.channel,
-      rows.map((r) => r.member),
-    );
-    const bySeat = new Map(rows.map((row) => [row.seat.id, row]));
+    const [nominations, rows, show] = await Promise.all([
+      listNominationsOfPhase(phase.id),
+      listSeating(game.id),
+      townShow(game.id),
+    ]);
+    const shown = rows.map(masker(show));
+    const name = await namer(client, game.guild, view.channel, seatMembers(shown));
+    const bySeat = new Map(shown.map((row) => [row.seat.id, row]));
 
     const entries = await Promise.all(
       nominations.map(async (nomination) => {

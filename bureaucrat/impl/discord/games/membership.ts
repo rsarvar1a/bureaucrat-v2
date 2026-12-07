@@ -7,6 +7,7 @@ import {
   listThreadsOfParticipant,
 } from '../../../drizzle/managed-thread-participants';
 import { listFollowersOf } from '../../../drizzle/follows';
+import { listHeadsLedBy } from '../../../drizzle/seat-heads';
 import { logger } from '../../../utilities/logger';
 import type { Participant } from '../../../schema/core/people.sql';
 import type { ManagedThread } from '../../../schema/core/threads.sql';
@@ -50,13 +51,16 @@ export const joinThreads = async (
   threads: ManagedThreadRow[],
 ): Promise<JoinOutcome> => {
   const outcome = await joinAlone(client, participant, threads);
-  // Whoever backpacks a Player reads what the Player reads: this is the one place a new thread reaches them.
-  for (const follower of await followersOf(participant)) await joinAlone(client, follower, threads);
+  // The other heads of a hydra and whoever backpacks it read what its lead reads: this is the one place a new thread reaches them.
+  for (const companion of await companionsOf(participant)) await joinAlone(client, companion, threads);
   return outcome;
 };
 
-const followersOf = async (participant: ParticipantRow): Promise<ParticipantRow[]> =>
-  participant.role === 'Player' ? listFollowersOf(participant.id) : [];
+/** Who goes where a Player goes: the heads of the seat they lead, and their Backpackers. A head leads nobody. */
+const companionsOf = async (participant: ParticipantRow): Promise<ParticipantRow[]> =>
+  participant.role === 'Player'
+    ? [...(await listHeadsLedBy(participant.id)), ...(await listFollowersOf(participant.id))]
+    : [];
 
 const joinAlone = async (
   client: Client,
@@ -141,7 +145,7 @@ export const leaveThreads = async (
   threads: ManagedThreadRow[],
 ): Promise<void> => {
   await leaveAlone(client, participant, threads);
-  for (const follower of await followersOf(participant)) await leaveAlone(client, follower, threads);
+  for (const companion of await companionsOf(participant)) await leaveAlone(client, companion, threads);
 };
 
 const leaveAlone = async (client: Client, participant: ParticipantRow, threads: ManagedThreadRow[]): Promise<void> => {

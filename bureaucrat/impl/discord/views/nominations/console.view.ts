@@ -32,7 +32,16 @@ import { resetNomination } from '../../games/nominations/reset';
 import { closeNomination } from '../../games/nominations/close';
 import { mayFinalize, nextToLock, statusOf, tally, weightLabel } from '../../games/nominations/rules';
 import { GameEvents } from '../games/events';
-import { roleEmote, roleLook, seatLabel, STATE_EMOTE, stateTag, who, type RoleLook } from '../games/seating/render';
+import {
+  roleEmote,
+  roleLook,
+  seatLabel,
+  STATE_EMOTE,
+  stateTag,
+  who,
+  type RoleLook,
+  seatMembers,
+} from '../games/seating/render';
 import { displayNames } from '../queue/members';
 import { characterChoices } from '../games/seating/roles';
 import { namer } from '../naming';
@@ -217,11 +226,7 @@ export default createView<ConsoleState>()({
       getSeatedPlayer(nomination.plaintiff),
       nomination.defendant ? getSeatedPlayer(nomination.defendant) : null,
     ]);
-    const name = await namer(client, game.guild, view.channel, [
-      accuser?.member,
-      nominee?.member,
-      ...ballot.map((v) => v.member),
-    ]);
+    const name = await namer(client, game.guild, view.channel, [...seatMembers([accuser, nominee, ...ballot])]);
     const look = roleLook(client, game.guild, null);
     const customId = (action: string) => view.customId(action as Parameters<typeof view.customId>[0]);
 
@@ -232,11 +237,7 @@ export default createView<ConsoleState>()({
     const mode = modeOf(view);
     const lock = lockFor(mode, weightOf(view));
     const picked = new Set(seatsOf(view));
-    const names = await displayNames(
-      client,
-      game.guild,
-      ballot.map((v) => v.member),
-    );
+    const names = await displayNames(client, game.guild, seatMembers(ballot));
 
     const onScript = new Set((characterChoices(script?.json) ?? []).map((c) => c.id));
     const modes = MODES.filter((m) => !m.traveler || onScript.has(m.traveler));

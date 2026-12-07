@@ -3,7 +3,7 @@ import { db } from '../utilities/db';
 import { Game } from '../schema/core/games.sql';
 import { ManagedThread } from '../schema/core/threads.sql';
 import { Participant } from '../schema/core/people.sql';
-import { Seating } from '../schema/core/seating.sql';
+import { SeatHead, Seating } from '../schema/core/seating.sql';
 import { GameOutcome, GameWinner } from '../schema/core/results.sql';
 
 type InsertGame = typeof Game.$inferInsert;
@@ -92,7 +92,9 @@ export const listGameRecordsByMember = async (member: bigint, guildId: bigint) =
     })
     .from(Participant)
     .innerJoin(Game, eq(Participant.game, Game.id))
-    .leftJoin(Seating, eq(Seating.player, Participant.id))
+    // A hydra's other heads played its seat as much as its lead did.
+    .leftJoin(SeatHead, eq(SeatHead.participant, Participant.id))
+    .leftJoin(Seating, or(eq(Seating.player, Participant.id), eq(Seating.id, SeatHead.seat)))
     .where(and(eq(Participant.member, member), eq(Game.guild, guildId)))
     .orderBy(desc(Game.createdAt));
 

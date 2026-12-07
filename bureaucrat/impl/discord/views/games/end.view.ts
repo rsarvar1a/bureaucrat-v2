@@ -24,7 +24,7 @@ import { colourTitle, defaultWinners, winnersFrom } from '../../games/outcome';
 import { ALIGNMENT_LABEL, teamLookup, type Alignment } from '../../games/script/alignment';
 import { offerVacancy } from '../../games/vacancy';
 import { displayNames } from '../queue/members';
-import { roleEmote, roleLook } from './seating/render';
+import { roleEmote, roleLook, seatLabel, seatMembers } from './seating/render';
 import { characterChoices } from './seating/roles';
 import { GameEvents } from './events';
 import { S } from '../../../../strings';
@@ -75,11 +75,7 @@ export default createView<EndState>()({
 
     const look = roleLook(client, game.guild, characterChoices(script?.json));
     const seated = rows.filter((row) => row.member !== null);
-    const names = await displayNames(
-      client,
-      game.guild,
-      seated.map((row) => row.member),
-    );
+    const names = await displayNames(client, game.guild, seatMembers(seated));
     const winner = view.state?.winner ?? null;
     const selected = view.state?.selected ?? [];
     const recorded = view.state?.recorded ?? [];
@@ -115,7 +111,7 @@ export default createView<EndState>()({
                 .setDisabled(winner === null)
                 .addOptions(
                   seated.map((row) => ({
-                    label: `${row.seat.seat}. ${names[String(row.member)] ?? row.member}`,
+                    label: seatLabel(row, names).slice(0, 100),
                     description: row.seat.trueRole ?? 'no role',
                     value: row.seat.id,
                     default: selected.includes(row.seat.id),

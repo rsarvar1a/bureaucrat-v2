@@ -9,7 +9,7 @@ import { inGuild } from '../../guards';
 import { namer } from '../naming';
 import { GameEvents } from './events';
 import { seatingDetails } from './seating/details';
-import { roleLook, townSquare } from './seating/render';
+import { roleLook, seatMembers, seatName, townSquare } from './seating/render';
 import { publishedSquare } from '../../games/published';
 import { liveGameState } from '../../games/clocktower-live';
 import { channelName } from '../../games/names';
@@ -17,6 +17,8 @@ import { displayNames } from '../queue/members';
 import { publishedLine } from './seating/published-line';
 import { characterChoices } from './seating/roles';
 import { getScriptSummary } from '../../../../drizzle/scripts';
+import { showFor } from '../../games/hydra/rules';
+import { masker } from './hydra/mask';
 import { S } from '../../../../strings';
 
 type TownSquareState = Record<string, never>;
@@ -54,13 +56,9 @@ export default createView<TownSquareState>()({
       getOrCreateGameSettings(game.id),
       getScriptSummary(game.id),
     ]);
-    const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive);
-    const name = await namer(
-      client,
-      game.guild,
-      view.channel,
-      (rows ?? []).map((r) => r.member),
-    );
+    const hide = masker(showFor(settings.hydraSplits, false));
+    const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive)?.map(hide) ?? null;
+    const name = await namer(client, game.guild, view.channel, seatMembers(rows ?? []));
     const look = roleLook(client, game.guild, characterChoices(script?.json));
 
     return {
@@ -113,22 +111,17 @@ export default createView<TownSquareState>()({
         getOrCreateGameSettings(game.id),
         getScriptSummary(game.id),
       ]);
-      const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive);
+      const hide = masker(showFor(settings.hydraSplits, false));
+      const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive)?.map(hide) ?? null;
       if (!rows) {
         await interaction.editReply(S.errors.seatingUnpublished);
         return;
       }
 
-      const names = await displayNames(
-        interaction.client,
-        game.guild,
-        rows.map((r) => r.member),
-      );
+      const names = await displayNames(interaction.client, game.guild, seatMembers(rows));
       const state = liveGameState(
         rows,
-        (row) =>
-          row.seat.nickname ??
-          (row.member === null ? `Seat ${row.seat.seat}` : (names[String(row.member)] ?? `Seat ${row.seat.seat}`)),
+        (row) => (row.seat.nickname === null && row.member === null ? `Seat ${row.seat.seat}` : seatName(row, names)),
         script?.json ?? null,
         characterChoices(script?.json),
       );

@@ -170,8 +170,10 @@ const isSameDay = (a: Date, b: Date) =>
  */
 export const renderMessage = (row: ExportMessageRow, ctx: RenderContext): Rendered => {
   const author = ctx.members.get(String(row.author));
-  const username = webhookName(author?.displayName, author?.username, String(row.author));
-  const avatarURL = author?.avatar ?? null;
+  // Every message of one webhook has the same author id; each says for itself who spoke.
+  const speaker = row.extras.speaker;
+  const username = webhookName(speaker?.name, author?.displayName, author?.username, String(row.author));
+  const avatarURL = speaker ? speaker.avatar : (author?.avatar ?? null);
   const none: Rendered = { username, avatarURL, chunks: [], files: [], embeds: [], pin: false, skip: true };
 
   // Thread starts and pin notices are the copy's own business; nothing else of the system's is kept.

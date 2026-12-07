@@ -11,6 +11,8 @@ import { deleteGameRoles } from './roles';
 import { closeAllWhispers } from './whispers/close';
 import { syncPlayerOverwrites } from './member-overwrite';
 import { autoExport } from './offsite/start';
+import { revealSplits } from './hydra/reveal';
+import { swallow } from '../errors/record';
 
 type GameRow = typeof Game.$inferSelect;
 
@@ -45,6 +47,8 @@ export const endGame = async (
       ...(options.withdrawn ? { withdrawnAt: endedAt } : {}),
     })) ?? game;
   await recordOutcomes(game.id, outcomes);
+  // Before the last render of every card: the game is over and the hydras are shown for who they were.
+  await revealSplits(client, game).catch(swallow('hydra.reveal', 'degraded', undefined));
 
   const { viewDefinitions } = await import('../registry/views');
   await notifyContexts(client, viewDefinitions, [gameEvents(game.id).Ended]);

@@ -27,6 +27,9 @@ import { displayNames } from '../queue/members';
 import { whisperOf } from './common';
 import { WhisperEvents } from './events';
 import { memberLines } from './format';
+import { hydraMembers, hydrasOf, participantCalled } from '../../games/hydra/names';
+import { sideFor } from '../../games/whispers/booths';
+import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
 import { S } from '../../../../strings';
 
 /** What the card remembers once the whisper opens: everyone's count at that moment. */
@@ -77,16 +80,14 @@ export default createView<WhisperCardState>()({
     const game = whisper ? await getGame(whisper.game) : undefined;
     if (!whisper || !game) return v2(linear(text(S.errors.notHere)).setAccentColor(accent.danger));
 
-    const members = await listWhisperMembers(whisper.id);
-    const name = await namer(
-      client,
-      game.guild,
-      view.channel,
-      members.map((m) => m.participant.member),
-    );
+    const [members, hydras] = await Promise.all([listWhisperMembers(whisper.id), hydrasOf(game.id)]);
+    const name = await namer(client, game.guild, view.channel, [
+      ...members.map((m) => m.participant.member),
+      ...hydraMembers(hydras),
+    ]);
     const called = (participantId: string) => {
       const m = members.find((x) => x.participant.id === participantId);
-      return m ? name(m.participant.member) : '?';
+      return m ? participantCalled(hydras, m.participant, name) : '?';
     };
     const initiator = called(whisper.initiator);
     const invitees = members.filter((m) => m.participant.id !== whisper.initiator);
@@ -153,11 +154,14 @@ export default createView<WhisperCardState>()({
         await toast.ephemeral(interaction, S.errors.notHere, { accent: accent.warning });
         return;
       }
+      // A head of a hydra with a booth on this whisper is sent there: it is not in the thread itself.
+      const me = await getPrincipalByMember(game.id, BigInt(interaction.user.id));
+      const side = me ? await sideFor(game.id, thread, me.id) : thread.thread;
       await interaction.reply({
         ...v2(
           linear(
-            text(`Your whisper is in <#${thread.thread}>.`),
-            buttonRow(linkButton('Open thread', threadUrl(game.guild, thread.thread))),
+            text(`Your whisper is in <#${side}>.`),
+            buttonRow(linkButton('Open thread', threadUrl(game.guild, side))),
           ),
         ),
         flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],

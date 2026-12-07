@@ -3,9 +3,11 @@ import { createView } from '../../../../engine/discord/views/create-view';
 import { deleteViewMessage } from '../../../../engine/discord/views/lifecycle';
 import { modal, field } from '../../../../engine/discord/components/modal';
 import { text, separator, linear, buttonRow, button, selectRow, select, v2 } from '../../../../engine/discord/elements';
+import type { HandlerResult, ViewContext, ViewInteraction } from '../../../../engine/discord/views/types';
 import { getOrCreateGameSettings, updateGameSettings } from '../../../../drizzle/game-settings';
 import { inGuild } from '../../guards';
 import { storytells } from '../../guards/game';
+import { movePlanned } from '../../games/start';
 import { GameEvents } from './events';
 
 /** The planned thread picked in the select, by position: names may repeat, positions cannot. */
@@ -63,6 +65,24 @@ const renameModal = modal<PlanState>()({
   },
 });
 
+/** Moves the picked thread one place in the plan; the selection goes with it. */
+const move = async (interaction: ViewInteraction, ctx: ViewContext<PlanState>, by: -1 | 1): Promise<HandlerResult> => {
+  if (!interaction.isMessageComponent()) return;
+  await interaction.deferUpdate();
+
+  const settings = await getOrCreateGameSettings(ctx.view.entityId!);
+  const index = selectedOf(ctx.view.state, settings.plannedThreads);
+  if (index === null) return { action: 'render' };
+
+  const moved = movePlanned(settings.plannedThreads, index, by);
+  if (moved !== settings.plannedThreads) {
+    await updateGameSettings(ctx.view.entityId!, { plannedThreads: moved });
+    await ctx.updateState({ selected: index + by });
+    await ctx.notify(GameEvents.Changed);
+  }
+  return { action: 'render' };
+};
+
 export default createView<PlanState>()({
   id: 'gthreadplan',
   idParams: [],
@@ -87,7 +107,7 @@ export default createView<PlanState>()({
     return v2(
       linear(
         text('### Public threads'),
-        text('Created in the game channel when the game starts.'),
+        text('Created in the game channel when the game starts, to read in this order.'),
         separator(),
         text(list),
         separator(),
@@ -109,6 +129,12 @@ export default createView<PlanState>()({
         buttonRow(
           button(view.customId('add'), 'Add', ButtonStyle.Primary).setDisabled(plannedThreads.length >= MAX_THREADS),
           button(view.customId('rename'), 'Rename', ButtonStyle.Secondary).setDisabled(selected === null),
+          button(view.customId('up'), 'Move up', ButtonStyle.Secondary).setDisabled(
+            selected === null || selected === 0,
+          ),
+          button(view.customId('down'), 'Move down', ButtonStyle.Secondary).setDisabled(
+            selected === null || selected === plannedThreads.length - 1,
+          ),
           button(view.customId('delete'), 'Delete', ButtonStyle.Danger).setDisabled(selected === null),
         ),
       ),
@@ -146,6 +172,9 @@ export default createView<PlanState>()({
 
       await renameModal.show(interaction, ctx, { values: { name: settings.plannedThreads[index]! } });
     },
+
+    up: (interaction, ctx) => move(interaction, ctx, -1),
+    down: (interaction, ctx) => move(interaction, ctx, 1),
 
     delete: async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;

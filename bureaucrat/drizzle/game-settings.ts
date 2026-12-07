@@ -12,6 +12,7 @@ type InsertGameSettings = typeof GameSettings.$inferInsert;
 export const DEFAULT_PLANNED_THREADS = [
   'Actions & Announcements',
   'Claims & Conjectures',
+  'Declarations & Decrees',
   'Nominations',
   'Rules & References',
   'Script & Seating',

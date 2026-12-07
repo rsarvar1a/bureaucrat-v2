@@ -30,8 +30,8 @@ const mayMask = async (interaction: ViewInteraction, game: GameRow): Promise<boo
 /** What a running game has to catch up on once how its hydras speak has changed. */
 const apply = async (interaction: ViewInteraction, game: GameRow): Promise<void> => {
   if (game.state !== 'running') return;
-  await ensureDenCards(interaction.client, game);
   await ensureTown(interaction.client, game);
+  await ensureDenCards(interaction.client, game);
   await retargetTown(interaction.client, game);
   await syncPlayerOverwrites(interaction.client, game);
 };

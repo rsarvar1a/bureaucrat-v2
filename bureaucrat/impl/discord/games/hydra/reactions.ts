@@ -152,7 +152,8 @@ const follow = async (
   }
 
   // Taking a head's reaction off is the bot's own doing, below. Their own threads are theirs to react in.
-  if (change === 'removed' || (place.thread !== null && place.thread.kind !== 'public')) return;
+  // The town's thread is read by all: a head's reaction there is taken off like one in the channel.
+  if (change === 'removed' || (place.thread !== null && !['public', 'town'].includes(place.thread.kind))) return;
 
   await reaction.users
     .remove(user.id)

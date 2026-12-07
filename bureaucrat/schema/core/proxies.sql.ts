@@ -1,4 +1,4 @@
-import { index, unique } from 'drizzle-orm/pg-core';
+import { index, integer, text, timestamp, unique } from 'drizzle-orm/pg-core';
 import { fk, primary, snowflake, timestamps } from '../helpers';
 import { core } from './.schema.sql';
 import { ProxyVia } from './enums.sql';
@@ -66,3 +66,44 @@ export const BoothEcho = core.table(
   },
   (table) => [index().on(table.origin, table.channel)],
 );
+
+/**
+ * A reaction the bot shows for somebody, where the game hides its splits.
+ * A head's own reaction would name them, so it is held for the hydra
+ * (`seat`). In a whisper, whoever reacts in the thread itself (`member`) is
+ * held too, since the hydras read it from their booths. `message` is the one
+ * the town reads (in a whisper, the thread's).
+ */
+export const MaskedReaction = core.table(
+  'MaskedReaction',
+  {
+    id: primary.uuid(),
+    game: fk(Game.id, { onDelete: 'cascade' }),
+    seat: fk(Seating.id, { nullable: true, onDelete: 'cascade' }),
+    member: snowflake(),
+    channel: snowflake().notNull(),
+    message: snowflake().notNull(),
+    /** As Discord writes it: the character itself, or `<:name:id>`. */
+    emoji: text().notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    unique().on(table.message, table.seat, table.emoji),
+    unique().on(table.message, table.member, table.emoji),
+  ],
+);
+
+/**
+ * A custom emoji from a server the bot is not in, copied into the
+ * application's own so the bot can react with it for a hydra. The copies are
+ * capped across every server (`hydra/borrowed-emoji.ts`); past the cap the
+ * one unused for longest goes, so what is evicted sits on the oldest messages.
+ */
+export const BorrowedEmoji = core.table('BorrowedEmoji', {
+  id: primary.uuid(),
+  source: snowflake().notNull().unique(),
+  emoji: snowflake().notNull(),
+  uses: integer().notNull().default(1),
+  usedAt: timestamp().notNull().defaultNow(),
+  ...timestamps(),
+});

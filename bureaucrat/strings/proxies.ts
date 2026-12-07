@@ -84,17 +84,13 @@ export const headOf = (hydra: string) => `head of ${hydra}`;
 
 /** Speaking as a hydra in a conjoined game: `/say`, the den's Speak card, and the prompts a head replies to. */
 export const sayTitle = (hydra: string) => `### Speak as ${hydra}`;
-export const sayAwaitNote =
-  "-# Once you choose where to send your message, the bot replies here. Once you reply to the bot's reply, it copies your content and any attachments into the target location.";
 export const sayPreview = (words: string | null, file: string | null) =>
   [words ? `> ${words.split('\n').join('\n> ')}` : null, file ? `-# with ${file}` : null].filter(Boolean).join('\n');
 export const sayKindPlaceholder = 'Where to speak';
 export const sayKind = { town: 'Town square', public: 'A public thread', whisper: 'A whisper' };
 export const sayThreadPlaceholder = { town: 'Town square', public: 'Which thread', whisper: 'Which whisper' };
 export const saySend = 'Send';
-export const sayAwait = 'Speak here';
 export const saySaid = (url: string) => `Sent! ${url}`;
-export const sayAsked = (url: string) => `Reply to this prompt with what to say. ${url}`;
 export const mouthpiecePrompt = (_hydra: string, where: string) =>
   `**Reply to this message** to speak as your hydra in ${where}.`;
 export const denCard = () => `### <placeholder>`;
@@ -137,3 +133,10 @@ export const hydraAuthorityButton = (authority: 'any' | 'lead') =>
 export const hydraAuthorityNote =
   "Only a hydra's lead nominates, votes and makes or answers whispers for it. Change the lead in Seating → Heads…, or with `/hydra lead`.";
 export const denNoTarget = '**Pick where to speak below.** The place this card pointed at is no longer open.';
+export const sayWriteNote =
+  '-# Pick where to speak, then **Write…** what to say. Nothing is sent until you press Send.';
+export const sayWrite = 'Write…';
+export const sayWriteEdit = 'Edit…';
+export const sayWriteTitle = 'Speak as your hydra';
+export const sayWriteContent = 'Message';
+export const sayWriteFile = 'Attachment';

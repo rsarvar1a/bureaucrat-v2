@@ -19,9 +19,7 @@ import { S } from '../../../strings';
 export default new Superbuilder(new SlashCommandBuilder())
   .describe('Send a message through your hydra')
   .withOption(
-    new Option('text', SlashCommandStringOption).describe(
-      'Your message content; if omitted, you can reply to the collector response from this command',
-    ),
+    new Option('text', SlashCommandStringOption).describe('Your message content; if omitted, a form asks for it'),
   )
   .withOption(new Option('file', SlashCommandAttachmentOption).describe('An attachment'))
   .withOption(

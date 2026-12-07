@@ -21,7 +21,7 @@ import { inGuild } from '../../../guards';
 import { hydraOf, replyIn, speakAs } from '../../../games/hydra/relay';
 import { replyTarget, silencedThere, type Destination, type DestinationKind } from '../../../games/hydra/relay-rule';
 import { HYDRA } from '../../../games/hydra/rules';
-import { destinationsFor, repaintDens, setTarget } from '../../../games/hydra/speak';
+import { destinationsFor } from '../../../games/hydra/speak';
 import { busyWhispering } from '../../../games/whispers/restrict';
 import { GameEvents } from '../events';
 import { S } from '../../../../../strings';
@@ -69,25 +69,36 @@ const answeredIn = async (interaction: ViewInteraction, state: SayState | null, 
 };
 
 /**
- * Reply to…: a webhook cannot reply, so a head names the message and the
- * hydra's opens with a quote of it. A link also moves the pane to where the
- * message is; left empty, nothing is answered.
+ * Write…: what to say, a message it answers and a file, in one form, so a
+ * head composes without the channel showing them typing. A webhook cannot
+ * reply, so the hydra's message opens with a quote of the one named; a link
+ * also moves the pane to where that message is. The words are kept even when
+ * the message named cannot be found.
  */
-const answering = modal<SayState>()({
-  action: 'reply',
-  title: S.proxies.sayReplyTitle,
-  fields: { message: field.short(S.proxies.sayReplyField, { required: false, maxLength: 200 }) },
+const writing = modal<SayState>()({
+  action: 'write',
+  title: S.proxies.sayWriteTitle,
+  fields: {
+    content: field.paragraph(S.proxies.sayWriteContent, { required: false, maxLength: 2000 }),
+    reply: field.short(S.proxies.sayReplyField, { required: false, maxLength: 200 }),
+    file: field.file(S.proxies.sayWriteFile, { required: false, maxFiles: 1 }),
+  },
   async onSubmit(values, interaction, ctx) {
-    const given = values['message']?.trim() ?? '';
-    const target = given === '' ? null : replyTarget(given);
-    const found = await speakerOf(interaction, ctx.view.entityId);
-    if ((given !== '' && !target) || !found) {
-      await toast.ephemeral(interaction, S.errors.hydraReplyNotMessage, { accent: accent.warning });
-      return;
-    }
     await interaction.deferUpdate();
-    if (!target) {
-      await ctx.updateState({ reply: null });
+    const [upload] = values['file'] ?? [];
+    await ctx.updateState({
+      text: values['content']?.trim() || null,
+      // A form cannot be opened with a file in it: one given before stays unless another is.
+      file: upload ? { attachment: upload.url, name: upload.name } : (ctx.view.state?.file ?? null),
+      reply: null,
+    });
+
+    const given = values['reply']?.trim() ?? '';
+    if (given === '') return { action: 'render' };
+    const target = replyTarget(given);
+    const found = await speakerOf(interaction, ctx.view.entityId);
+    if (!target || !found) {
+      await toast.followUp(interaction, S.errors.hydraReplyNotMessage, { accent: accent.warning });
       return { action: 'render' };
     }
 
@@ -109,9 +120,8 @@ const speaks: ViewGuard = async (interaction, ctx) =>
 
 /**
  * Where a head speaks as their hydra: the town square, a public thread or
- * one of the seat's whispers. With words already given (`/say text:`) Send
- * says them there; without, the hydra's Speak card in its den is pointed
- * there, and a reply to the card is copied over, files and all.
+ * one of the seat's whispers. The words come from `/say text:` or the
+ * Write… form, and Send says them there.
  */
 export default createView<SayState>()({
   id: 'ghydrasay',
@@ -119,7 +129,7 @@ export default createView<SayState>()({
   events: {},
   defaultState: { kind: 'town', channel: null, text: null, file: null, reply: null },
   subscribesTo: { destroy: [GameEvents.Ended] },
-  guards: { '*': [inGuild], send: [speaks], await: [speaks], reply: [speaks], 'reply-submit': [speaks] },
+  guards: { '*': [inGuild], send: [speaks], write: [speaks], 'write-submit': [speaks] },
 
   render: async (view, _db, client) => {
     const game = await getGame(view.entityId!);
@@ -140,7 +150,7 @@ export default createView<SayState>()({
         text(
           given
             ? S.proxies.sayPreview(view.state?.text ?? null, view.state?.file?.name ?? null)
-            : S.proxies.sayAwaitNote,
+            : S.proxies.sayWriteNote,
         ),
         ...(view.state?.reply && picked
           ? [text(S.proxies.sayReplying(messageUrl(game.guild, picked.channel, view.state.reply)))]
@@ -169,13 +179,11 @@ export default createView<SayState>()({
               ),
             ]),
         buttonRow(
-          given
-            ? button(view.customId('send'), S.proxies.saySend, ButtonStyle.Primary).setDisabled(!picked)
-            : button(view.customId('await'), S.proxies.sayAwait, ButtonStyle.Primary).setDisabled(!picked),
+          button(view.customId('send'), S.proxies.saySend, ButtonStyle.Primary).setDisabled(!picked || !given),
           button(
-            view.customId('reply'),
-            view.state?.reply ? S.proxies.sayReplyChange : S.proxies.sayReply,
-            ButtonStyle.Secondary,
+            view.customId('write'),
+            given ? S.proxies.sayWriteEdit : S.proxies.sayWrite,
+            given ? ButtonStyle.Secondary : ButtonStyle.Primary,
           ),
           dismiss.button(view),
         ),
@@ -185,17 +193,20 @@ export default createView<SayState>()({
 
   interactions: {
     ...dismiss.interactions,
-    ...answering.interactions,
+    ...writing.interactions,
 
-    reply: async (interaction, ctx) => {
+    write: async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;
       const { state } = ctx.view;
       const found = state?.reply ? await speakerOf(interaction, ctx.view.entityId) : null;
       const picked = found
         ? chosen(state, await destinationsFor(interaction.client, found.game, found.speaker.principal))
         : null;
-      await answering.show(interaction, ctx, {
-        values: { message: picked ? messageUrl(found!.game.guild, picked.channel, state!.reply!) : '' },
+      await writing.show(interaction, ctx, {
+        values: {
+          content: state?.text ?? '',
+          reply: picked ? messageUrl(found!.game.guild, picked.channel, state!.reply!) : '',
+        },
       });
     },
 
@@ -247,37 +258,6 @@ export default createView<SayState>()({
         accent: said.ok ? accent.success : accent.warning,
       });
       return said.ok ? { action: 'destroy' } : { action: 'render' };
-    },
-
-    await: async (interaction, ctx) => {
-      if (!interaction.isMessageComponent()) return;
-      await interaction.deferUpdate();
-
-      const found = await speakerOf(interaction, ctx.view.entityId);
-      if (!found) return { action: 'render' };
-      const { game, speaker } = found;
-      const picked = chosen(ctx.view.state, await destinationsFor(interaction.client, game, speaker.principal));
-      if (!picked) return { action: 'render' };
-
-      const answered = await answeredIn(interaction, ctx.view.state, picked);
-      if (answered === 'gone') return { action: 'render' };
-
-      const asked = await setTarget(
-        interaction.client,
-        game,
-        speaker.seat,
-        picked.channel,
-        answered ? ctx.view.state!.reply : null,
-      );
-      if (!asked.ok) {
-        await toast.followUp(interaction, S.errors.hydraNoDen, { accent: accent.warning });
-        return { action: 'render' };
-      }
-      await repaintDens(interaction.client, game);
-
-      const prompt = `https://discord.com/channels/${game.guild}/${asked.den}/${asked.card}`;
-      await toast.followUp(interaction, S.proxies.sayAsked(prompt), { accent: accent.success });
-      return { action: 'destroy' };
     },
   },
 });

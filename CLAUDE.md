@@ -227,7 +227,8 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   in a hydra: draw seats through `masker` (`views/games/hydra/mask.ts`) or `hydrasOf(...).show`
   wherever the town reads, never ping a head from a public message (`tellHydras` says it in the
   den), and never put a hydra's lead in a whisper thread: it gets a booth
-  (`whispers/booths.ts`), relayed both ways by `hydra/listen.ts`.
+  (`whispers/booths.ts`), relayed both ways by `hydra/listen.ts`. A head's reaction there is masked
+  too (`hydra/reactions.ts`, which needs the Guild Message Reactions intent).
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
   more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to
   `addMember`/`removeMember`. Every thread join or leave goes through `games/membership.ts`, which does the

@@ -2,6 +2,8 @@ import { test, expect } from 'bun:test';
 import {
   destinationsOf,
   quoteLine,
+  tallyReactions,
+  withReactions,
   relayChunks,
   relayDecision,
   replyTarget,
@@ -113,4 +115,29 @@ test('a message to answer is named by its link, which says where it is, or by it
   ]) {
     expect(replyTarget(not)).toBeNull();
   }
+});
+
+test('reaction lines sit beneath the words and are replaced, never stacked', () => {
+  const tally = tallyReactions([
+    { emoji: '👍', name: 'Red' },
+    { emoji: '❤️', name: 'Blue' },
+    { emoji: '👍', name: 'Blue' },
+  ]);
+  expect(tally).toEqual([
+    { emoji: '👍', names: ['Red', 'Blue'] },
+    { emoji: '❤️', names: ['Blue'] },
+  ]);
+
+  const once = withReactions('-# a note\nhello', tally);
+  expect(once.split('\n')).toHaveLength(3);
+  expect(once).toContain('👍 (Red, Blue); ❤️ (Blue)');
+  expect(withReactions(once, tally)).toBe(once);
+  expect(withReactions(once, [])).toBe('-# a note\nhello');
+  expect(withReactions('', tally).startsWith('-# ')).toBe(true);
+
+  // A custom emoji is long to write but short to read, so it does not force a new line; a crowd does.
+  const custom = [1, 2, 3].map((n) => ({ emoji: `<:some_long_name:12345678901234567${n}>`, names: ['Red'] }));
+  expect(withReactions('hi', custom).split('\n')).toHaveLength(2);
+  const crowd = [1, 2, 3, 4].map((n) => ({ emoji: '👍', names: [`A hydra with a long name ${n}`, 'Another one'] }));
+  expect(withReactions('hi', crowd).split('\n').length).toBeGreaterThan(2);
 });

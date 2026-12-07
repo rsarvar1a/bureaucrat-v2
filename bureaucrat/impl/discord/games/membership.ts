@@ -1,5 +1,6 @@
 import type { Client } from 'discord.js';
 import { writable } from '../../../engine/discord/views/threads';
+import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { listManagedThreadsByKinds } from '../../../drizzle/managed-threads';
 import {
   deleteThreadMemberships,
@@ -17,14 +18,18 @@ export type ManagedThreadRow = typeof ManagedThread.$inferSelect;
 type Role = ParticipantRow['role'];
 type Kind = ManagedThreadRow['kind'];
 
-/** Which of a game's threads a role belongs in by default. Players join theirs by seat, not by role, and a Backpacker goes where their Player does. */
-export const threadKindsForRole = (role: Role): Kind[] => {
+/**
+ * Which of a game's threads a role belongs in by default. Players join theirs by seat, not by role, and a
+ * Backpacker goes where their Player does. `blind` is a game that hides its hydras' splits: an ST thread shows who
+ * is in it, so a Kibitzer is left to open one rather than be handed them all.
+ */
+export const threadKindsForRole = (role: Role, blind = false): Kind[] => {
   switch (role) {
     case 'Storyteller':
       return ['storyteller', 'config', 'kibitz', 'ST thread', 'whisper', 'reveal', 'reactions'];
     // Their role already shows a Kibitzer every thread; joining the ST threads puts those in their list and notifies them.
     case 'Kibitzer':
-      return ['kibitz', 'ST thread'];
+      return blind ? ['kibitz'] : ['kibitz', 'ST thread'];
     case 'Player':
     case 'Backpacker':
       return [];
@@ -167,9 +172,17 @@ const leaveAlone = async (client: Client, participant: ParticipantRow, threads: 
 export const leaveAllThreads = async (client: Client, participant: ParticipantRow): Promise<void> =>
   leaveThreads(client, participant, await listThreadsOfParticipant(participant.id));
 
-export const joinByRole = async (client: Client, participant: ParticipantRow): Promise<JoinOutcome> =>
-  joinThreads(
+/**
+ * Where somebody goes on arriving in a role: its private threads, and every public one, since Start's ping
+ * has been and gone for anyone who arrives mid-game.
+ */
+export const joinByRole = async (client: Client, participant: ParticipantRow): Promise<JoinOutcome> => {
+  const blind = (await getOrCreateGameSettings(participant.game)).hydraSplits === 'hidden';
+  const privately = await joinThreads(
     client,
     participant,
-    await listManagedThreadsByKinds(participant.game, threadKindsForRole(participant.role)),
+    await listManagedThreadsByKinds(participant.game, threadKindsForRole(participant.role, blind)),
   );
+  const publicly = await swapInPublicThreads(client, participant.game, participant, null);
+  return { joined: privately.joined + publicly.joined, failed: [...privately.failed, ...publicly.failed] };
+};

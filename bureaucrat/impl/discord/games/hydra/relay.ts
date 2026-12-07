@@ -10,7 +10,11 @@ import { getGame, updateGame } from '../../../../drizzle/games';
 import { getManagedThreadBySnowflake, listManagedThreads } from '../../../../drizzle/managed-threads';
 import {
   deleteProxied,
+  getBoothEcho,
+  getBoothEchoOf,
+  getProxiedByMessage,
   getProxiedBySource,
+  insertBoothEchoes,
   insertProxied,
   setProxiedMessage,
   type ProxiedRow,
@@ -22,7 +26,7 @@ import { fault } from '../../errors/record';
 import { ensureWebhook } from '../../rest/webhook';
 import { trackedRoles } from '../roles';
 import { boothsOf, parseBoothTag } from '../whispers/rules';
-import { quoteLine, relayChunks, replyTarget } from './relay-rule';
+import { messageLink, quoteLine, relayChunks, replyTarget } from './relay-rule';
 import { HYDRA, hydraAvatar } from './rules';
 
 type GameRow = typeof Game.$inferSelect;
@@ -99,8 +103,11 @@ export const avatarOf = async (client: Client, seat: Pick<SeatRow, 'id' | 'avata
 export type Spoken = {
   content: string;
   files?: { attachment: string; name: string }[];
-  /** What the original replied to, when it did. */
-  reply?: { author: string; excerpt: string; url: string } | null;
+  /**
+   * What the original replied to, when it did: `message` is the answered message where this is to be said, and
+   * `url` is null when it cannot be pointed at from there.
+   */
+  reply?: { author: string; excerpt: string; url: string | null; message?: bigint | null } | null;
 };
 
 export type SpeakResult = { ok: true; message: Message } | { ok: false; reason: 'duplicate' | 'empty' | 'failed' };
@@ -171,8 +178,9 @@ export const speakAs = async (
         client,
         game,
         destination,
+        BigInt(last!.id),
         { username: seat.nickname ?? HYDRA, avatar },
-        { ...spoken, content: chunks.join('') },
+        spoken,
         via === 'booth' ? (seat.player ?? undefined) : undefined,
       );
     }
@@ -186,15 +194,18 @@ export const speakAs = async (
 };
 
 /**
- * Copies what was said in a whisper thread into the booths that are sides of
- * it (`whispers/booths.ts`), under the speaker's name; `except` is the hydra,
- * by its lead, whose own booth it was typed in. A copy that fails is a line
+ * Copies what was said in a whisper thread (`origin`, the message there)
+ * into the booths that are sides of it (`whispers/booths.ts`), under the
+ * speaker's name; `except` is the hydra, by its lead, whose own booth it was
+ * typed in. Each copy is recorded, and a reply opens with a quote that links
+ * to the answered message as that booth has it. A copy that fails is a line
  * missing from one side, recorded and no more: the thread itself has it.
  */
 export const echoToBooths = async (
   client: Client,
   game: GameRow,
   whisperThread: bigint,
+  origin: bigint,
   voice: { username: string; avatar?: string | null },
   spoken: Spoken,
   except?: string,
@@ -207,28 +218,75 @@ export const echoToBooths = async (
   if (booths.length === 0) return;
 
   const { webhook } = await webhookOf(client, game);
-  const chunks = relayChunks(spoken.content, null).filter((chunk) => chunk !== '');
   for (const booth of booths) {
     try {
+      const answered = spoken.reply?.message ? await counterpartIn(spoken.reply.message, booth.thread) : null;
+      const quote = spoken.reply
+        ? quoteLine(
+            spoken.reply.author,
+            spoken.reply.excerpt,
+            answered ? messageLink(game.guild, booth.thread, answered) : null,
+          )
+        : null;
+      const chunks = relayChunks(spoken.content, quote).filter((chunk) => chunk !== '');
       const payload = {
         username: voice.username.slice(0, 80),
         ...(voice.avatar ? { avatarURL: voice.avatar } : {}),
         allowedMentions: { parse: [] },
         threadId: String(booth.thread),
       };
-      for (const content of chunks.slice(0, -1)) await webhook.send({ ...payload, content });
+      const copies: Message[] = [];
+      for (const content of chunks.slice(0, -1)) copies.push(await webhook.send({ ...payload, content }));
       const content = chunks.at(-1);
-      await webhook.send({ ...payload, ...(content ? { content } : {}), files: spoken.files ?? [] });
+      copies.push(await webhook.send({ ...payload, ...(content ? { content } : {}), files: spoken.files ?? [] }));
+      await insertBoothEchoes(
+        copies.map((copy) => ({ game: game.id, origin, channel: booth.thread, message: BigInt(copy.id) })),
+      );
     } catch (error) {
       fault('hydra.booth.echo', 'degraded', error, { game: game.id, channel: booth.thread });
     }
   }
 };
 
+/**
+ * A whisper-thread message as one booth has it: what its own heads typed
+ * when the hydra said it from there, else the copy the bot made.
+ */
+const counterpartIn = async (origin: bigint, booth: bigint): Promise<bigint | null> => {
+  const said = await getProxiedByMessage(origin);
+  if (said?.via === 'booth' && said.sourceChannel === booth) return said.source;
+  return (await getBoothEchoOf(origin, booth))?.message ?? null;
+};
+
+/**
+ * What a message typed in a booth answers, as the whisper thread (`main`)
+ * knows it. A head's own message there is quoted under the hydra's name:
+ * the other side must never read who typed it.
+ */
+export const answeredInBooth = async (
+  game: GameRow,
+  message: Message,
+  main: bigint,
+  hydra: string,
+): Promise<Spoken['reply']> => {
+  const id = message.reference?.messageId;
+  const replied = id ? await message.fetchReference().catch(() => null) : null;
+  if (!id || !replied) return null;
+
+  const origin = (await getBoothEcho(BigInt(id)))?.origin ?? (await getProxiedBySource(BigInt(id)))?.message ?? null;
+  return {
+    author: replied.author.bot ? quoteOf(replied).author : hydra,
+    excerpt: replied.content,
+    url: origin ? messageLink(game.guild, main, origin) : null,
+    message: origin,
+  };
+};
+
 const quoteOf = (replied: Message): NonNullable<Spoken['reply']> => ({
   author: replied.member?.displayName ?? replied.author.displayName,
   excerpt: replied.content,
   url: replied.url,
+  message: BigInt(replied.id),
 });
 
 /** What a head's own message carries over: its words, its files, and what it answered. */

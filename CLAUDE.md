@@ -236,7 +236,8 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   grant on arrival, revoke on departure, delete at the end. They carry no guild permissions, only
   overwrites on the game channel (`grantChannelOverwrites`): the Kibitzers get Manage Threads,
   which is how Discord lets a role see every private thread (they are also joined to every ST
-  thread, at Start and on arrival, so those sit in their thread list), and the Storytellers get Manage
+  thread, at Start and on arrival, so those sit in their thread list; not where hydra splits are hidden,
+  `threadKindsForRole(role, blind)`), and the Storytellers get Manage
   Threads and Pin Messages. Startup re-applies them to every running game. A member's own overwrite on the game channel
   has two reasons: an open synchronous whisper (no Send Messages, Send Messages in Threads allowed)
   and being a Moderator (not a Manager) who plays (no Manage Threads, no Pin Messages). Only

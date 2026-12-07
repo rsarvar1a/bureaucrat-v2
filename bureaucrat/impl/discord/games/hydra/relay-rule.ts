@@ -77,12 +77,19 @@ export const replyTarget = (input: string): ReplyTarget | null => {
 
 const LIMIT = 2000;
 
-/** What the relayed message opens with when the original replied to something: who and what, linked. */
-export const quoteLine = (author: string, excerpt: string, url: string): string => {
+/**
+ * What the relayed message opens with when the original replied to something: who and what, linked to it. With no
+ * `url` the answered message cannot be pointed at from where this is read, and the line stands unlinked.
+ */
+export const quoteLine = (author: string, excerpt: string, url: string | null): string => {
   const flat = excerpt.replace(/\s+/g, ' ').trim();
   const short = flat.length > 80 ? `${flat.slice(0, 79)}…` : flat;
-  return `-# ↩ [${author}](${url})${short ? `: ${short.replace(/[[\]]/g, '')}` : ''}`;
+  const who = url ? `[${author}](${url})` : `**${author}**`;
+  return `-# ↩ ${who}${short ? `: ${short.replace(/[[\]]/g, '')}` : ''}`;
 };
+
+export const messageLink = (guild: bigint | string, channel: bigint | string, message: bigint | string): string =>
+  `https://discord.com/channels/${guild}/${channel}/${message}`;
 
 /** The words as Discord will take them: 2000 characters a message, the quote on the first. */
 export const relayChunks = (content: string, quote: string | null): string[] => {

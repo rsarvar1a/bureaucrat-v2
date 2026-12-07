@@ -1,4 +1,4 @@
-import { unique } from 'drizzle-orm/pg-core';
+import { index, unique } from 'drizzle-orm/pg-core';
 import { fk, primary, snowflake, timestamps } from '../helpers';
 import { core } from './.schema.sql';
 import { ProxyVia } from './enums.sql';
@@ -47,4 +47,22 @@ export const Mouthpiece = core.table(
     ...timestamps(),
   },
   (table) => [unique().on(table.seat, table.destination)],
+);
+
+/**
+ * A copy the bot made in a booth of something said in the whisper thread
+ * (`origin`). It is how a reply made on one side of a whisper finds the
+ * message it answers on every other side.
+ */
+export const BoothEcho = core.table(
+  'BoothEcho',
+  {
+    id: primary.uuid(),
+    game: fk(Game.id, { onDelete: 'cascade' }),
+    origin: snowflake().notNull(),
+    channel: snowflake().notNull(),
+    message: snowflake().notNull().unique(),
+    ...timestamps(),
+  },
+  (table) => [index().on(table.origin, table.channel)],
 );

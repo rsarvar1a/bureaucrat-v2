@@ -92,6 +92,7 @@ export const addHead = async (
   await syncMemberOverwrite(client, game, candidate.member);
 
   await tellSeat(client, game, lead, (name) => S.proxies.headJoined(name(candidate.member)), [candidate.member]);
+  // The town's threads before the den, as at Start.
   await ensureTown(client, game);
   await ensureDenCards(client, game);
 

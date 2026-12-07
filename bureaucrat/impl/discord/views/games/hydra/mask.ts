@@ -18,11 +18,11 @@ export const showTo = async (gameId: string, member: bigint): Promise<Show> => {
 };
 
 /**
- * Marks the hydras among some rows as not to be told apart, for whatever
+ * Marks the held seats among some rows (each is a hydra, if only of one, behind the mask) as not to be told apart, for whatever
  * draws them (`who`, `seatName`, `seatMembers`). The rows are otherwise as
  * they were: a masked seat still has its lead, for the code that acts on it.
  */
 export const masker =
   (show: Show) =>
   <T extends SquareRow | null | undefined>(row: T): T =>
-    show === 'mask' && row && (row.heads?.length ?? 0) > 0 ? { ...row, masked: true } : row;
+    show === 'mask' && row && row.member !== null ? { ...row, masked: true } : row;

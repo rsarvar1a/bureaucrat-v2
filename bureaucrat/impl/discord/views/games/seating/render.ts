@@ -9,7 +9,7 @@ import {
   type TeamOf,
 } from '../../../games/script/alignment';
 import type { Character } from '../../../games/script/characters';
-import { HYDRA, seatCalled, seatCalledPlain } from '../../../games/hydra/rules';
+import { seatPersona, seatCalled, seatCalledPlain } from '../../../games/hydra/rules';
 import type { Name } from '../../naming';
 
 /** What drawing a role takes: the emotes in reach, and which team a role name is. */
@@ -34,11 +34,12 @@ export const EMPTY_SEAT = 'Empty seat';
 /** What a seat is called, plain: the nickname, else the display name, else `Empty seat`. */
 export const seatName = (row: SquareRow, names: Record<string, string>): string =>
   row.masked
-    ? (row.seat.nickname ?? HYDRA)
+    ? (row.seat.nickname ?? seatPersona(row.seat.seat))
     : seatCalledPlain(calledOf(row), (member) => names[String(member)] ?? String(member), EMPTY_SEAT);
 
 const calledOf = (row: SquareRow) => ({
-  nickname: row.seat.nickname,
+  // Behind the mask a seat needs a name: its own, or its number until it is given one.
+  nickname: row.seat.nickname ?? (row.masked ? seatPersona(row.seat.seat) : null),
   lead: row.member,
   heads: (row.heads ?? []).map((head) => head.member),
 });

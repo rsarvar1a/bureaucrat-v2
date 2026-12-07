@@ -1,6 +1,8 @@
 import { test, expect } from 'bun:test';
 import {
   destinationsOf,
+  expandPings,
+  hasPings,
   quoteLine,
   tallyReactions,
   withReactions,
@@ -140,4 +142,21 @@ test('reaction lines sit beneath the words and are replaced, never stacked', () 
   expect(withReactions('hi', custom).split('\n')).toHaveLength(2);
   const crowd = [1, 2, 3, 4].map((n) => ({ emoji: '👍', names: [`A hydra with a long name ${n}`, 'Another one'] }));
   expect(withReactions('hi', crowd).split('\n').length).toBeGreaterThan(2);
+});
+
+test('a ping is a seat number or st behind a bang, at the start of a word', () => {
+  const write = (target: number | 'st') => (target === 'st' ? '@STs' : target === 99 ? null : `[${target}]`);
+
+  expect(expandPings('!3 and !12, also (!st) !ST', write)).toEqual({
+    content: '[3] and [12], also (@STs) @STs',
+    seats: [3, 12],
+  });
+  expect(expandPings('!3 !3', write).seats).toEqual([3]);
+  // No such seat: left as typed, and nobody pinged.
+  expect(expandPings('!99', write)).toEqual({ content: '!99', seats: [] });
+  for (const plain of ['wow!12', '!!', '!123', '!stop', '!3rd', 'a!st', '! 3']) {
+    expect(expandPings(plain, write).content).toBe(plain);
+    expect(hasPings(plain)).toBe(false);
+  }
+  expect(hasPings('hello\n!4')).toBe(true);
 });

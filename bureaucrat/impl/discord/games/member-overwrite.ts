@@ -7,7 +7,7 @@ import type { Game } from '../../../schema/core/games.sql';
 import { logger } from '../../../utilities/logger';
 import { recuses } from '../../acl/archetypes';
 import { actorOfMember, archetypesFor } from '../access';
-import { hydraModes, mutedInTown, townThreads } from './hydra/rules';
+import { hydraModes, mutedInTown, speaksAsSeat } from './hydra/rules';
 import { busyWhispering } from './whispers/restrict';
 import { memberOverwrite } from './member-overwrite-rule';
 
@@ -43,9 +43,8 @@ export const applyMemberOverwrite = async (client: Client, game: GameRow, member
   const settings = await getOrCreateGameSettings(game.id);
   const muted = mutedInTown(
     hydraModes(settings),
-    standing?.hydra === true,
+    standing?.seat != null && speaksAsSeat(standing.hydra, settings.hydraSplits),
     state === 'running',
-    townThreads(settings) && standing?.seat != null && participant?.role === 'Player',
   );
   const silenced = whispering || muted;
 

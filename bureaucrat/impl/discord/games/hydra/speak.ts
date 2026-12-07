@@ -12,7 +12,7 @@ import { listThreadsOfParticipant } from '../../../../drizzle/managed-thread-par
 import { insertManagedThread, listManagedThreads } from '../../../../drizzle/managed-threads';
 import { getParticipant } from '../../../../drizzle/participants';
 import { listMouthpiecesOfSeat, replaceMouthpiece } from '../../../../drizzle/proxies';
-import { listSeating } from '../../../../drizzle/seating';
+import { listSeating, updateSeat } from '../../../../drizzle/seating';
 import { listOpenWhispersOf } from '../../../../drizzle/whispers';
 import type { Game } from '../../../../schema/core/games.sql';
 import type { Participant } from '../../../../schema/core/people.sql';
@@ -24,7 +24,7 @@ import { repaint } from '../publish';
 import { joinThreads } from '../membership';
 import { hydraMembers, hydrasOf, participantCalledPlain } from './names';
 import { destinationsOf, type Destination } from './relay-rule';
-import { HYDRA } from './rules';
+import { HYDRA, hydraModes, seatPersona, speaksAsSeat } from './rules';
 import { townChannelOf } from './town';
 
 type GameRow = typeof Game.$inferSelect;
@@ -174,16 +174,32 @@ export const targetOf = async (seatId: string) => (await listMouthpiecesOfSeat(s
 export const repaintDens = (client: Client, game: GameRow): Promise<void> => repaint(client, DEN_CARD, game.id);
 
 /**
+ * Where splits are hidden every held seat is spoken for under a name, so one
+ * without a name is given its number for one: the Storytellers rename it from
+ * the seat's Heads pane.
+ */
+const namePersonas = async (gameId: string, splits: 'known' | 'hidden'): Promise<void> => {
+  if (splits !== 'hidden') return;
+  for (const row of await listSeating(gameId)) {
+    if (row.seat.player !== null && !row.seat.nickname) {
+      await updateSeat(row.seat.id, { nickname: seatPersona(row.seat.seat) });
+    }
+  }
+};
+
+/**
  * Every hydra of a running conjoined game has its den, with the Speak card
  * pinned in it. Safe to call again: a seat that has its card is left alone.
  */
 export const ensureDenCards = async (client: Client, game: GameRow): Promise<void> => {
   if (game.state !== 'running') return;
-  if ((await getOrCreateGameSettings(game.id)).hydraVoice !== 'conjoined') return;
+  const settings = await getOrCreateGameSettings(game.id);
+  if (hydraModes(settings).voice !== 'conjoined') return;
+  await namePersonas(game.id, settings.hydraSplits);
 
   const cards = await listViews({ route: DEN_CARD, entityId: game.id });
   for (const row of await listSeating(game.id)) {
-    if (row.heads.length === 0 || row.seat.player === null) continue;
+    if (row.seat.player === null || !speaksAsSeat(row.heads.length > 0, settings.hydraSplits)) continue;
     try {
       const den = await ensureDen(client, game, row.seat, row.seat.player);
       if (!den) continue;
@@ -219,7 +235,7 @@ export const retargetTown = async (client: Client, game: GameRow): Promise<void>
   const town = await townChannelOf(game);
   const places = [game.channel, ...(await listManagedThreads(game.id, 'town')).map((t) => t.thread)];
   for (const row of await listSeating(game.id)) {
-    const target = row.heads.length > 0 ? await targetOf(row.seat.id) : undefined;
+    const target = row.seat.player !== null ? await targetOf(row.seat.id) : undefined;
     if (target && target.destination !== town && places.includes(target.destination)) {
       await setTarget(client, game, row.seat, town);
     }

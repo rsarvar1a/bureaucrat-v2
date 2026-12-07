@@ -72,16 +72,23 @@ export const townThreads = (settings: { hydraSplits: 'known' | 'hidden'; hydraTo
  * speaks from its den, nothing a head types in town is ever said, and merely
  * starting to type there shows the town who is typing; so while the game
  * runs the channel is read-only to them. Threads stay open: the den, the ST
- * thread and a booth are threads of that channel. Where the town talks in a
- * thread of its own (`hydra/town.ts`) the channel is the Storytellers' to
- * announce in, and `seated` players who play alone are kept from it too.
+ * thread and a booth are threads of that channel. `head` is anyone the bot
+ * speaks for (`speaksAsSeat`).
  */
-export const mutedInTown = (
-  modes: Pick<HydraModes, 'voice' | 'relay'>,
-  head: boolean,
-  running: boolean,
-  seated = false,
-): boolean => running && (head || seated) && modes.voice === 'conjoined' && modes.relay === 'den';
+export const mutedInTown = (modes: Pick<HydraModes, 'voice' | 'relay'>, head: boolean, running: boolean): boolean =>
+  running && head && modes.voice === 'conjoined' && modes.relay === 'den';
+
+/**
+ * Whether the bot speaks for whoever holds a seat: a shared seat always, and
+ * every seat in a game that hides its splits. There a member who plays alone
+ * is a hydra of one, with a name, a den and a booth like any other, since
+ * telling who is in a hydra from who is not is the first half of telling who
+ * is in which.
+ */
+export const speaksAsSeat = (shared: boolean, splits: HydraModes['splits']): boolean => shared || splits === 'hidden';
+
+/** What a seat with no name of its own is called once it has to have one. */
+export const seatPersona = (seat: number): string => `Seat ${seat}`;
 
 /** How a hydra is written for somebody: its heads are named unless splits are hidden and the reader is of the town. */
 export const showFor = (splits: HydraModes['splits'], watches: boolean): 'names' | 'mask' =>
@@ -104,6 +111,8 @@ export const seatCalled = (
   empty = 'Empty seat',
 ): string => {
   if (seat.lead === null) return `**${seat.nickname ?? empty}**`;
+  // Behind the mask a seat played alone is a hydra of one: who plays it is not told either.
+  if (seat.heads.length === 0 && show === 'mask') return `**${seat.nickname ?? HYDRA}**`;
   if (seat.heads.length === 0) return `${name(seat.lead)}${seat.nickname ? ` (${seat.nickname})` : ''}`;
 
   const called = `**${seat.nickname ?? HYDRA}**`;

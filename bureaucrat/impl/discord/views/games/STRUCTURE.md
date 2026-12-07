@@ -36,8 +36,10 @@ WebAssembly build), into `ScriptPage` rows; a page turn is a row read.
 ### `gthreadplan` (window C)
 
 The public threads to create when the game starts: a select picks one, and the row beneath
-adds (modal), renames (modal, prefilled; every binding follows the name)
-or deletes it.
+adds (modal), renames (modal, prefilled; every binding follows the name), moves it up or down the
+plan, or deletes it. The plan's order is the order the threads read in: Start makes them last to
+first, after the town's threads (where a game has them) and before the ST threads and the dens,
+since Discord lists the newest first.
 
 ### `gwhispers` (window C)
 
@@ -60,11 +62,16 @@ by tag when a day opens. See **Nominations** below for the cards themselves.
 Everything about how shared seats appear and act (forming them is the Seating tab's Heads… pane):
 voice, relay, splits, who acts, and, in a game that hides its splits, whether the town talks in
 threads (`GameSettings.hydraTown`, `games/hydra/town.ts`). With that on, a private `town` thread
-holds the Storytellers and the Kibitzers and reads every hydra under its name; every seat, shared
-or played alone, has a booth on it where its members type freely, relayed as a whisper's booths
-are, and locked while the seat is in a synchronous whisper. The game channel is read-only to
+reads every seat under its name: everyone is in it and it is locked, so only the Storytellers
+and the Kibitzers write there. Every seat, shared or played alone, has a booth on it where its
+members type freely, relayed as a whisper's booths are, and locked while the seat is in a
+synchronous whisper. The booths are made first, so the thread reads above them. The game channel is read-only to
 every seated player. A change on a running game is applied at once: threads made, Speak cards
 pointed at the town's new place, overwrites redone.
+
+With splits hidden, a member who plays alone is treated as a hydra of one throughout. In anything
+the bot says for a seat, `!12` pings seat 12 (its heads are told in their den) and `!st` the
+Storytellers.
 
 The Configuration strip holds six tabs, alphabetical, wrapped to two rows of three (`wrap` on the
 strip; a header that is only its strip has the room).

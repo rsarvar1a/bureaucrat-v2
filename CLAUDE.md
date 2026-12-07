@@ -231,7 +231,9 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   (`whispers/booths.ts`), relayed both ways by `hydra/listen.ts`. A head's reaction there is masked
   too (`hydra/reactions.ts`, which needs the Guild Message Reactions intent). `hydraTown` gives the
   town the same shape (`hydra/town.ts`: a `town` thread and a booth a hydra); ask `townChannelOf`
-  where the town is spoken to, never `game.channel`. Hydra settings live in Configuration → Hydras
+  where the town is spoken to, never `game.channel`. With splits hidden every held seat is a hydra of
+  at least one (`speaksAsSeat`), so ask that, or `hydraOf`, never `heads.length`. `!12` and `!st` in
+  relayed text are pings (`withPings`, `tellPinged`). Hydra settings live in Configuration → Hydras
   (`ghydraconfig`).
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
   more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to

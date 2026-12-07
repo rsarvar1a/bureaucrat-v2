@@ -1,10 +1,10 @@
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { listSeating } from '../../../../drizzle/seating';
-import { HYDRA, seatCalled, seatCalledPlain, showFor, type Called } from './rules';
+import { HYDRA, seatCalled, seatCalledPlain, seatPersona, showFor, speaksAsSeat, type Called } from './rules';
 
 /**
  * The game's hydras by the participant each one's record is kept on, its
- * lead, and how the town is to be told of them: `show` is `mask` in a game
+ * lead (every held seat, where splits are hidden: `speaksAsSeat`), and how the town is to be told of them: `show` is `mask` in a game
  * that hides its splits, where a hydra is written by name alone.
  */
 export type Hydras = Map<string, Called> & { show: 'names' | 'mask' };
@@ -13,10 +13,14 @@ export const hydrasOf = async (gameId: string): Promise<Hydras> => {
   const [seating, settings] = await Promise.all([listSeating(gameId), getOrCreateGameSettings(gameId)]);
   const hydras = new Map(
     seating
-      .filter((row) => row.seat.player !== null && row.heads.length > 0)
+      .filter((row) => row.seat.player !== null && speaksAsSeat(row.heads.length > 0, settings.hydraSplits))
       .map((row) => [
         row.seat.player!,
-        { nickname: row.seat.nickname, lead: row.member, heads: row.heads.map((head) => head.member) },
+        {
+          nickname: row.seat.nickname ?? (row.heads.length > 0 ? null : seatPersona(row.seat.seat)),
+          lead: row.member,
+          heads: row.heads.map((head) => head.member),
+        },
       ]),
   );
   return Object.assign(hydras, { show: showFor(settings.hydraSplits, false) });

@@ -6,6 +6,7 @@ import {
   type TextChannel,
   type Webhook,
 } from 'discord.js';
+import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { getGame, updateGame } from '../../../../drizzle/games';
 import { getManagedThreadBySnowflake, listManagedThreads } from '../../../../drizzle/managed-threads';
 import {
@@ -21,6 +22,10 @@ import {
   type ProxiedRow,
 } from '../../../../drizzle/proxies';
 import { standingOf, type Standing } from '../../../../drizzle/seat-heads';
+import { listSeating } from '../../../../drizzle/seating';
+import { S } from '../../../../strings';
+import { displayNames } from '../../views/queue/members';
+import { denOf } from './speak';
 import type { Game } from '../../../../schema/core/games.sql';
 import type { Seating } from '../../../../schema/core/seating.sql';
 import { fault } from '../../errors/record';
@@ -28,8 +33,17 @@ import { ensureWebhook } from '../../rest/webhook';
 import { trackedRoles } from '../roles';
 import { boothsOf, parseBoothTag } from '../whispers/rules';
 import { writtenEmoji } from './borrowed-emoji';
-import { messageLink, quoteLine, relayChunks, replyTarget, tallyReactions, withReactions } from './relay-rule';
-import { HYDRA, hydraAvatar } from './rules';
+import {
+  expandPings,
+  hasPings,
+  messageLink,
+  quoteLine,
+  relayChunks,
+  replyTarget,
+  tallyReactions,
+  withReactions,
+} from './relay-rule';
+import { HYDRA, hydraAvatar, seatPersona, speaksAsSeat } from './rules';
 
 type GameRow = typeof Game.$inferSelect;
 type SeatRow = typeof Seating.$inferSelect;
@@ -52,13 +66,15 @@ export const missingVoicePermissions = async (client: Client, game: GameRow): Pr
   return VOICE_PERMISSIONS.filter(([, flag]) => !held.has(flag)).map(([label]) => label);
 };
 
-/** The seat a member speaks for, when they are a head of a hydra. */
+/** The seat a member speaks for: a head of a hydra, or anyone seated where splits are hidden (`speaksAsSeat`). */
 export const hydraOf = async (
   gameId: string,
   member: bigint,
 ): Promise<(Standing & { seat: SeatRow; hydra: true }) | null> => {
   const standing = await standingOf(gameId, member);
-  return standing?.seat && standing.hydra ? { ...standing, seat: standing.seat, hydra: true } : null;
+  if (!standing?.seat) return null;
+  const { hydraSplits } = standing.hydra ? { hydraSplits: 'known' as const } : await getOrCreateGameSettings(gameId);
+  return speaksAsSeat(standing.hydra, hydraSplits) ? { ...standing, seat: standing.seat, hydra: true } : null;
 };
 
 const webhookOf = async (client: Client, game: GameRow): Promise<{ webhook: Webhook; channel: TextChannel }> => {
@@ -102,6 +118,94 @@ export const avatarOf = async (client: Client, seat: Pick<SeatRow, 'id' | 'avata
   return url;
 };
 
+type Seated = Awaited<ReturnType<typeof listSeating>>[number];
+
+/**
+ * What was typed with its pings written out (`expandPings`). A seat the bot
+ * speaks for is written by name and told in its den (`tellPinged`); the
+ * Storytellers are their role's mention; a member who plays as themselves is
+ * mentioned where the town reads and only named in a private thread, where a
+ * mention would add them to it.
+ */
+export const withPings = async (
+  client: Client,
+  game: GameRow,
+  content: string,
+  destination: bigint,
+): Promise<{ content: string; pinged: Seated[] }> => {
+  if (!hasPings(content)) return { content, pinged: [] };
+
+  const [seating, settings, roles] = await Promise.all([
+    listSeating(game.id),
+    getOrCreateGameSettings(game.id),
+    trackedRoles(game.id),
+  ]);
+  const open = destination === game.channel || (await getManagedThreadBySnowflake(destination))?.kind === 'public';
+  const names = await displayNames(
+    client,
+    game.guild,
+    seating.flatMap((row) => (row.member === null ? [] : [row.member])),
+  );
+
+  const expanded = expandPings(content, (target) => {
+    if (target === 'st') return roles.Storyteller ? `<@&${roles.Storyteller}>` : '**Storytellers**';
+    const row = seating.find((r) => r.seat.seat === target);
+    if (!row || row.member === null) return null;
+    if (speaksAsSeat(row.heads.length > 0, settings.hydraSplits)) {
+      return `**${row.seat.nickname ?? seatPersona(row.seat.seat)}**`;
+    }
+    return open ? `<@${row.member}>` : `**${names[String(row.member)] ?? seatPersona(row.seat.seat)}**`;
+  });
+
+  const pinged = seating.filter(
+    (row) => expanded.seats.includes(row.seat.seat) && speaksAsSeat(row.heads.length > 0, settings.hydraSplits),
+  );
+  return { content: expanded.content, pinged };
+};
+
+/**
+ * Tells each pinged hydra in its den, where its heads can be mentioned for
+ * real, with a link to the message as they can open it: their own booth's
+ * copy when it was said in a thread they are not in. Never the seat that
+ * said it.
+ */
+export const tellPinged = async (
+  client: Client,
+  game: GameRow,
+  pinged: Seated[],
+  from: string | null,
+  destination: bigint,
+  message: bigint,
+): Promise<void> => {
+  const others = pinged.filter((row) => row.seat.id !== from && row.seat.player !== null);
+  if (others.length === 0) return;
+
+  const main = await getManagedThreadBySnowflake(destination);
+  const booths = main ? boothsOf(await listManagedThreads(game.id, 'booth'), main.id) : [];
+  for (const row of others) {
+    try {
+      const booth = booths.find((b) => parseBoothTag(b.tag)?.participant === row.seat.player);
+      const copy = booth ? await getBoothEchoOf(message, booth.thread) : undefined;
+      const url =
+        booth && copy
+          ? messageLink(game.guild, booth.thread, copy.message)
+          : messageLink(game.guild, destination, message);
+      const heads = [row.member!, ...row.heads.map((head) => head.member)];
+      const den = await denOf(client, row.seat.player!);
+      if (!den?.isSendable()) continue;
+      await den.send({
+        content: S.proxies.hydraPinged(
+          url,
+          heads.map((member) => `<@${member}>`),
+        ),
+        allowedMentions: { users: heads.map(String) },
+      });
+    } catch (error) {
+      fault('hydra.ping.tell', 'degraded', error, { game: game.id, channel: destination });
+    }
+  }
+};
+
 export type Spoken = {
   content: string;
   files?: { attachment: string; name: string }[];
@@ -129,8 +233,6 @@ export const speakAs = async (
   spoken: Spoken,
   via: Via,
   source?: { message: bigint; channel: bigint },
-  /** Whose name and picture it is said under, when not the seat's own: someone who plays alone, from their side of the town. */
-  voice?: { username: string; avatar: string },
 ): Promise<SpeakResult> => {
   const files = spoken.files ?? [];
   if (spoken.content.trim() === '' && files.length === 0) return { ok: false, reason: 'empty' };
@@ -150,9 +252,10 @@ export const speakAs = async (
     const { webhook } = await webhookOf(client, game);
     const roles = Object.values(await trackedRoles(game.id)).filter((id) => id != null);
     const quote = spoken.reply ? quoteLine(spoken.reply.author, spoken.reply.excerpt, spoken.reply.url) : null;
-    const chunks = relayChunks(spoken.content, quote);
-    const avatar = voice?.avatar ?? (await avatarOf(client, seat));
-    const username = voice?.username ?? seat.nickname ?? HYDRA;
+    const pinging = await withPings(client, game, spoken.content, destination);
+    const chunks = relayChunks(pinging.content, quote);
+    const avatar = await avatarOf(client, seat);
+    const username = seat.nickname ?? HYDRA;
 
     let last: Message | null = null;
     for (const [i, content] of chunks.entries()) {
@@ -185,10 +288,11 @@ export const speakAs = async (
         destination,
         BigInt(last!.id),
         { username, avatar },
-        spoken,
+        { ...spoken, content: pinging.content },
         via === 'booth' ? (seat.player ?? undefined) : undefined,
       );
     }
+    await tellPinged(client, game, pinging.pinged, seat.id, destination, BigInt(last!.id));
     return { ok: true, message: last! };
   } catch (error) {
     // Nothing was said: without the row, the same message may be tried again.
@@ -361,9 +465,10 @@ export const editRelayed = async (
         emoji: await writtenEmoji(client as Client<true>, each.emoji, false),
       })),
     );
-    const whole = withReactions(content.slice(0, 2000), tally);
+    const written = (await withPings(client, game, content, row.channel)).content;
+    const whole = withReactions(written.slice(0, 2000), tally);
     await webhook.editMessage(String(row.message), {
-      content: whole.length <= 2000 ? whole : content.slice(0, 2000),
+      content: whole.length <= 2000 ? whole : written.slice(0, 2000),
       ...(threadId ? { threadId } : {}),
     });
     return true;

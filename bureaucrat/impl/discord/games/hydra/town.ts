@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ChannelType, ThreadAutoArchiveDuration, type Client, type TextChannel } from 'discord.js';
 import { writable } from '../../../../engine/discord/views/threads';
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
@@ -8,12 +9,11 @@ import { listSeating } from '../../../../drizzle/seating';
 import type { Game } from '../../../../schema/core/games.sql';
 import { S } from '../../../../strings';
 import { logger } from '../../../../utilities/logger';
-import { joinThreads, leaveThreads, threadKindsForRole, type ManagedThreadRow } from '../membership';
-import { displayNames } from '../../views/queue/members';
+import { joinThreads, threadKindsForRole, type ManagedThreadRow, type ParticipantRow } from '../membership';
 import { listBooths } from '../whispers/booths';
 import { busyWhispering } from '../whispers/restrict';
-import { boothTag, boothThreadName } from '../whispers/rules';
-import { HYDRA, townThreads } from './rules';
+import { boothTag, boothThreadName, boothsOf, parseBoothTag } from '../whispers/rules';
+import { seatPersona, townThreads } from './rules';
 
 type GameRow = typeof Game.$inferSelect;
 
@@ -24,11 +24,12 @@ type GameRow = typeof Game.$inferSelect;
  * as a whisper between everyone is. Every seat, shared or not, has a booth
  * on the `town` thread where its members simply type, and the bot carries
  * speech, replies and reactions between them (`hydra/listen.ts`,
- * `hydra/reactions.ts`): a hydra is said under its name, someone who plays
- * alone under their own. The thread itself holds the Storytellers and the
- * Kibitzers and is where the whole of it is read. A seat's booth is locked
- * while the seat is in a synchronous whisper (`syncTownLock`), which is why
- * those who play alone have one too. The game channel is left to the
+ * `hydra/reactions.ts`), each seat said under its name: with splits hidden a
+ * seat played alone is a hydra of one. The thread itself is where the whole
+ * of it is read: everyone is in it, and it is locked, so only the
+ * Storytellers and the Kibitzers write there. A
+ * seat's booth is locked while the seat is in a synchronous whisper
+ * (`syncTownLock`). The game channel is left to the
  * Storytellers' announcements.
  */
 
@@ -61,19 +62,25 @@ export const syncTownLock = async (client: Client, game: GameRow, leadId: string
 };
 
 /**
- * The town thread and every seat's booth on it, with everyone where they
- * belong: a seat's members in its booth, nobody seated in the thread (its
- * member list would name a hydra's heads). Safe to call again, and called
- * whenever the table or the setting changes. Discord lets a server gain only
- * so many threads at a time, so a big table's first call waits the limit out.
+ * The town thread and every seat's booth on it, with everyone in both: a
+ * seat's members type in its booth and read the whole of it in the thread,
+ * which is locked so that only the Storytellers and Kibitzers write there.
+ * Safe to call again, and called whenever the table or the setting changes.
+ *
+ * The booths are made before the thread, so the thread reads above them (the
+ * newest is listed first). A booth's tag names the thread's row, so that row's
+ * id is chosen first; a call cut short leaves booths tagged for a thread that
+ * is not there yet, and the next call takes the id up from them.
+ *
+ * Discord lets a server gain only so many threads at a time, so a big table's
+ * first call waits the limit out.
  */
 export const ensureTown = async (client: Client, game: GameRow): Promise<void> => {
   if (game.state !== 'running') return;
   if (!townThreads(await getOrCreateGameSettings(game.id))) return;
 
-  let main: ManagedThreadRow | undefined;
-  let channel: TextChannel;
-  const participants = await listParticipants(game.id);
+  const channel = (await client.channels.fetch(String(game.channel)).catch(() => null)) as TextChannel | null;
+  if (!channel || !('threads' in channel)) return;
   const open = (name: string) =>
     channel.threads.create({
       name,
@@ -83,66 +90,70 @@ export const ensureTown = async (client: Client, game: GameRow): Promise<void> =
       reason: `Game: ${game.name}`,
     });
 
-  try {
-    channel = (await client.channels.fetch(String(game.channel))) as TextChannel;
-    main = (await listManagedThreads(game.id, 'town'))[0];
-    if (!main) {
-      const thread = await open(TOWN_THREAD);
-      main = await insertManagedThread({ game: game.id, kind: 'town', tag: null, thread: BigInt(thread.id) });
-      await thread.send({ content: S.proxies.townNote, allowedMentions: { parse: [] } });
-      // Whoever arrives later is joined by role (`joinByRole`).
-      for (const watcher of participants.filter((p) => threadKindsForRole(p.role).includes('town'))) {
-        await joinThreads(client, watcher, [main]);
-      }
-    } else {
-      const thread = await client.channels.fetch(String(main.thread)).catch(() => null);
-      if (thread?.isThread()) await writable(thread);
-    }
-  } catch (error) {
-    logger.warn({ message: `Could not provide the town thread of game ${game.id}.`, error });
-    return;
-  }
+  const [participants, seating, rows] = await Promise.all([
+    listParticipants(game.id),
+    listSeating(game.id),
+    listManagedThreads(game.id),
+  ]);
+  let main = rows.find((row) => row.kind === 'town');
+  const known = new Set(rows.map((row) => row.id));
+  const allBooths = rows.filter((row) => row.kind === 'booth');
+  const pending = allBooths.map((booth) => parseBoothTag(booth.tag)?.main).find((id) => id && !known.has(id));
+  const mainId = main?.id ?? pending ?? randomUUID();
+  const booths = boothsOf(allBooths, mainId);
 
-  const town = main;
-  const seating = await listSeating(game.id);
-  const names = await displayNames(
-    client,
-    game.guild,
-    seating.flatMap((row) => (row.member === null ? [] : [row.member])),
-  );
-  const booths = await listBooths(game.id, town);
-
+  const sides: { lead: ParticipantRow; booth: ManagedThreadRow }[] = [];
   for (const row of seating) {
     const lead = participants.find((p) => p.id === row.seat.player);
     if (!lead) continue;
     try {
-      // From before every seat had a side: someone who played alone sat in the thread itself.
-      for (const id of [lead.id, ...row.heads.map((head) => head.id)]) {
-        const member = participants.find((p) => p.id === id);
-        const inMain = (await listThreadsOfParticipant(id)).some((t) => t.id === town.id);
-        if (member && inMain) await leaveThreads(client, member, [town]);
-      }
-
-      const hydra = row.heads.length > 0;
-      const called = hydra
-        ? (row.seat.nickname ?? HYDRA)
-        : (row.seat.nickname ?? names[String(lead.member)] ?? `seat-${row.seat.seat}`);
-      const tag = boothTag(town.id, lead.id);
+      const called = row.seat.nickname ?? seatPersona(row.seat.seat);
+      const tag = boothTag(mainId, lead.id);
       let booth = booths.find((b) => b.tag === tag);
       const fresh = !booth;
       if (!booth) {
         const thread = await open(boothThreadName(called, TOWN_THREAD));
         booth = await insertManagedThread({ game: game.id, kind: 'booth', tag, thread: BigInt(thread.id) });
-        await thread.send({
-          content: hydra ? S.proxies.townBoothNote(called) : S.proxies.townSideNote,
-          allowedMentions: { parse: [] },
-        });
+        await thread.send({ content: S.proxies.townBoothNote(called), allowedMentions: { parse: [] } });
       }
       // The heads and the Backpackers come with the lead.
       await joinThreads(client, lead, [booth]);
-      if (fresh) await syncTownLock(client, game, lead.id);
+      sides.push({ lead, booth });
+      if (fresh && main) await syncTownLock(client, game, lead.id);
     } catch (error) {
       logger.warn({ message: `Could not provide the town booth of seat ${row.seat.seat} in game ${game.id}.`, error });
     }
+  }
+
+  try {
+    const fresh = !main;
+    if (!main) {
+      const thread = await open(TOWN_THREAD);
+      main = await insertManagedThread({
+        id: mainId,
+        game: game.id,
+        kind: 'town',
+        tag: null,
+        thread: BigInt(thread.id),
+      });
+      await thread.send({ content: S.proxies.townNote, allowedMentions: { parse: [] } });
+      // Whoever arrives later in one of these roles is joined by role (`joinByRole`).
+      for (const watcher of participants.filter((p) => threadKindsForRole(p.role).includes('town'))) {
+        await joinThreads(client, watcher, [main]);
+      }
+    }
+    const thread = await client.channels.fetch(String(main.thread)).catch(() => null);
+    if (thread?.isThread()) {
+      await writable(thread);
+      // Read-only to the town: a locked thread takes messages only from those who manage threads, and the bot.
+      if (!thread.locked) await thread.setLocked(true, 'The town reads here and speaks from its own threads');
+    }
+    // Every seat reads the whole of it here: all the players are in it, so its member list tells nothing.
+    for (const { lead } of sides) {
+      const inMain = (await listThreadsOfParticipant(lead.id)).some((t) => t.id === mainId);
+      if (fresh || !inMain) await joinThreads(client, lead, [main]);
+    }
+  } catch (error) {
+    logger.warn({ message: `Could not provide the town thread of game ${game.id}.`, error });
   }
 };

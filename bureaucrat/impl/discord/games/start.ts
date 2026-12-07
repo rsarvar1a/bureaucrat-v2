@@ -28,10 +28,23 @@ export const threadsToCreate = (planned: string[], existingTags: string[]): stri
   return [...new Set(planned)].filter((name) => !have.has(name)).reverse();
 };
 
+/** A planned thread moved one place up (`-1`) or down the plan; the plan as it was when there is nowhere to go. */
+export const movePlanned = (planned: string[], index: number, by: -1 | 1): string[] => {
+  const to = index + by;
+  if (index < 0 || index >= planned.length || to < 0 || to >= planned.length) return planned;
+  const moved = [...planned];
+  [moved[index], moved[to]] = [moved[to]!, moved[index]!];
+  return moved;
+};
+
 /**
  * Signups are over: the public threads the Storytellers planned open in the
  * game channel, every seated player gets a private thread with the
- * Storytellers, and the game is running. Sequential and forgiving - one
+ * Storytellers, and the game is running. Threads are made in the reverse of
+ * how they should read, since Discord lists the newest first: the town's own
+ * threads (where a game has them), the public ones, the ST threads, and last
+ * the dens, which so sit at the top with the ST threads beneath them and the
+ * Storytellers' own threads, from when the game was made, at the bottom. Sequential and forgiving - one
  * refused thread is reported, not fatal - and resumable: the tags say which
  * rows exist, Discord says which threads do, and a second Start finishes the job.
  */
@@ -59,6 +72,9 @@ export const startGame = async (client: Client, game: GameRow): Promise<StartRes
     if (found) known.add(found.id);
     return found;
   };
+
+  // The town's threads first, where the town talks in threads (`hydra/town.ts`): they read below everything else.
+  await ensureTown(client, { ...game, state: 'running' });
 
   // A role mentioned in a thread brings its members in, so one ping seats the
   // whole town, Kibitzers included, in each public thread without a member call apiece.
@@ -101,7 +117,7 @@ export const startGame = async (client: Client, game: GameRow): Promise<StartRes
   if ((await getOrCreateGameSettings(game.id)).hydraVoice === 'conjoined') {
     const missing = await missingVoicePermissions(client, game);
     if (missing.length > 0) report.failed.push(`the hydras' voice (${missing.join(', ')})`);
-    await ensureTown(client, { ...game, state: 'running' });
+    // Dens last, so they read above the ST threads.
     await ensureDenCards(client, { ...game, state: 'running' });
     // Heads that speak from their den may not type in town from here on.
     await syncPlayerOverwrites(client, game);

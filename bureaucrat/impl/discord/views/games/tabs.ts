@@ -40,7 +40,7 @@ export const CONFIG_TABS: StackTab<ConfigTab>[] = [
 export const ACTIONS: Record<string, readonly string[]> = {
   gconfig: ['start', 'start-confirm', 'start-cancel', 'end'],
   gsetup: [],
-  gthreadplan: ['add', 'add-submit', 'select', 'rename', 'rename-submit', 'delete'],
+  gthreadplan: ['add', 'add-submit', 'select', 'rename', 'rename-submit', 'up', 'down', 'delete'],
   gscript: [
     'thread',
     'details',

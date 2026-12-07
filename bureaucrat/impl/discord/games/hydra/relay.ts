@@ -8,6 +8,7 @@ import {
 } from 'discord.js';
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { getGame, updateGame } from '../../../../drizzle/games';
+import { listThreadsOfParticipant } from '../../../../drizzle/managed-thread-participants';
 import { getManagedThreadBySnowflake, listManagedThreads } from '../../../../drizzle/managed-threads';
 import {
   deleteProxied,
@@ -121,53 +122,60 @@ export const avatarOf = async (client: Client, seat: Pick<SeatRow, 'id' | 'avata
 type Seated = Awaited<ReturnType<typeof listSeating>>[number];
 
 /**
- * What was typed with its pings written out (`expandPings`). A seat the bot
- * speaks for is written by name and told in its den (`tellPinged`); the
- * Storytellers are their role's mention; a member who plays as themselves is
- * mentioned where the town reads and only named in a private thread, where a
- * mention would add them to it.
+ * What was typed with its pings written out (`expandPings`), and never so as
+ * to bring anyone into a thread or tell them of one they are not part of.
+ * A seat the bot speaks for is written by name, and told in its den only when
+ * it can read what pinged it (`tellPinged`). The Storytellers are their
+ * role's mention wherever it is said, a whisper's thread included, since
+ * they are in it already. A member who plays as themselves is mentioned only
+ * where the town reads and named in a private thread. `copies` is the same
+ * for a booth, a seat's own side, where nobody is mentioned at all.
  */
 export const withPings = async (
   client: Client,
   game: GameRow,
   content: string,
   destination: bigint,
-): Promise<{ content: string; pinged: Seated[] }> => {
-  if (!hasPings(content)) return { content, pinged: [] };
+): Promise<{ content: string; copies: string; pinged: Seated[] }> => {
+  if (!hasPings(content)) return { content, copies: content, pinged: [] };
 
-  const [seating, settings, roles] = await Promise.all([
+  const [seating, settings, roles, place] = await Promise.all([
     listSeating(game.id),
     getOrCreateGameSettings(game.id),
     trackedRoles(game.id),
+    getManagedThreadBySnowflake(destination),
   ]);
-  const open = destination === game.channel || (await getManagedThreadBySnowflake(destination))?.kind === 'public';
+  const open = destination === game.channel || place?.kind === 'public' || place?.kind === 'town';
   const names = await displayNames(
     client,
     game.guild,
     seating.flatMap((row) => (row.member === null ? [] : [row.member])),
   );
 
-  const expanded = expandPings(content, (target) => {
-    if (target === 'st') return roles.Storyteller ? `<@&${roles.Storyteller}>` : '**Storytellers**';
+  const write = (mention: boolean, callSt: boolean) => (target: number | 'st') => {
+    if (target === 'st') return callSt && roles.Storyteller ? `<@&${roles.Storyteller}>` : '**Storytellers**';
     const row = seating.find((r) => r.seat.seat === target);
     if (!row || row.member === null) return null;
     if (speaksAsSeat(row.heads.length > 0, settings.hydraSplits)) {
       return `**${row.seat.nickname ?? seatPersona(row.seat.seat)}**`;
     }
-    return open ? `<@${row.member}>` : `**${names[String(row.member)] ?? seatPersona(row.seat.seat)}**`;
-  });
+    return mention ? `<@${row.member}>` : `**${names[String(row.member)] ?? seatPersona(row.seat.seat)}**`;
+  };
 
+  // The Storytellers are in every thread a seat speaks in, so their mention brings nobody new there.
+  const expanded = expandPings(content, write(open, true));
   const pinged = seating.filter(
     (row) => expanded.seats.includes(row.seat.seat) && speaksAsSeat(row.heads.length > 0, settings.hydraSplits),
   );
-  return { content: expanded.content, pinged };
+  return { content: expanded.content, copies: expandPings(content, write(false, false)).content, pinged };
 };
 
 /**
  * Tells each pinged hydra in its den, where its heads can be mentioned for
  * real, with a link to the message as they can open it: their own booth's
  * copy when it was said in a thread they are not in. Never the seat that
- * said it.
+ * said it, and never a seat that cannot read it: a ping in a whisper tells
+ * only the seats in that whisper, or it would tell the rest that it exists.
  */
 export const tellPinged = async (
   client: Client,
@@ -181,10 +189,17 @@ export const tellPinged = async (
   if (others.length === 0) return;
 
   const main = await getManagedThreadBySnowflake(destination);
+  const everyone = destination === game.channel || main?.kind === 'public' || main?.kind === 'town';
   const booths = main ? boothsOf(await listManagedThreads(game.id, 'booth'), main.id) : [];
   for (const row of others) {
     try {
       const booth = booths.find((b) => parseBoothTag(b.tag)?.participant === row.seat.player);
+      const present =
+        everyone ||
+        booth !== undefined ||
+        (main !== undefined && (await listThreadsOfParticipant(row.seat.player!)).some((t) => t.id === main.id));
+      if (!present) continue;
+
       const copy = booth ? await getBoothEchoOf(message, booth.thread) : undefined;
       const url =
         booth && copy
@@ -288,7 +303,7 @@ export const speakAs = async (
         destination,
         BigInt(last!.id),
         { username, avatar },
-        { ...spoken, content: pinging.content },
+        { ...spoken, content: pinging.copies },
         via === 'booth' ? (seat.player ?? undefined) : undefined,
       );
     }

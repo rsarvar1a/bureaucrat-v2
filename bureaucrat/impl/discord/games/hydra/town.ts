@@ -2,14 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { ChannelType, ThreadAutoArchiveDuration, type Client, type TextChannel } from 'discord.js';
 import { writable } from '../../../../engine/discord/views/threads';
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
-import { listThreadsOfParticipant } from '../../../../drizzle/managed-thread-participants';
+import { insertThreadMemberships, listThreadsOfParticipant } from '../../../../drizzle/managed-thread-participants';
 import { insertManagedThread, listManagedThreads } from '../../../../drizzle/managed-threads';
 import { listParticipants } from '../../../../drizzle/participants';
 import { listSeating } from '../../../../drizzle/seating';
 import type { Game } from '../../../../schema/core/games.sql';
 import { S } from '../../../../strings';
 import { logger } from '../../../../utilities/logger';
-import { joinThreads, threadKindsForRole, type ManagedThreadRow, type ParticipantRow } from '../membership';
+import { joinThreads, type ManagedThreadRow, type ParticipantRow } from '../membership';
+import { roleMentions, trackedRoles } from '../roles';
 import { listBooths } from '../whispers/booths';
 import { busyWhispering } from '../whispers/restrict';
 import { boothTag, boothThreadName, boothsOf, parseBoothTag } from '../whispers/rules';
@@ -136,11 +137,14 @@ export const ensureTown = async (client: Client, game: GameRow): Promise<void> =
         tag: null,
         thread: BigInt(thread.id),
       });
-      await thread.send({ content: S.proxies.townNote, allowedMentions: { parse: [] } });
-      // Whoever arrives later in one of these roles is joined by role (`joinByRole`).
-      for (const watcher of participants.filter((p) => threadKindsForRole(p.role).includes('town'))) {
-        await joinThreads(client, watcher, [main]);
-      }
+      // A role mentioned in a thread brings its members in, as Start does for the public threads: one message seats
+      // the whole game here. The rows are written for everyone it brought, since later calls and departures read them.
+      const welcome = roleMentions(['Player', 'Storyteller', 'Kibitzer', 'Backpacker'], await trackedRoles(game.id));
+      await thread.send({
+        content: `${welcome.text.join(' ')} ${S.proxies.townNote}`,
+        allowedMentions: { roles: welcome.ids },
+      });
+      await insertThreadMemberships(participants.map((p) => ({ game: game.id, thread: mainId, participant: p.id })));
     }
     const thread = await client.channels.fetch(String(main.thread)).catch(() => null);
     if (thread?.isThread()) {
@@ -148,10 +152,11 @@ export const ensureTown = async (client: Client, game: GameRow): Promise<void> =
       // Read-only to the town: a locked thread takes messages only from those who manage threads, and the bot.
       if (!thread.locked) await thread.setLocked(true, 'The town reads here and speaks from its own threads');
     }
-    // Every seat reads the whole of it here: all the players are in it, so its member list tells nothing.
-    for (const { lead } of sides) {
+    // Every seat reads the whole of it here: all the players are in it, so its member list tells nothing. Whoever
+    // was seated after the welcome is added on their own; a Storyteller or Kibitzer who arrives is joined by role.
+    for (const { lead } of fresh ? [] : sides) {
       const inMain = (await listThreadsOfParticipant(lead.id)).some((t) => t.id === mainId);
-      if (fresh || !inMain) await joinThreads(client, lead, [main]);
+      if (!inMain) await joinThreads(client, lead, [main]);
     }
   } catch (error) {
     logger.warn({ message: `Could not provide the town thread of game ${game.id}.`, error });

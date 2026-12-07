@@ -142,10 +142,10 @@ export const withReactions = (content: string, reactions: ReactionTally[]): stri
 /**
  * A ping a head can type without Discord's own `@`, which would name a member
  * and, in a private thread, add them to it: `!12` is the seat numbered 12 and
- * `!st` the Storytellers. Only at the start of a word, so `wow!12` and `!!`
+ * `!st` (or `!storyteller`) the Storytellers. Only at the start of a word, so `wow!12` and `!!`
  * are left alone.
  */
-const PING = /(^|[\s(])!(\d{1,2}|st)(?!\w)/gi;
+const PING = /(^|[\s(])!(\d{1,2}|st|storytellers?)(?!\w)/gi;
 
 export const hasPings = (content: string): boolean => new RegExp(PING.source, 'i').test(content);
 
@@ -160,7 +160,7 @@ export const expandPings = (
 ): { content: string; seats: number[] } => {
   const seats = new Set<number>();
   const expanded = content.replace(PING, (whole: string, before: string, token: string) => {
-    const target = token.toLowerCase() === 'st' ? ('st' as const) : Number(token);
+    const target = /^\d+$/.test(token) ? Number(token) : ('st' as const);
     const written = write(target);
     if (written === null) return whole;
     if (target !== 'st') seats.add(target);

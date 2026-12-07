@@ -132,7 +132,10 @@ Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `
 - Pings: `!12` is seat 12 and `!st` the Storytellers, written out in everything the bot says for
   a seat or copies into a booth (`withPings`). Discord's own `@` would name a member, and in a
   private thread add them to it. A seat the bot speaks for is written by name, and its heads are
-  mentioned for real in their den with a link to the message as they can open it (`tellPinged`). The game's end sets splits back to `known` and says who
+  mentioned for real in their den with a link to the message as they can open it (`tellPinged`).
+  A ping never tells of a thread: a seat is told only when it can read the message (so only the
+  seats in a whisper, for one made there), and the Storytellers' mention is written where it is
+  said (a whisper's own thread included: they are in it) and their name alone in every booth. The game's end sets splits back to `known` and says who
   each hydra was.
 
 What hiding cannot do: the roster is public (ADR-005), the heads hold the Players role, and Discord

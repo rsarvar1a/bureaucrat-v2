@@ -2,6 +2,8 @@ import { test, expect } from 'bun:test';
 import {
   barredFromActing,
   hydraAvatar,
+  hydraModes,
+  mutedInTown,
   MAX_HEADS,
   headRefusal,
   seatCalled,
@@ -82,4 +84,16 @@ test("only a hydra's other heads are kept from acting, and only where its lead a
   expect(barredFromActing('lead', false)).toBe(false);
   expect(barredFromActing('any', true)).toBe(false);
   expect(barredFromActing('any', false)).toBe(false);
+});
+
+test('a head is read-only in town only while a running game speaks from the den', () => {
+  const den = { voice: 'conjoined', relay: 'den' } as const;
+  expect(mutedInTown(den, true, true)).toBe(true);
+  expect(mutedInTown(den, false, true)).toBe(false);
+  expect(mutedInTown(den, true, false)).toBe(false);
+  expect(mutedInTown({ voice: 'conjoined', relay: 'in-place' }, true, true)).toBe(false);
+  expect(mutedInTown({ voice: 'separable', relay: 'den' }, true, true)).toBe(false);
+  expect(
+    mutedInTown(hydraModes({ hydraVoice: 'separable', hydraRelay: 'in-place', hydraSplits: 'hidden' }), true, true),
+  ).toBe(true);
 });

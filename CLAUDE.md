@@ -240,7 +240,8 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   thread, at Start and on arrival, so those sit in their thread list; not where hydra splits are hidden,
   `threadKindsForRole(role, blind)`), and the Storytellers get Manage
   Threads and Pin Messages. Startup re-applies them to every running game. A member's own overwrite on the game channel
-  has two reasons: an open synchronous whisper (no Send Messages, Send Messages in Threads allowed)
+  has three reasons: an open synchronous whisper or being a head of a hydra that speaks from its den
+  (`mutedInTown`; both no Send Messages, Send Messages in Threads allowed)
   and being a Moderator (not a Manager) who plays (no Manage Threads, no Pin Messages). Only
   `syncMemberOverwrite` (`games/member-overwrite.ts`) writes or removes it, from both at once; joins,
   departures, substitutions, whisper transitions, the game's end, startup, a change of the

@@ -8,12 +8,14 @@ const seat = (
   member: bigint | null = BigInt(100 + n),
 ): SeatedPlayer => ({
   member,
+  heads: [],
   seat: {
     id: `s${n}`,
     game: 'g',
     player: member === null ? null : `p${n}`,
     seat: n,
     nickname: null,
+    avatar: null,
     state: 'alive',
     traveler: false,
     claim: null,
@@ -92,4 +94,14 @@ test("a player's own seat follows the same rule", () => {
   expect(ownSeat(published, later, 'p4', true)).toBeNull();
   expect(ownSeat(null, later, 'p1', true)?.trueRole).toBe('Baron');
   expect(ownSeat(null, later, 'p1', false)).toBeNull();
+});
+
+test("a hydra's heads are published with its seat, and a seat nobody shares is published as it always was", () => {
+  const hydra = { ...seat(1), heads: [{ id: 'p9', member: 109n }] };
+  const [shared, alone] = snapshot([hydra, seat(2)]);
+  expect(shared!.heads).toEqual(['109']);
+  expect('heads' in alone!).toBe(false);
+  expect(publishedSquare([shared!], [hydra], false)![0]!.heads).toEqual([{ member: 109n }]);
+  expect(isPublished([shared!, alone!], [hydra, seat(2)], false)).toBe(true);
+  expect(isPublished([shared!, alone!], [seat(1), seat(2)], false)).toBe(false);
 });

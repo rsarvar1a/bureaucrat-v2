@@ -1,8 +1,10 @@
+import { S } from '../../../../strings';
+import { tellHydras } from '../hydra/speak';
 import type { Client } from 'discord.js';
 import { listViews } from '../../../../engine/discord/views/query';
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { DuplicateNomination, insertNomination, listNominationsOfPhase } from '../../../../drizzle/nominations';
-import { getParticipantByMember } from '../../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
 import { listSeating, type SeatedPlayer } from '../../../../drizzle/seating';
 import type { Game, GamePhase } from '../../../../schema/core/games.sql';
 import type { Nomination } from '../../../../schema/core/nominations.sql';
@@ -43,7 +45,7 @@ export const nominate = async (
   accusation: string,
   interaction: Interaction,
 ): Promise<NominateResult> => {
-  const participant = await getParticipantByMember(game.id, actorMember);
+  const participant = await getPrincipalByMember(game.id, actorMember);
   const seat = participant ? (await listSeating(game.id)).find((row) => row.seat.player === participant.id) : undefined;
   if (!seat) return { ok: false, reason: 'notSeated' };
   return nominateFor(client, game, phase, seat.seat.id, target, accusation, interaction);
@@ -126,6 +128,9 @@ export const nominateFor = async (
     { entityId: nomination.id, ids: { gnomination: nomination.id, gnomday: phase.id, gconfig: game.id } },
   );
   await publish(client, [dayChanged(phase.id)]);
+  if (defendant?.seat.player) {
+    await tellHydras(client, game, [defendant.seat.player], S.proxies.hydraNominated);
+  }
 
   return { ok: true, nomination };
 };

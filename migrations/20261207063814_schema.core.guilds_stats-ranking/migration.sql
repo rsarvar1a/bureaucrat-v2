@@ -1,0 +1,1 @@
+ALTER TABLE "core"."GuildSettings" ADD COLUMN "statsRanking" boolean DEFAULT true NOT NULL;

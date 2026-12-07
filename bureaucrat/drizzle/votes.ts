@@ -1,23 +1,34 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '../utilities/db';
 import { Vote } from '../schema/core/nominations.sql';
-import { Seating } from '../schema/core/seating.sql';
+import { SeatHead, Seating } from '../schema/core/seating.sql';
+import { headsBySeat, type Head } from './seating';
 import { Participant } from '../schema/core/people.sql';
 
 export type VoteRow = typeof Vote.$inferSelect;
 
 /** A ballot line with its seat as it is now and the member holding it (null once vacated). */
-export type BallotEntry = { vote: VoteRow; seat: typeof Seating.$inferSelect; member: bigint | null };
+export type BallotEntry = { vote: VoteRow; seat: typeof Seating.$inferSelect; member: bigint | null; heads: Head[] };
 
 /** The ballot in voting order. */
-export const listVotes = async (nominationId: string): Promise<BallotEntry[]> =>
-  db
+export const listVotes = async (nominationId: string): Promise<BallotEntry[]> => {
+  const rows = await db
     .select({ vote: Vote, seat: Seating, member: Participant.member })
     .from(Vote)
     .innerJoin(Seating, eq(Vote.player, Seating.id))
     .leftJoin(Participant, eq(Seating.player, Participant.id))
     .where(eq(Vote.nomination, nominationId))
     .orderBy(asc(Vote.position));
+  if (rows.length === 0) return [];
+
+  const heads = await headsBySeat(
+    inArray(
+      SeatHead.seat,
+      rows.map((row) => row.seat.id),
+    ),
+  );
+  return rows.map((row) => ({ ...row, heads: heads.get(row.seat.id) ?? [] }));
+};
 
 export const getVoteOfSeat = async (nominationId: string, seatId: string) => {
   const [row] = await db

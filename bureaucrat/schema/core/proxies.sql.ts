@@ -1,0 +1,50 @@
+import { unique } from 'drizzle-orm/pg-core';
+import { fk, primary, snowflake, timestamps } from '../helpers';
+import { core } from './.schema.sql';
+import { ProxyVia } from './enums.sql';
+import { Game } from './games.sql';
+import { Seating } from './seating.sql';
+
+/**
+ * Something the bot said as a hydra. The row is written before the send and
+ * `message` filled after it, and only then is an in-place `source` deleted, so
+ * a restart can tell what was left half done. `author` is the head who wrote
+ * it, which the Storytellers may ask and the message stats count.
+ */
+export const ProxiedMessage = core.table(
+  'ProxiedMessage',
+  {
+    id: primary.uuid(),
+    game: fk(Game.id, { onDelete: 'cascade' }),
+    seat: fk(Seating.id, { nullable: true, onDelete: 'set null' }),
+    author: snowflake().notNull(),
+    via: ProxyVia().notNull(),
+    /** The head's own message, where there was one, and the channel or thread it was written in. */
+    source: snowflake(),
+    sourceChannel: snowflake(),
+    /** Where it was said, and the message that says it. */
+    channel: snowflake().notNull(),
+    message: snowflake(),
+    ...timestamps(),
+  },
+  (table) => [unique().on(table.source), unique().on(table.message)],
+);
+
+/**
+ * A prompt in a hydra's own thread that the bot is listening to: a head's
+ * reply to it is said as the hydra in `destination`. One per destination.
+ */
+export const Mouthpiece = core.table(
+  'Mouthpiece',
+  {
+    id: primary.uuid(),
+    game: fk(Game.id, { onDelete: 'cascade' }),
+    seat: fk(Seating.id, { onDelete: 'cascade' }),
+    prompt: snowflake().notNull().unique(),
+    destination: snowflake().notNull(),
+    /** A message in `destination` that the next reply to the prompt answers; spent by that reply. */
+    replyTo: snowflake(),
+    ...timestamps(),
+  },
+  (table) => [unique().on(table.seat, table.destination)],
+);

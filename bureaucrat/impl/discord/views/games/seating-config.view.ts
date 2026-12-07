@@ -17,11 +17,26 @@ import { getGame } from '../../../../drizzle/games';
 import { getOrCreateGameSettings, updateGameSettings } from '../../../../drizzle/game-settings';
 import { inGuild } from '../../guards';
 import { storytells } from '../../guards/game';
+import type { ViewInteraction } from '../../../../engine/discord/views/types';
+import { missingVoicePermissions } from '../../games/hydra/relay';
+import { hydraModes } from '../../games/hydra/rules';
+import { ensureDenCards } from '../../games/hydra/speak';
 import { placeTownSquare } from '../../games/town-square';
 import { GameEvents } from './events';
 import { S } from '../../../../strings';
 
 type SeatingConfigState = Record<string, never>;
+
+/** Speaking for a hydra takes a webhook and the deletion of what its heads type: refused, and said why, while the bot cannot. */
+const mayMask = async (
+  interaction: ViewInteraction,
+  game: NonNullable<Awaited<ReturnType<typeof getGame>>>,
+): Promise<boolean> => {
+  const missing = await missingVoicePermissions(interaction.client, game);
+  if (missing.length === 0) return true;
+  await toast.followUp(interaction, S.errors.hydraPermissions(missing), { accent: accent.warning });
+  return false;
+};
 
 /** The select's value for no public square; a planned thread is `t:<name>`. */
 const NOWHERE = 'none';
@@ -62,6 +77,9 @@ export default createView<SeatingConfigState>()({
             settings.exposeRoles
               ? 'Players can click Details to see their own (apparent) role.'
               : 'Players are not shown any non-Traveler roles.',
+            '',
+            S.proxies.hydraVoiceNote(settings.hydraVoice),
+            ...(settings.hydraSplits === 'hidden' ? [S.proxies.hydraSplitsNote] : []),
           ].join('\n'),
         ),
         separator(),
@@ -86,6 +104,23 @@ export default createView<SeatingConfigState>()({
             view.customId('live'),
             `Roles · ${settings.rolesLive ? 'live' : 'on publish'}`,
             settings.rolesLive ? ButtonStyle.Success : ButtonStyle.Secondary,
+          ),
+        ),
+        buttonRow(
+          button(
+            view.customId('hydra-voice'),
+            S.proxies.hydraVoiceButton(settings.hydraVoice),
+            settings.hydraVoice === 'conjoined' ? ButtonStyle.Success : ButtonStyle.Secondary,
+          ),
+          button(
+            view.customId('hydra-relay'),
+            S.proxies.hydraRelayButton(settings.hydraRelay),
+            ButtonStyle.Secondary,
+          ).setDisabled(settings.hydraVoice !== 'conjoined' || settings.hydraSplits === 'hidden'),
+          button(
+            view.customId('hydra-splits'),
+            S.proxies.hydraSplitsButton(settings.hydraSplits),
+            settings.hydraSplits === 'hidden' ? ButtonStyle.Success : ButtonStyle.Secondary,
           ),
         ),
       ),
@@ -121,6 +156,63 @@ export default createView<SeatingConfigState>()({
 
       const settings = await getOrCreateGameSettings(ctx.view.entityId!);
       await updateGameSettings(ctx.view.entityId!, { rolesLive: !settings.rolesLive });
+      await ctx.notify(GameEvents.Changed);
+
+      return { action: 'render' };
+    },
+
+    'hydra-voice': async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+
+      const game = await getGame(ctx.view.entityId!);
+      if (!game) return { action: 'render' };
+      const settings = await getOrCreateGameSettings(game.id);
+      // Hidden splits hold the voice where it is (`hydraModes`).
+      if (settings.hydraSplits === 'hidden') return { action: 'render' };
+
+      if (settings.hydraVoice === 'separable' && !(await mayMask(interaction, game))) return { action: 'render' };
+
+      await updateGameSettings(game.id, {
+        hydraVoice: settings.hydraVoice === 'separable' ? 'conjoined' : 'separable',
+      });
+      await ensureDenCards(interaction.client, game);
+      await ctx.notify(GameEvents.Changed);
+
+      return { action: 'render' };
+    },
+
+    'hydra-relay': async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+
+      const settings = await getOrCreateGameSettings(ctx.view.entityId!);
+      if (settings.hydraSplits === 'hidden') return { action: 'render' };
+      await updateGameSettings(ctx.view.entityId!, {
+        hydraRelay: settings.hydraRelay === 'in-place' ? 'den' : 'in-place',
+      });
+      await ctx.notify(GameEvents.Changed);
+
+      return { action: 'render' };
+    },
+
+    // Hiding who is in which hydra takes the other two settings with it; showing them again leaves those as they are.
+    'hydra-splits': async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+
+      const game = await getGame(ctx.view.entityId!);
+      if (!game) return { action: 'render' };
+      const settings = await getOrCreateGameSettings(game.id);
+
+      if (settings.hydraSplits === 'known') {
+        if (!(await mayMask(interaction, game))) return { action: 'render' };
+        const modes = hydraModes({ ...settings, hydraSplits: 'hidden' });
+        await updateGameSettings(game.id, { hydraSplits: 'hidden', hydraVoice: modes.voice, hydraRelay: modes.relay });
+      } else {
+        await updateGameSettings(game.id, { hydraSplits: 'known' });
+      }
+      await ensureDenCards(interaction.client, game);
       await ctx.notify(GameEvents.Changed);
 
       return { action: 'render' };

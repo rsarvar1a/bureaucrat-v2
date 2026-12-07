@@ -39,7 +39,7 @@ import { publishSeating } from '../../../games/town-square';
 import { displayNames } from '../../queue/members';
 import { namer } from '../../naming';
 import { GameEvents } from '../events';
-import { roleLook, seatLabel, townSquare } from './render';
+import { roleLook, seatLabel, townSquare, seatMembers } from './render';
 import { characterChoices } from './roles';
 import { getScriptSummary } from '../../../../../drizzle/scripts';
 import { S } from '../../../../../strings';
@@ -139,11 +139,14 @@ const liveForm = modal<SeatingState>()({
       await toast.ephemeral(interaction, S.errors.notHere, { accent: accent.warning });
       return;
     }
-    const [players, rows, settings] = await Promise.all([
+    const [everyone, rows, settings] = await Promise.all([
       listParticipants(game.id, 'Player'),
       listSeating(game.id),
       getOrCreateGameSettings(game.id),
     ]);
+    // A grimoire has one player per seat: a hydra is matched by its lead, under the seat's name.
+    const headIds = new Set(rows.flatMap((row) => row.heads.map((head) => head.id)));
+    const players = everyone.filter((p) => !headIds.has(p.id));
 
     // The same seats as last time, however they sit: the last matching applies as it is.
     const kept = rememberedMatch(parsed.seats, settings.liveSeatMap, new Set(players.map((p) => p.id)));
@@ -232,13 +235,8 @@ export default createView<SeatingState>()({
       getOrCreateGameSettings(game.id),
     ]);
     const [names, name] = await Promise.all([
-      displayNames(client, game.guild, [...rows.map((r) => r.member), ...unseated.map((p) => p.member)]),
-      namer(
-        client,
-        game.guild,
-        view.channel,
-        rows.map((r) => r.member),
-      ),
+      displayNames(client, game.guild, [...seatMembers(rows), ...unseated.map((p) => p.member)]),
+      namer(client, game.guild, view.channel, seatMembers(rows)),
     ]);
 
     const seat = picked(rows, view);
@@ -354,6 +352,7 @@ export default createView<SeatingState>()({
             button(view.customId('roles'), 'Set roles', ButtonStyle.Primary),
             button(view.customId('nickname'), 'Set nickname', ButtonStyle.Secondary),
             button(view.customId('associate'), 'Set player', ButtonStyle.Secondary),
+            button(view.customId('heads'), S.proxies.hydraHeadsButton, ButtonStyle.Secondary),
             // Mid-game, a seat added before this existed may have no thread; this makes any missing.
             ...(game.state === 'running'
               ? [button(view.customId('st-thread'), 'ST thread', ButtonStyle.Secondary)]
@@ -482,6 +481,23 @@ export default createView<SeatingState>()({
         'gseatroles',
         { interaction },
         { visibility: 'ephemeral', state: { seat: seat.seat.id, truePage: 0, apparentPage: 0 } },
+      );
+    },
+
+    heads: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+
+      const { seat } = await current(ctx);
+      if (!seat) {
+        await interaction.deferUpdate();
+        return { action: 'render' };
+      }
+
+      await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+      await ctx.spawnView(
+        'gseatheads',
+        { interaction },
+        { visibility: 'ephemeral', state: { seat: seat.seat.id, head: null } },
       );
     },
 

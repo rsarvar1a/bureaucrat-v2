@@ -7,17 +7,26 @@ export type SquareSeat = Pick<
   typeof Seating.$inferSelect,
   'seat' | 'nickname' | 'state' | 'traveler' | 'trueRole' | 'trueAlignment' | 'apparentRole' | 'apparentAlignment'
 >;
-export type SquareRow = { seat: SquareSeat; member: bigint | null };
+/** `heads` are the others sharing a hydra's seat with `member`, its lead. */
+export type SquareRow = {
+  seat: SquareSeat;
+  member: bigint | null;
+  heads?: { member: bigint }[];
+  /** A hydra whose heads this reader is not to be told (`views/games/hydra/mask.ts`): it is written by name alone. */
+  masked?: boolean;
+};
 
 /** The fields a "roles live" game lets through without a publish. */
 const ROLE_FIELDS = ['traveler', 'trueRole', 'trueAlignment', 'apparentRole', 'apparentAlignment'] as const;
 
 /** The seating as the players may see it, frozen at a publish. */
 export const snapshot = (rows: SeatedPlayer[]): PublishedSeat[] =>
-  rows.map(({ seat, member }) => ({
+  rows.map(({ seat, member, heads }) => ({
     id: seat.id,
     player: seat.player,
     member: member === null ? null : String(member),
+    // Left out for a seat nobody shares, so a publish from before hydras still compares equal.
+    ...(heads.length > 0 ? { heads: heads.map((head) => String(head.member)) } : {}),
     seat: seat.seat,
     nickname: seat.nickname,
     state: seat.state,
@@ -48,12 +57,19 @@ export const publishedSquare = (
   if (!published) return null;
   const liveById = new Map(live.map((row) => [row.seat.id, row]));
   return published.map((row) => {
-    const { member, ...seat } = rolesLive ? withLiveRoles(row, liveById.get(row.id)) : row;
-    return { seat, member: member === null ? null : BigInt(member) };
+    const { member, heads, ...seat } = rolesLive ? withLiveRoles(row, liveById.get(row.id)) : row;
+    return {
+      seat,
+      member: member === null ? null : BigInt(member),
+      heads: (heads ?? []).map((head) => ({ member: BigInt(head) })),
+    };
   });
 };
 
-/** The published seat of a participant, or the live one when roles are live and they are seated. */
+/**
+ * The published seat of a participant, or the live one when roles are live and they are seated. The participant
+ * is whoever the seat's record is kept on: a hydra's lead, for any of its heads.
+ */
 export const ownSeat = (
   published: PublishedSeat[] | null,
   live: SeatedPlayer[],

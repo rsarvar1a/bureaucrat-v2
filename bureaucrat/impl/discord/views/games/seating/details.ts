@@ -3,14 +3,16 @@ import type { Client } from 'discord.js';
 import { linear, text, separator, v2 } from '../../../../../engine/discord/elements';
 import type { MessagePayload } from '../../../../../engine/discord/views/types';
 import { getOrCreateGameSettings } from '../../../../../drizzle/game-settings';
-import { getParticipantByMember } from '../../../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../../../drizzle/seat-heads';
 import { listSeating } from '../../../../../drizzle/seating';
 import { ownSeat, publishedSquare } from '../../../games/published';
 import type { Game } from '../../../../../schema/core/games.sql';
 import { namer } from '../../naming';
-import { roleLook, roleTag, townSquare } from './render';
+import { roleLook, roleTag, townSquare, seatMembers } from './render';
 import { characterChoices } from './roles';
 import { getScriptSummary } from '../../../../../drizzle/scripts';
+import { showFor } from '../../../games/hydra/rules';
+import { masker } from '../hydra/mask';
 import { S } from '../../../../../strings';
 import { publishedLine } from './published-line';
 
@@ -33,18 +35,13 @@ export const seatingDetails = async (
   const [live, settings, participant, script] = await Promise.all([
     listSeating(game.id),
     getOrCreateGameSettings(game.id),
-    getParticipantByMember(game.id, member),
+    getPrincipalByMember(game.id, member),
     getScriptSummary(game.id),
   ]);
   const look = roleLook(client, game.guild, characterChoices(script?.json));
 
   if (participant && (participant.role === 'Storyteller' || participant.role === 'Kibitzer')) {
-    const name = await namer(
-      client,
-      game.guild,
-      channelId,
-      live.map((r) => r.member),
-    );
+    const name = await namer(client, game.guild, channelId, seatMembers(live));
     return {
       ...v2(
         linear(
@@ -57,13 +54,9 @@ export const seatingDetails = async (
     };
   }
 
-  const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive);
-  const name = await namer(
-    client,
-    game.guild,
-    channelId,
-    (rows ?? []).map((r) => r.member),
-  );
+  const hide = masker(showFor(settings.hydraSplits, false));
+  const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive)?.map(hide) ?? null;
+  const name = await namer(client, game.guild, channelId, seatMembers(rows ?? []));
 
   const own: string[] = [];
   if (settings.exposeRoles) {

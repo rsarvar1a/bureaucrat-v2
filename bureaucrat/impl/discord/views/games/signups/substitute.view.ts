@@ -13,7 +13,7 @@ import { substitute, type Incoming } from '../../../games/substitute';
 import { displayNames } from '../../queue/members';
 import { namer } from '../../naming';
 import { GameEvents } from '../events';
-import { EMPTY_SEAT, seatLabel } from '../seating/render';
+import { EMPTY_SEAT, seatLabel, seatMembers } from '../seating/render';
 import { S } from '../../../../../strings';
 
 type SubstituteState = { out: string | null; in: string | null } & ConfirmState<'substitute'>;
@@ -28,6 +28,7 @@ const REFUSALS: Record<string, string> = {
   'no-incoming': 'That candidate is gone.',
   'incoming-seated': S.errors.incomingSeated,
   'incoming-not-player': 'Only a Player can take a seat.',
+  'no-outgoing': 'That player no longer holds that seat.',
 };
 
 const swap = confirmButton<SubstituteState>()({
@@ -36,9 +37,10 @@ const swap = confirmButton<SubstituteState>()({
   style: ButtonStyle.Primary,
   onConfirm: async (ctx, interaction) => {
     const game = await getGame(ctx.view.entityId!);
-    const out = ctx.view.state?.out;
+    // A hydra's seat is listed once per head, as `seat:participant`.
+    const [out, head] = (ctx.view.state?.out ?? '').split(':');
     const incoming = parseIncoming(ctx.view.state?.in);
-    const result = game && out && incoming ? await substitute(interaction.client, game, out, incoming) : null;
+    const result = game && out && incoming ? await substitute(interaction.client, game, out, incoming, head) : null;
 
     await ctx.updateState({ 'confirming:substitute': false, out: null, in: null });
     await ctx.notifyAll(GameEvents.Changed);
@@ -87,7 +89,7 @@ export default createView<SubstituteState>()({
       listUnseatedPlayers(game.id),
     ]);
     const names = await displayNames(client, game.guild, [
-      ...seating.map((r) => r.member),
+      ...seatMembers(seating),
       ...pending.map((s) => s.member),
       ...unseated.map((p) => p.member),
     ]);
@@ -98,13 +100,25 @@ export default createView<SubstituteState>()({
       ...unseated.map((p) => ({ value: `p:${p.id}`, label: `${name(p.member)} · unseated player` })),
     ].slice(0, 25);
 
-    const out = seating.find((r) => r.seat.id === view.state?.out) ?? null;
+    const going = seating
+      .flatMap((r) =>
+        r.heads.length === 0 || r.seat.player === null
+          ? [{ value: r.seat.id, label: seatLabel(r, names), seat: r.seat.seat, member: r.member }]
+          : [{ id: r.seat.player, member: r.member! }, ...r.heads].map((head) => ({
+              value: `${r.seat.id}:${head.id}`,
+              label: `${seatLabel(r, names)} · ${name(head.member)}`,
+              seat: r.seat.seat,
+              member: head.member as bigint | null,
+            })),
+      )
+      .slice(0, 25);
+    const out = going.find((o) => o.value === view.state?.out) ?? null;
     const incoming = candidates.find((c) => c.value === view.state?.in) ?? null;
     const ready = !!out && !!incoming;
 
     const summary =
       out && incoming
-        ? `**${incoming.label.split(' · ')[0]}** takes seat ${out.seat.seat} from **${name(out.member)}**, with every thread they were in.`
+        ? `**${incoming.label.split(' · ')[0]}** takes seat ${out.seat} from **${name(out.member)}**, with every thread they were in.`
         : 'You can use this menu to substitute a pending player for an outgoing player.';
 
     return v2(
@@ -113,16 +127,12 @@ export default createView<SubstituteState>()({
         text(summary),
         separator(),
         selectRow(
-          select(view.customId('out'), seating.length === 0 ? 'Nobody is seated...' : 'Seated player going out')
-            .setDisabled(seating.length === 0)
+          select(view.customId('out'), going.length === 0 ? 'Nobody is seated...' : 'Seated player going out')
+            .setDisabled(going.length === 0)
             .addOptions(
-              seating.length === 0
+              going.length === 0
                 ? [{ label: '—', value: 'none' }]
-                : seating.map((r) => ({
-                    label: seatLabel(r, names),
-                    value: r.seat.id,
-                    default: r.seat.id === out?.seat.id,
-                  })),
+                : going.map((o) => ({ label: o.label.slice(0, 100), value: o.value, default: o.value === out?.value })),
             ),
         ),
         selectRow(

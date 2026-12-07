@@ -1,7 +1,9 @@
 import { Client, Events, type ClientEvents } from 'discord.js';
 
 import onInteractionCreate from '../handlers/onInteractionCreate';
+import onMessageCreate from '../handlers/onMessageCreate';
 import onMessageDelete from '../handlers/onMessageDelete';
+import onMessageUpdate from '../handlers/onMessageUpdate';
 import onGuildMemberUpdate from '../handlers/onGuildMemberUpdate';
 import onGuildRoleUpdate from '../handlers/onGuildRoleUpdate';
 import onClientReady from '../handlers/onClientReady';
@@ -34,6 +36,9 @@ export const handlers = [
 
   // State that changes outside the bot: view messages deleted by hand.
   new TopLevelHandlerDefinition('on', Events.MessageDelete, onMessageDelete),
+  // What a head of a conjoined hydra types, which the bot says for them (`games/hydra/listen.ts`).
+  new TopLevelHandlerDefinition('on', Events.MessageCreate, onMessageCreate),
+  new TopLevelHandlerDefinition('on', Events.MessageUpdate, onMessageUpdate),
   // Who is a Moderator or Manager, which a playing member's channel overwrite follows.
   new TopLevelHandlerDefinition('on', Events.GuildMemberUpdate, onGuildMemberUpdate),
   new TopLevelHandlerDefinition('on', Events.GuildRoleUpdate, onGuildRoleUpdate),

@@ -131,5 +131,24 @@ export const whisperThreadName = (names: string[], free = false): string => {
 export const renamedWhisperThread = (free: boolean, title: string): string =>
   `${PREFIX(free)} ${title.trim()}`.slice(0, NAME_LIMIT).trimEnd();
 
+/**
+ * The tag of a booth: the whisper thread it is a side of, and the hydra (by
+ * its lead) whose side it is. See `booths.ts`.
+ */
+export const boothTag = (mainThreadId: string, participantId: string): string => `${mainThreadId}|${participantId}`;
+
+export const parseBoothTag = (tag: string | null | undefined): { main: string; participant: string } | null => {
+  const [main, participant, ...rest] = (tag ?? '').split('|');
+  return main && participant && rest.length === 0 ? { main, participant } : null;
+};
+
+/** The booths among some threads that are sides of one whisper thread. */
+export const boothsOf = <T extends { tag: string | null }>(booths: T[], mainThreadId: string): T[] =>
+  booths.filter((booth) => parseBoothTag(booth.tag)?.main === mainThreadId);
+
+/** `Whisper - Ann, Red` becomes `Red · Whisper - Ann, Red` for Red's side of it. */
+export const boothThreadName = (hydra: string, whisper: string): string =>
+  `${hydra.trim()} · ${whisper}`.slice(0, NAME_LIMIT).trimEnd();
+
 /** The tag a whisper thread carries: its participant set, so the next whisper between the same people reuses it. */
 export const setTag = (participantIds: string[]): string => [...participantIds].sort().join(',');

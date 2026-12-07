@@ -67,6 +67,9 @@ const rowOf = (exportId: string, channel: bigint, m: Message): MessageInsert => 
   embeds: m.embeds.filter((e) => e.data.type === EmbedType.Rich).map((e) => e.toJSON()),
   components: m.components.length > 0 ? m.components.map((c) => c.toJSON()) : null,
   extras: {
+    ...(m.webhookId
+      ? { speaker: { name: m.author.username, avatar: m.author.displayAvatarURL({ extension: 'png', size: 128 }) } }
+      : {}),
     ...(m.poll
       ? {
           poll: {

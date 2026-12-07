@@ -25,7 +25,7 @@ import { closeDay, isOpen, openNominations, reopenDay } from '../../games/nomina
 import { namer } from '../naming';
 import { parseScript } from '../../games/script/parse';
 import { nightOrderText } from './night-order';
-import { roleLook } from './seating/render';
+import { roleLook, seatMembers, who } from './seating/render';
 import { inGuild } from '../../guards';
 import { storytells } from '../../guards/game';
 import { FIRST, key, label, next, ordinal, parse, previous, sequence, shift, type PhaseRef } from '../../games/phases';
@@ -131,8 +131,8 @@ const paint = async (view: ViewRow<PhasesState>, client: Client) => {
     const onBlock = nominations.find((n) => n.block);
     const nominee = onBlock?.defendant ? await getSeatedPlayer(onBlock.defendant) : null;
     const game = await getGame(view.entityId!);
-    const name = game ? await namer(client, game.guild, view.channel, [nominee?.member]) : null;
-    const blockText = onBlock ? ` · ${nominee && name ? name(nominee.member) : 'the Storyteller'} on the block` : '';
+    const name = game ? await namer(client, game.guild, view.channel, seatMembers([nominee])) : null;
+    const blockText = onBlock ? ` · ${nominee && name ? who(nominee, name) : 'the Storyteller'} on the block` : '';
     summary = `${nominations.length} nomination${nominations.length === 1 ? '' : 's'} today${blockText}.`;
     nominationsButton = !day.nominationsOpenedAt
       ? button(view.customId('nominations'), 'Open nominations', ButtonStyle.Primary).setDisabled(busy)

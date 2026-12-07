@@ -3,7 +3,10 @@ import { accent } from '../../../../engine/discord/elements';
 import { toast } from '../../../../engine/discord/reply';
 import { getGameByChannel } from '../../../../drizzle/games';
 import { getManagedThreadBySnowflake } from '../../../../drizzle/managed-threads';
-import { getParticipantByMember } from '../../../../drizzle/participants';
+import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
+import { getParticipant } from '../../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
+import { listSeating } from '../../../../drizzle/seating';
 import { getOpenWhisperOfThread, type WhisperRow } from '../../../../drizzle/whispers';
 import type { Game } from '../../../../schema/core/games.sql';
 import type { Participant } from '../../../../schema/core/people.sql';
@@ -35,13 +38,35 @@ export const whisperContext = async (
     return null;
   }
 
-  const me = await getParticipantByMember(game.id, actor.id);
+  const me = await getPrincipalByMember(game.id, actor.id);
   if (!me) {
     await toast.ephemeral(interaction, S.errors.notInGame, { accent: accent.warning });
     return null;
   }
 
   return { game, me };
+};
+
+/**
+ * Whom a `/whispers` command invites: a member, or a seat by its number. A
+ * game that hides its hydras' splits takes the seat only, since naming a
+ * member and being told which hydra answered would give the split away.
+ */
+export const inviteeOf = async (
+  game: GameRow,
+  named: { player?: { id: string } | null; seat?: number | null },
+): Promise<{ ok: true; invitee: ParticipantRow } | { ok: false; message: string }> => {
+  const hidden = (await getOrCreateGameSettings(game.id)).hydraSplits === 'hidden';
+
+  if (named.seat != null) {
+    const row = (await listSeating(game.id)).find((r) => r.seat.seat === named.seat);
+    const invitee = row?.seat.player ? await getParticipant(row.seat.player) : undefined;
+    return invitee ? { ok: true, invitee } : { ok: false, message: S.errors.whisperNoSuchSeat };
+  }
+  if (hidden || !named.player) return { ok: false, message: S.errors.whisperBySeat };
+
+  const invitee = await getPrincipalByMember(game.id, BigInt(named.player.id));
+  return invitee ? { ok: true, invitee } : { ok: false, message: S.errors.whisperRefused['invitee-not-player']! };
 };
 
 /** The open whisper of the thread a command was run in, or null when it was run anywhere else. */

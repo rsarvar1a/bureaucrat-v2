@@ -58,6 +58,10 @@ export default createView<RankingState>()({
     const guild = BigInt(view.entityId!);
 
     const [rows, settings] = await Promise.all([listPlayerResults(guild), getOrCreateGuildSettings(guild)]);
+    // Turned off since this pane was opened: it shows nothing more.
+    if (!settings.statsRanking) {
+      return v2(linear(text(S.errors.rankingOff), separator(), dismiss.row(view)).setAccentColor(accent.neutral));
+    }
     const threshold = settings.statsNormalization;
     const records = sortRecords(playerRecords(rows, threshold), state.sort, state.descending);
 

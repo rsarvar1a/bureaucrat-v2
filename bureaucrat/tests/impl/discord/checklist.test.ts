@@ -2,7 +2,11 @@ import { test, expect } from 'bun:test';
 import { checklist, renderChecklist } from '../../../impl/discord/views/games/checklist';
 import type { SeatedPlayer } from '../../../drizzle/seating';
 
-const seat = (trueRole: string | null): SeatedPlayer => ({ seat: { trueRole } as SeatedPlayer['seat'], member: 1n });
+const seat = (trueRole: string | null): SeatedPlayer => ({
+  seat: { trueRole } as SeatedPlayer['seat'],
+  member: 1n,
+  heads: [],
+});
 
 const empty = { script: null, seating: [], unseated: 0, pending: 0 };
 

@@ -1,25 +1,33 @@
-import { SlashCommandBooleanOption, SlashCommandSubcommandBuilder, SlashCommandUserOption } from 'discord.js';
+import {
+  SlashCommandBooleanOption,
+  SlashCommandSubcommandBuilder,
+  SlashCommandIntegerOption,
+  SlashCommandUserOption,
+} from 'discord.js';
 import { Option, Superbuilder } from '../../../../engine/discord/commands/builders/superbuilder';
 import { accent } from '../../../../engine/discord/elements';
 import { toast } from '../../../../engine/discord/reply';
-import { getParticipantByMember } from '../../../../drizzle/participants';
 import { proposeWhisper } from '../../games/whispers/post';
-import { whisperContext } from './context';
+import { inviteeOf, whisperContext } from './context';
 import { S } from '../../../../strings';
 
 export default new Superbuilder(new SlashCommandSubcommandBuilder())
   .describe('Invite a player to a whisper.')
-  .withOption(new Option('player', SlashCommandUserOption, true).describe('Who to whisper with'))
+  .withOption(new Option('player', SlashCommandUserOption).describe('Who to whisper with'))
+  .withOption(
+    new Option('seat', SlashCommandIntegerOption).describe('Their seat number, instead: how a hydra is invited'),
+  )
   .withOption(new Option('async', SlashCommandBooleanOption).describe('Take it from the asynchronous allowance'))
   .define(async (interaction, params) => {
     const found = await whisperContext(interaction);
     if (!found) return;
 
-    const invitee = await getParticipantByMember(found.game.id, BigInt(params.player.id));
-    if (!invitee) {
-      await toast.ephemeral(interaction, S.errors.whisperRefused['invitee-not-player'], { accent: accent.warning });
+    const named = await inviteeOf(found.game, params);
+    if (!named.ok) {
+      await toast.ephemeral(interaction, named.message, { accent: accent.warning });
       return;
     }
+    const { invitee } = named;
 
     const posted = await proposeWhisper(
       interaction.client,

@@ -9,6 +9,7 @@ import {
   type TeamOf,
 } from '../../../games/script/alignment';
 import type { Character } from '../../../games/script/characters';
+import { HYDRA, seatCalled, seatCalledPlain } from '../../../games/hydra/rules';
 import type { Name } from '../../naming';
 
 /** What drawing a role takes: the emotes in reach, and which team a role name is. */
@@ -32,7 +33,19 @@ export const EMPTY_SEAT = 'Empty seat';
 
 /** What a seat is called, plain: the nickname, else the display name, else `Empty seat`. */
 export const seatName = (row: SquareRow, names: Record<string, string>): string =>
-  row.seat.nickname ?? (row.member === null ? EMPTY_SEAT : (names[String(row.member)] ?? String(row.member)));
+  row.masked
+    ? (row.seat.nickname ?? HYDRA)
+    : seatCalledPlain(calledOf(row), (member) => names[String(member)] ?? String(member), EMPTY_SEAT);
+
+const calledOf = (row: SquareRow) => ({
+  nickname: row.seat.nickname,
+  lead: row.member,
+  heads: (row.heads ?? []).map((head) => head.member),
+});
+
+/** Everyone the rows name, a hydra's other heads included: what a `namer` has to look up. */
+export const seatMembers = (rows: (SquareRow | null | undefined)[]): (bigint | null)[] =>
+  rows.flatMap((row) => (row && !row.masked ? [row.member, ...(row.heads ?? []).map((head) => head.member)] : []));
 
 export const seatLabel = (row: SquareRow, names: Record<string, string>): string =>
   `${row.seat.seat}. ${seatName(row, names)}`;
@@ -51,11 +64,9 @@ export const roleTag = (role: string, look: RoleLook, alignment: Alignment | nul
 export const stateTag = (state: LifeState, emote: EmoteOf): string =>
   emote(STATE_EMOTE[state])?.mention ?? STATE_LABEL[state];
 
-export const who = (row: SquareRow, name: Name): string => {
-  // An empty seat has nobody to name; its nickname, if any, is what it is called.
-  if (row.member === null) return `**${row.seat.nickname ?? EMPTY_SEAT}**`;
-  return `${name(row.member)}${row.seat.nickname ? ` (${row.seat.nickname})` : ''}`;
-};
+/** An empty seat has nobody to name; its nickname, if any, is what it is called. A hydra goes by its name, heads after. */
+export const who = (row: SquareRow, name: Name): string =>
+  seatCalled(calledOf(row), name, row.masked ? 'mask' : 'names', EMPTY_SEAT);
 
 /** ` the <true> (as <apparent>)`, or nothing when no true role is set. */
 export const roleOf = (row: SquareRow, look: RoleLook): string => {

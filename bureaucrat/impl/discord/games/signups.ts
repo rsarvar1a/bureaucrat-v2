@@ -3,6 +3,7 @@ import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { insertFollow } from '../../../drizzle/follows';
 import { listThreadsOfParticipant } from '../../../drizzle/managed-thread-participants';
 import { getParticipantByMember, insertParticipant } from '../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../drizzle/seat-heads';
 import {
   deleteSignup,
   deleteSignupsFollowing,
@@ -144,7 +145,8 @@ export const acceptSignup = async (client: Client, game: GameRow, signupId: stri
   }
 
   if (signup.role === 'Backpacker') {
-    const host = signup.follows !== null ? await getParticipantByMember(game.id, signup.follows) : undefined;
+    // Whoever was named, it is their seat that is followed: a hydra's record is kept on its lead.
+    const host = signup.follows !== null ? await getPrincipalByMember(game.id, signup.follows) : undefined;
     if (!host || host.role !== 'Player') return { ok: false, reason: 'no-host' };
     if (!signup.hostAgreedAt) return { ok: false, reason: 'awaiting-host' };
 

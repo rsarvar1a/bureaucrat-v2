@@ -5,6 +5,8 @@ import { insertManagedThread, listManagedThreads } from '../../../drizzle/manage
 import { listSeating } from '../../../drizzle/seating';
 import { logger } from '../../../utilities/logger';
 import type { Game } from '../../../schema/core/games.sql';
+import { missingVoicePermissions } from './hydra/relay';
+import { ensureDenCards } from './hydra/speak';
 import { ensureStThreads } from './st-threads';
 import { roleMentions, trackedRoles } from './roles';
 
@@ -92,6 +94,13 @@ export const startGame = async (client: Client, game: GameRow): Promise<StartRes
   report.failed.push(...threads.failed);
 
   await updateGame(game.id, { state: 'running' });
+
+  // A game whose hydras speak as one: each gets its Speak card, and the bot must be able to speak.
+  if ((await getOrCreateGameSettings(game.id)).hydraVoice === 'conjoined') {
+    const missing = await missingVoicePermissions(client, game);
+    if (missing.length > 0) report.failed.push(`the hydras' voice (${missing.join(', ')})`);
+    await ensureDenCards(client, { ...game, state: 'running' });
+  }
 
   return { ok: true, report };
 };

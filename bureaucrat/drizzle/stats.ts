@@ -42,11 +42,14 @@ export const recountGameMessages = (game: string, exportId: string, exportMessag
     await tx.delete(GameMessageStats).where(eq(GameMessageStats.game, game));
     await tx.execute(sql`
       WITH stepped AS (
-        SELECT author,
-               "createdAt" AS at,
-               "createdAt" - lag("createdAt") OVER (ORDER BY "createdAt") AS gap
-        FROM core."ExportMessage"
-        WHERE export = ${exportId} AND NOT bot AND NOT system
+        SELECT COALESCE(said.author, em.author) AS author,
+               em."createdAt" AS at,
+               em."createdAt" - lag(em."createdAt") OVER (ORDER BY em."createdAt") AS gap
+        FROM core."ExportMessage" em
+        -- What a hydra said is its head's message. One copied from a reply in the hydra's own thread
+        -- ('den') is left out: that reply is in the export and counted already.
+        LEFT JOIN core."ProxiedMessage" said ON said.message = em.message AND said.via <> 'den'
+        WHERE em.export = ${exportId} AND NOT em.system AND (NOT em.bot OR said.id IS NOT NULL)
       ),
       stretched AS (
         SELECT *,

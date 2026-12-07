@@ -3,6 +3,7 @@ import { Superbuilder } from '../../../../engine/discord/commands/builders/super
 import { accent } from '../../../../engine/discord/elements';
 import { toast } from '../../../../engine/discord/reply';
 import { getParticipantByMember } from '../../../../drizzle/participants';
+import { getSeatHead } from '../../../../drizzle/seat-heads';
 import { getSeatOfParticipant } from '../../../../drizzle/seating';
 import { getSignupByMember } from '../../../../drizzle/signups';
 import { removeMember } from '../../games/members';
@@ -44,7 +45,7 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
       await toast.ephemeral(interaction, S.errors.storytellerCannotWithdraw, { accent: accent.warning });
       return;
     }
-    if (await getSeatOfParticipant(participant.id)) {
+    if ((await getSeatOfParticipant(participant.id)) || (await getSeatHead(participant.id))) {
       await toast.ephemeral(interaction, S.errors.seatedCannotWithdraw, { accent: accent.warning });
       return;
     }

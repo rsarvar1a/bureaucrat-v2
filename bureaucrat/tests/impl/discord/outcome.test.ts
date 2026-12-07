@@ -7,6 +7,7 @@ const teamOf = teamLookup(null);
 
 const seat = (n: number, trueRole: string | null, over: Partial<SeatedPlayer['seat']> = {}): SeatedPlayer => ({
   member: BigInt(100 + n),
+  heads: [],
   seat: {
     id: `s${n}`,
     game: 'g',
@@ -50,5 +51,14 @@ test('the record freezes the role and side of each picked seat', () => {
   expect(winnersFrom(rows, ['s2', 's4'], teamOf)).toEqual([
     { participant: 'p2', member: 102n, role: 'Imp', alignment: 'evil' },
     { participant: 'p4', member: 104n, role: 'Beggar', alignment: null },
+  ]);
+});
+
+test('every head of a hydra is recorded as a winner with its seat', () => {
+  const hydra = { ...seat(1, 'Chef'), heads: [{ id: 'p9', member: 109n }] };
+  const winners = winnersFrom([hydra, seat(2, 'Imp')], ['s1'], teamOf);
+  expect(winners.map((w) => [w.participant, w.member, w.role])).toEqual([
+    ['p1', 101n, 'Chef'],
+    ['p9', 109n, 'Chef'],
   ]);
 });

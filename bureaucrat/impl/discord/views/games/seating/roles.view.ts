@@ -24,7 +24,7 @@ import { ALIGNMENT_LABEL, nextAlignment, type Alignment } from '../../../games/s
 import { TEAM_LABEL } from '../../../games/script/characters';
 import { setSeat } from '../../../games/seats';
 import { GameEvents } from '../events';
-import { roleEmote, roleLook, roleOf, TRAVELER_MARK, who, type RoleLook } from './render';
+import { roleEmote, roleLook, roleOf, TRAVELER_MARK, who, type RoleLook, seatMembers } from './render';
 import { namer } from '../../naming';
 import { characterChoices, pageOfCharacters } from './roles';
 
@@ -209,7 +209,7 @@ export default createView<RolesState>()({
       );
     };
 
-    const name = await namer(client, game.guild, view.channel, [row.member]);
+    const name = await namer(client, game.guild, view.channel, seatMembers([row]));
     const line = seat.trueRole ? `${who(row, name)} is${roleOf(row, look)}.` : `${who(row, name)} has no role yet.`;
 
     return v2(

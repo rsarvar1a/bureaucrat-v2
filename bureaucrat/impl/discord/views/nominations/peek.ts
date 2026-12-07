@@ -7,7 +7,7 @@ import type { Nomination } from '../../../../schema/core/nominations.sql';
 import type { Game } from '../../../../schema/core/games.sql';
 import { consoleBallot, headline, statusLine } from '../../games/nominations/format';
 import { statusOf, tally } from '../../games/nominations/rules';
-import { roleLook, stateTag, who } from '../games/seating/render';
+import { roleLook, stateTag, who, seatMembers } from '../games/seating/render';
 import { namer } from '../naming';
 
 type GameRow = typeof Game.$inferSelect;
@@ -25,11 +25,7 @@ export const ballotPeek = async (
     getSeatedPlayer(nomination.plaintiff),
     nomination.defendant ? getSeatedPlayer(nomination.defendant) : null,
   ]);
-  const name = await namer(client, game.guild, channelId, [
-    accuser?.member,
-    nominee?.member,
-    ...ballot.map((v) => v.member),
-  ]);
+  const name = await namer(client, game.guild, channelId, [...seatMembers([accuser, nominee, ...ballot])]);
   const look = roleLook(client, game.guild, null);
   const votes = ballot.map((v) => v.vote);
   const status = statusOf(votes, nomination.required, nomination.finalizedAt !== null);

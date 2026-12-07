@@ -18,7 +18,7 @@ import { closeOpenDays } from '../nominations/open';
 import { FIRST } from '../phases';
 import { publish } from '../publish';
 import { endWhisperRows, reopenNeighbourWhispers, sayIn } from '../whispers/close';
-import { lockOnClose } from '../whispers/rules';
+import { boothsOf, lockOnClose } from '../whispers/rules';
 import type { Step } from './moving';
 import { threadLocked, whisperFate, type PhaseLike } from './plan';
 
@@ -74,19 +74,23 @@ const reconcileLock = async (
   now: PhaseLike,
   row: ThreadRow,
   standing: boolean,
+  booths: ThreadRow[],
 ): Promise<void> => {
   // Read here, not before the pass: a whisper opened, or the game ended, while it ran.
   const [game, open] = await Promise.all([getGame(gameId), getOpenWhisperOfThread(row.id)]);
   const want = threadLocked(game?.state === 'running', now, open !== undefined, standing);
 
-  const thread = await client.channels.fetch(String(row.thread)).catch((error: unknown) => {
-    if (isGone(error)) return null;
-    throw error;
-  });
-  if (!thread?.isThread() || thread.locked === want) return;
+  // A booth is a side of the thread and is locked as it is.
+  for (const each of [row, ...boothsOf(booths, row.id)]) {
+    const thread = await client.channels.fetch(String(each.thread)).catch((error: unknown) => {
+      if (isGone(error)) return null;
+      throw error;
+    });
+    if (!thread?.isThread() || thread.locked === want) continue;
 
-  await writable(thread);
-  await thread.setLocked(want, want ? (now.phase === 'night' ? 'Night fell' : 'Whisper ended') : 'Whisper open');
+    await writable(thread);
+    await thread.setLocked(want, want ? (now.phase === 'night' ? 'Night fell' : 'Whisper ended') : 'Whisper open');
+  }
 };
 
 /**
@@ -133,12 +137,13 @@ export const settleWhispers = async (
   }
 
   const threads = await listManagedThreads(game.id, 'whisper');
+  const booths = await listManagedThreads(game.id, 'booth');
   let done = 0;
   report('threads', done, threads.length);
   await pooled(threads, THREADS_AT_ONCE, async (row) => {
     const ok = await attempt(
       'phase.lock',
-      () => reconcileLock(client, game.id, now, row, standing((row.tag ?? '').split(',').filter(Boolean))),
+      () => reconcileLock(client, game.id, now, row, standing((row.tag ?? '').split(',').filter(Boolean)), booths),
       { channel: row.thread },
     );
     if (!ok) failed += 1;

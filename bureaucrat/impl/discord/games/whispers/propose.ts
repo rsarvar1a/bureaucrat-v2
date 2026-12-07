@@ -22,7 +22,9 @@ import { writable } from '../../../../engine/discord/views/threads';
 import { logger } from '../../../../utilities/logger';
 import { joinThreads } from '../membership';
 import { busyWhispering } from './restrict';
-import { syncMemberOverwrite } from '../member-overwrite';
+import { hydraMembers, hydrasOf, participantCalledPlain } from '../hydra/names';
+import { ensureBooths, secludedOf } from './booths';
+import { syncSeatOverwrites } from '../hydra/principal';
 import { allowanceOf } from './allowance';
 import {
   affordable,
@@ -166,23 +168,25 @@ export const threadFor = async (
   free: boolean,
 ): Promise<ThreadRow> => {
   const tag = setTag(members.map((m) => m.id));
+  // Where splits are hidden a hydra is not put in the thread, whose member list would name its heads: it gets a booth.
+  const secluded = await secludedOf(game.id, members);
+  const present = members.filter((m) => !secluded.includes(m));
   const existing = (await listManagedThreads(game.id, 'whisper')).find((t) => t.tag === tag);
   if (existing) {
     await reopenThread(client, existing.thread);
     // Someone may have been substituted out since: make sure everyone is in.
-    for (const member of members) await joinThreads(client, member, [existing]);
+    for (const member of present) await joinThreads(client, member, [existing]);
+    const thread = await client.channels.fetch(String(existing.thread)).catch(() => null);
+    await ensureBooths(client, game, existing, secluded, thread?.isThread() ? thread.name : 'Whisper');
     return existing;
   }
 
   const channel = (await client.channels.fetch(String(game.channel))) as TextChannel;
-  const names = await displayNames(
-    client,
-    game.guild,
-    members.map((m) => m.member),
-  );
+  const hydras = await hydrasOf(game.id);
+  const names = await displayNames(client, game.guild, [...members.map((m) => m.member), ...hydraMembers(hydras)]);
   const thread = await channel.threads.create({
     name: whisperThreadName(
-      members.map((m) => names[String(m.member)] ?? String(m.member)),
+      members.map((m) => participantCalledPlain(hydras, m, (member) => names[String(member)] ?? String(member))),
       free,
     ),
     type: ChannelType.PrivateThread,
@@ -193,7 +197,8 @@ export const threadFor = async (
   const row = await insertManagedThread({ game: game.id, kind: 'whisper', tag, thread: BigInt(thread.id) });
 
   for (const st of await listParticipants(game.id, 'Storyteller')) await joinThreads(client, st, [row]);
-  for (const member of members) await joinThreads(client, member, [row]);
+  for (const member of present) await joinThreads(client, member, [row]);
+  await ensureBooths(client, game, row, secluded, thread.name);
 
   return row;
 };
@@ -222,7 +227,7 @@ export const openWhisper = async (client: Client, game: GameRow, whisper: Whispe
     whisper.free,
   );
   const opened = (await updateWhisper(whisper.id, { state: 'accepted', thread: thread.id })) ?? whisper;
-  for (const m of members) await syncMemberOverwrite(client, game, m.participant.member);
+  for (const m of members) await syncSeatOverwrites(client, game, m.participant.id);
   return opened;
 };
 

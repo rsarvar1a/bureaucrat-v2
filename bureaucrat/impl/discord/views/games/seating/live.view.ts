@@ -78,11 +78,13 @@ export default createView<LiveState>()({
     const game = await getGame(view.entityId!);
     if (!game) return v2(linear(text(S.errors.notHere)).setAccentColor(accent.danger));
 
-    const [players, rows, script] = await Promise.all([
+    const [everyone, rows, script] = await Promise.all([
       listParticipants(game.id, 'Player'),
       listSeating(game.id),
       getScriptSummary(game.id),
     ]);
+    const headIds = new Set(rows.flatMap((row) => row.heads.map((head) => head.id)));
+    const players = everyone.filter((p) => !headIds.has(p.id));
     const names = await displayNames(
       client,
       game.guild,

@@ -38,6 +38,7 @@ import { logger } from '../../../../utilities/logger';
 import { abortIfTransient, fault, swallow } from '../../errors/record';
 import { Deferred, threadGate } from './gate';
 import { pagesOf } from './pages';
+import { ensureWebhook } from '../../rest/webhook';
 import { roleLook, townSquare } from '../../views/games/seating/render';
 import { characterChoices } from '../../views/games/seating/roles';
 import { colourTitle } from '../outcome';
@@ -174,17 +175,12 @@ const channelOf = async (
   return { channel, created: true };
 };
 
-const webhookOf = async (client: Client, exp: GameExportRow, channel: TextChannel): Promise<Webhook> => {
-  if (exp.webhook !== null) {
-    const existing = await client
-      .fetchWebhook(String(exp.webhook))
-      .catch(swallow('write.webhook.lookup', 'ignored', null, { channel: channel.id }));
-    if (existing) return existing;
-  }
-  const webhook = await channel.createWebhook({ name: 'Bureaucrat archive', reason: 'Offsite archive' });
-  await updateExport(exp.id, { webhook: BigInt(webhook.id) });
-  return webhook;
-};
+const webhookOf = (client: Client, exp: GameExportRow, channel: TextChannel): Promise<Webhook> =>
+  ensureWebhook(client, channel, exp.webhook, (id) => updateExport(exp.id, { webhook: id }), {
+    name: 'Bureaucrat archive',
+    reason: 'Offsite archive',
+    operation: 'write.webhook.lookup',
+  });
 
 /** When a thread began: its id says so, whatever Discord recorded besides. */
 const bornAt = (row: ExportChannelRow): number => SnowflakeUtil.timestampFrom(String(row.channel));

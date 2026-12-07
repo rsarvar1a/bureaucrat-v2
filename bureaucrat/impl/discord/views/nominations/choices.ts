@@ -12,7 +12,9 @@ import type { NominationRow } from '../../../../drizzle/nominations';
 import { STATUS_MARK } from '../../games/nominations/format';
 import type { Status } from '../../games/nominations/rules';
 import type { BallotEntry } from '../../../../drizzle/votes';
-import { roleLook, seatLabel, seatName, STATE_EMOTE, STATE_LABEL } from '../games/seating/render';
+import { roleLook, seatLabel, seatName, STATE_EMOTE, STATE_LABEL, seatMembers } from '../games/seating/render';
+import { showFor } from '../../games/hydra/rules';
+import { masker } from '../games/hydra/mask';
 import { displayNames } from '../queue/members';
 
 type GameRow = typeof Game.$inferSelect;
@@ -32,15 +34,10 @@ export const nomineeChoices = async (
   phaseId: string,
   rows: SeatedPlayer[],
 ): Promise<APISelectMenuOption[]> => {
-  const [settings, today, names] = await Promise.all([
-    getOrCreateGameSettings(game.id),
-    listNominationsOfPhase(phaseId),
-    displayNames(
-      client,
-      game.guild,
-      rows.map((r) => r.member),
-    ),
-  ]);
+  const [settings, today] = await Promise.all([getOrCreateGameSettings(game.id), listNominationsOfPhase(phaseId)]);
+  // A player picks among these: a hydra whose heads the town is not told goes by its name.
+  const hide = masker(showFor(settings.hydraSplits, false));
+  const names = await displayNames(client, game.guild, seatMembers(rows.map(hide)));
   const look = roleLook(client, game.guild, null);
   const taken = new Set(today.filter((n) => n.kind !== 'exile').map((n) => n.defendant));
 
@@ -52,7 +49,7 @@ export const nomineeChoices = async (
       .filter((row) => row.seat.traveler || !taken.has(row.seat.id))
       .sort((a, b) => Number(b.seat.traveler) - Number(a.seat.traveler))
       .map((row) => ({
-        label: seatLabel(row, names).slice(0, 100),
+        label: seatLabel(hide(row), names).slice(0, 100),
         value: row.seat.id,
         description: row.seat.traveler ? 'Traveler · exile' : STATE_LABEL[row.seat.state],
         ...asEmoji(look.emote(STATE_EMOTE[row.seat.state])),
@@ -66,11 +63,7 @@ export const accuserChoices = async (
   game: GameRow,
   rows: SeatedPlayer[],
 ): Promise<APISelectMenuOption[]> => {
-  const names = await displayNames(
-    client,
-    game.guild,
-    rows.map((r) => r.member),
-  );
+  const names = await displayNames(client, game.guild, seatMembers(rows));
   const look = roleLook(client, game.guild, null);
   return rows
     .filter((row) => row.seat.state === 'alive')
@@ -90,11 +83,7 @@ export const blockChoices = async (
   rows: SeatedPlayer[],
   entries: { nomination: NominationRow; status: Status; tally: number }[],
 ): Promise<APISelectMenuOption[]> => {
-  const names = await displayNames(
-    client,
-    game.guild,
-    rows.map((r) => r.member),
-  );
+  const names = await displayNames(client, game.guild, seatMembers(rows));
   const nameOf = (seatId: string | null) => {
     const row = rows.find((r) => r.seat.id === seatId);
     return row ? seatName(row, names) : 'the Storyteller';
@@ -135,11 +124,7 @@ export const openNominationChoices = async (
   rows: SeatedPlayer[],
   open: OpenNomination[],
 ): Promise<APISelectMenuOption[]> => {
-  const names = await displayNames(
-    client,
-    game.guild,
-    rows.map((r) => r.member),
-  );
+  const names = await displayNames(client, game.guild, seatMembers(rows));
   const nameOf = (seatId: string | null) => {
     const row = rows.find((r) => r.seat.id === seatId);
     return row ? seatLabel(row, names) : 'the Storyteller';

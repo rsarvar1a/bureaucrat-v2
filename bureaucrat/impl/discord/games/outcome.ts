@@ -17,13 +17,18 @@ export const sideOf = (seat: SeatedPlayer['seat'], teamOf: TeamOf): Alignment | 
 export const defaultWinners = (rows: SeatedPlayer[], winner: Alignment, teamOf: TeamOf): string[] =>
   rows.filter((row) => row.member !== null && sideOf(row.seat, teamOf) === winner).map((row) => row.seat.id);
 
-/** The record for the picked seats, with the role and side frozen as they stand now. */
+/**
+ * The record for the picked seats, with the role and side frozen as they stand now. Every head of a hydra won
+ * with its seat, so each gets a row of their own.
+ */
 export const winnersFrom = (rows: SeatedPlayer[], picked: string[], teamOf: TeamOf): WinnerInput[] =>
   rows
     .filter((row) => row.member !== null && picked.includes(row.seat.id))
-    .map((row) => ({
-      participant: row.seat.player,
-      member: row.member!,
-      role: row.seat.trueRole,
-      alignment: sideOf(row.seat, teamOf),
-    }));
+    .flatMap((row) =>
+      [{ id: row.seat.player, member: row.member! }, ...row.heads].map((head) => ({
+        participant: head.id,
+        member: head.member,
+        role: row.seat.trueRole,
+        alignment: sideOf(row.seat, teamOf),
+      })),
+    );

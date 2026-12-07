@@ -2,7 +2,8 @@ import type { Client, TextBasedChannel } from 'discord.js';
 import { writable } from '../../../engine/discord/views/threads';
 import { deleteFollowOf, getFollowOf } from '../../../drizzle/follows';
 import { listThreadsOfParticipant } from '../../../drizzle/managed-thread-participants';
-import { getParticipant, getParticipantByMember, updateParticipantRole } from '../../../drizzle/participants';
+import { getParticipant, updateParticipantRole } from '../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../drizzle/seat-heads';
 import type { Game } from '../../../schema/core/games.sql';
 import { logger } from '../../../utilities/logger';
 import { spawnByRoute } from './create';
@@ -21,7 +22,7 @@ export const CONSENT_CARD = 'gbackpack';
  * before that, where there is nowhere private the two of them share.
  */
 const consentChannel = async (client: Client, game: GameRow, host: bigint): Promise<TextBasedChannel | null> => {
-  const seat = await getParticipantByMember(game.id, host);
+  const seat = await getPrincipalByMember(game.id, host);
   const own = seat ? (await listThreadsOfParticipant(seat.id)).find((t) => t.kind === 'ST thread') : undefined;
   const channel = await client.channels.fetch(String(own?.thread ?? game.channel)).catch(() => null);
   if (!channel?.isTextBased()) return null;

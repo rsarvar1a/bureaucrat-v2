@@ -11,6 +11,7 @@ import {
 } from '../../../drizzle/seating';
 import { repointFollows } from '../../../drizzle/follows';
 import { getParticipant } from '../../../drizzle/participants';
+import { getSeatHead, listHeadsOfSeat } from '../../../drizzle/seat-heads';
 import { listThreadsOfParticipant } from '../../../drizzle/managed-thread-participants';
 import type { Seating } from '../../../schema/core/seating.sql';
 import { joinThreads, leaveAllThreads, leaveThreads } from './membership';
@@ -19,7 +20,7 @@ import { appendSeats, arrangeSeats, removeSeat, type Seat } from './seating';
 type SeatPatch = Partial<
   Pick<
     typeof Seating.$inferInsert,
-    'trueRole' | 'trueAlignment' | 'apparentRole' | 'apparentAlignment' | 'nickname' | 'state' | 'traveler'
+    'trueRole' | 'trueAlignment' | 'apparentRole' | 'apparentAlignment' | 'nickname' | 'avatar' | 'state' | 'traveler'
   >
 >;
 
@@ -54,12 +55,18 @@ export const addEmptySeat = async (gameId: string): Promise<void> => {
   await insertSeats([{ game: gameId, player: null, seat: seats.length + 1 }]);
 };
 
-/** The seat goes and the player leaves their threads; they stay a Player, so Add can bring them back. */
+/**
+ * The seat goes and the player leaves their threads; they stay a Player, so Add can bring them back. A hydra
+ * goes with its seat: every head leaves the same way.
+ */
 export const unseat = async (client: Client, seatId: string): Promise<boolean> => {
   const seat = await getSeat(seatId);
   if (!seat) return false;
 
+  // Read first: the rows cascade with the seat.
+  const heads = await listHeadsOfSeat(seatId);
   await deleteSeat(seatId);
+  for (const head of heads) await leaveAllThreads(client, head);
   await reorder(seat.game, removeSeat(await current(seat.game), seatId));
 
   const participant = seat.player ? await getParticipant(seat.player) : null;
@@ -120,7 +127,8 @@ export const associate = async (client: Client, seatId: string, participantId: s
     !incoming ||
     incoming.game !== seat.game ||
     incoming.role !== 'Player' ||
-    (await getSeatOfParticipant(incoming.id))
+    (await getSeatOfParticipant(incoming.id)) ||
+    (await getSeatHead(incoming.id))
   ) {
     return { ok: false, reason: 'not-unseated-player' };
   }

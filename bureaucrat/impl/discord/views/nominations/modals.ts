@@ -6,7 +6,7 @@ import type { ViewContext, ViewInteraction } from '../../../../engine/discord/vi
 import { getPhase } from '../../../../drizzle/game-phases';
 import { getGame } from '../../../../drizzle/games';
 import { getNomination, updateNomination, type NominationRow } from '../../../../drizzle/nominations';
-import { getParticipantByMember } from '../../../../drizzle/participants';
+import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
 import { listVotes, setVoteText, type BallotEntry } from '../../../../drizzle/votes';
 import { actorOf } from '../../access';
 import { nominate, nominateFor } from '../../games/nominations/nominate';
@@ -42,7 +42,7 @@ export const loadNomination = async (nominationId: string | null | undefined) =>
 /** The actor's ballot line in a nomination, if they hold a seat in its game. */
 export const seatOf = async (interaction: ViewInteraction, nomination: NominationRow) => {
   const actor = actorOf(interaction);
-  const me = actor ? await getParticipantByMember(nomination.game, actor.id) : undefined;
+  const me = actor ? await getPrincipalByMember(nomination.game, actor.id) : undefined;
   const vote = me ? (await listVotes(nomination.id)).find((v) => v.seat.player === me.id) : undefined;
   return vote ?? null;
 };

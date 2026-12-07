@@ -134,3 +134,11 @@ header. GAME CONFIG is the one in the tree (`views/games/STRUCTURE.md`).
   bot needs Manage Roles on the channel for it, as it does for Kibitzer sight.
 - `/game end` is the only teardown; `games/end.ts` publishes the concrete
   `Ended` label since it has no window context of its own.
+
+## Hydras
+
+A seat shared by several members (`discord/games/hydra/`, ADR-007). `rules.ts` and `relay-rule.ts`
+are the pure decisions; `principal.ts` resolves who acts for a seat; `heads.ts` forms and changes
+one; `relay.ts`, `listen.ts`, `speak.ts` and `catch-up.ts` are the masked voice (webhook, message
+listeners, the den's prompts, restart); `reveal.ts` ends hidden splits. Whisper booths are in
+`discord/games/whispers/booths.ts`.

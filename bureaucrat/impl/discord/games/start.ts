@@ -1,5 +1,6 @@
 import { ChannelType, ThreadAutoArchiveDuration, type Client, type TextChannel, type ThreadChannel } from 'discord.js';
 import { updateGame } from '../../../drizzle/games';
+import { syncPlayerOverwrites } from './member-overwrite';
 import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { insertManagedThread, listManagedThreads } from '../../../drizzle/managed-threads';
 import { listSeating } from '../../../drizzle/seating';
@@ -100,6 +101,8 @@ export const startGame = async (client: Client, game: GameRow): Promise<StartRes
     const missing = await missingVoicePermissions(client, game);
     if (missing.length > 0) report.failed.push(`the hydras' voice (${missing.join(', ')})`);
     await ensureDenCards(client, { ...game, state: 'running' });
+    // Heads that speak from their den may not type in town from here on.
+    await syncPlayerOverwrites(client, game);
   }
 
   return { ok: true, report };

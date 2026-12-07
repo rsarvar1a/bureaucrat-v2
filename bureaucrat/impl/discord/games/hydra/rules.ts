@@ -63,6 +63,16 @@ export const hydraModes = (settings: {
     ? { voice: 'conjoined', relay: 'den', splits: 'hidden' }
     : { voice: settings.hydraVoice, relay: settings.hydraRelay, splits: 'known' };
 
+/**
+ * Whether a head may not write in the game channel itself. Where a hydra
+ * speaks from its den, nothing a head types in town is ever said, and merely
+ * starting to type there shows the town who is typing; so while the game
+ * runs the channel is read-only to them. Threads stay open: the den, the ST
+ * thread and a booth are threads of that channel.
+ */
+export const mutedInTown = (modes: Pick<HydraModes, 'voice' | 'relay'>, head: boolean, running: boolean): boolean =>
+  running && head && modes.voice === 'conjoined' && modes.relay === 'den';
+
 /** How a hydra is written for somebody: its heads are named unless splits are hidden and the reader is of the town. */
 export const showFor = (splits: HydraModes['splits'], watches: boolean): 'names' | 'mask' =>
   splits === 'hidden' && !watches ? 'mask' : 'names';

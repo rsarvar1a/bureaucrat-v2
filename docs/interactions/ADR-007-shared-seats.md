@@ -110,7 +110,11 @@ Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `
   the whisper thread and the other booths the same way. A reaction made in the whisper thread
   itself, by someone who plays alone or watches, is held for that member and shown in the booths. A custom emoji from a server the bot
   is not in is copied into the application's own to react with (`hydra/borrowed-emoji.ts`,
-  `BorrowedEmoji`): 1000 copies across every server, the longest unused evicted past that. The game's end sets splits back to `known` and says who
+  `BorrowedEmoji`): 1000 copies across every server, the longest unused evicted past that.
+- Where hydras speak from the den (relay `den`, so hidden splits too) a head cannot write in the
+  game channel itself while the game runs (`mutedInTown`, written by `syncMemberOverwrite` as
+  the whisper silence is): typing there would be said by nobody and would show the town who typed.
+  Discord cannot shut the channel's public threads without shutting the den and booths too. The game's end sets splits back to `known` and says who
   each hydra was.
 
 What hiding cannot do: the roster is public (ADR-005), the heads hold the Players role, and Discord

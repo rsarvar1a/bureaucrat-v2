@@ -133,8 +133,7 @@ export const hydraAuthorityButton = (authority: 'any' | 'lead') =>
 export const hydraAuthorityNote =
   "Only a hydra's lead nominates, votes and makes or answers whispers for it. Change the lead in Seating → Heads…, or with `/hydra lead`.";
 export const denNoTarget = 'Where would you like to speak?';
-export const sayWriteNote =
-  '-# Chat through your hydra.';
+export const sayWriteNote = '-# Chat through your hydra.';
 export const sayWrite = 'Write…';
 export const sayWriteEdit = 'Edit…';
 export const sayWriteTitle = 'Speak as your hydra';

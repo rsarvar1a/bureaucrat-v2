@@ -1,4 +1,5 @@
 import { PermissionsBitField, type Client } from 'discord.js';
+import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { getGame, listRunningGames } from '../../../drizzle/games';
 import { listParticipants } from '../../../drizzle/participants';
 import { standingOf } from '../../../drizzle/seat-heads';
@@ -6,6 +7,7 @@ import type { Game } from '../../../schema/core/games.sql';
 import { logger } from '../../../utilities/logger';
 import { recuses } from '../../acl/archetypes';
 import { actorOfMember, archetypesFor } from '../access';
+import { hydraModes, mutedInTown } from './hydra/rules';
 import { busyWhispering } from './whispers/restrict';
 import { memberOverwrite } from './member-overwrite-rule';
 
@@ -37,7 +39,11 @@ export const applyMemberOverwrite = async (client: Client, game: GameRow, member
   const standing = await standingOf(game.id, member);
   const participant = standing?.self;
   // A hydra whispers as one seat, so its lead's open whisper silences every head.
-  const silenced = standing ? await busyWhispering(game.id, standing.principal.id) : false;
+  const whispering = standing ? await busyWhispering(game.id, standing.principal.id) : false;
+  const muted =
+    standing?.hydra === true &&
+    mutedInTown(hydraModes(await getOrCreateGameSettings(game.id)), true, state === 'running');
+  const silenced = whispering || muted;
 
   let recused = false;
   if (state !== 'completed' && recuses(participant?.role)) {
@@ -58,7 +64,13 @@ export const applyMemberOverwrite = async (client: Client, game: GameRow, member
     ...new PermissionsBitField(wanted.allow).toArray().map((flag) => [flag, true]),
     ...new PermissionsBitField(wanted.deny).toArray().map((flag) => [flag, false]),
   ]);
-  const why = [silenced ? 'whispering' : null, recused ? 'moderator playing' : null].filter(Boolean).join(', ');
+  const why = [
+    whispering ? 'whispering' : null,
+    muted ? 'hydra speaks from its den' : null,
+    recused ? 'moderator playing' : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
   await channel.permissionOverwrites.create(String(member), options, { reason: `Game: ${game.name} - ${why}` });
 };
 

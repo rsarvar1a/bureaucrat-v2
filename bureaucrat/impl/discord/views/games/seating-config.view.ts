@@ -21,6 +21,7 @@ import type { ViewInteraction } from '../../../../engine/discord/views/types';
 import { missingVoicePermissions } from '../../games/hydra/relay';
 import { hydraModes } from '../../games/hydra/rules';
 import { ensureDenCards } from '../../games/hydra/speak';
+import { syncPlayerOverwrites } from '../../games/member-overwrite';
 import { placeTownSquare } from '../../games/town-square';
 import { GameEvents } from './events';
 import { S } from '../../../../strings';
@@ -183,6 +184,7 @@ export default createView<SeatingConfigState>()({
         hydraVoice: settings.hydraVoice === 'separable' ? 'conjoined' : 'separable',
       });
       await ensureDenCards(interaction.client, game);
+      if (game.state === 'running') await syncPlayerOverwrites(interaction.client, game);
       await ctx.notify(GameEvents.Changed);
 
       return { action: 'render' };
@@ -197,6 +199,9 @@ export default createView<SeatingConfigState>()({
       await updateGameSettings(ctx.view.entityId!, {
         hydraRelay: settings.hydraRelay === 'in-place' ? 'den' : 'in-place',
       });
+      // Whether a head may type in town follows where the hydras speak from.
+      const game = await getGame(ctx.view.entityId!);
+      if (game?.state === 'running') await syncPlayerOverwrites(interaction.client, game);
       await ctx.notify(GameEvents.Changed);
 
       return { action: 'render' };
@@ -232,6 +237,7 @@ export default createView<SeatingConfigState>()({
         await updateGameSettings(game.id, { hydraSplits: 'known' });
       }
       await ensureDenCards(interaction.client, game);
+      if (game.state === 'running') await syncPlayerOverwrites(interaction.client, game);
       await ctx.notify(GameEvents.Changed);
 
       return { action: 'render' };

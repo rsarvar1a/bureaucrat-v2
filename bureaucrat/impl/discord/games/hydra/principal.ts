@@ -5,6 +5,7 @@ import { getParticipant } from '../../../../drizzle/participants';
 import type { Game } from '../../../../schema/core/games.sql';
 import { syncMemberOverwrite } from '../member-overwrite';
 import { barredFromActing } from './rules';
+import { syncTownLock } from './town';
 
 type GameRow = typeof Game.$inferSelect;
 
@@ -33,7 +34,11 @@ export const membersOfPrincipal = async (participantId: string): Promise<bigint[
   return [lead.member, ...(await listHeadsLedBy(lead.id)).map((head) => head.member)];
 };
 
-/** A seat's reasons for an overwrite (an open whisper) are every head's. */
+/**
+ * A seat's reasons for an overwrite (an open whisper) are every head's; its side of the town's thread, where the
+ * town has one, is shut for the same reason (`syncTownLock`).
+ */
 export const syncSeatOverwrites = async (client: Client, game: GameRow, participantId: string): Promise<void> => {
   for (const member of await membersOfPrincipal(participantId)) await syncMemberOverwrite(client, game, member);
+  await syncTownLock(client, game, participantId);
 };

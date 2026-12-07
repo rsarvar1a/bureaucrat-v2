@@ -139,3 +139,14 @@ export const sayWriteEdit = 'Edit…';
 export const sayWriteTitle = 'Speak as your hydra';
 export const sayWriteContent = 'Message';
 export const sayWriteFile = 'Attachment';
+export const townNote =
+  'Welcome to the public view of the town square.';
+export const townSideNote =
+  'Welcome to your hydra\'s copy of the town square. Anything you say here is copied over to every other hydra\'s view of the town square, so be careful!';
+export const townBoothNote = (hydra: string) =>
+  `This is **${hydra}**'s side of the town square.`;
+export const hydraTownButton = (threads: boolean) => `Town · ${threads ? 'a thread each' : 'in the channel'}`;
+export const hydraTownNote =
+  'Towns square is threaded.';
+export const hydraConfigTitle = '### Hydras';
+export const hydraNoneNote = '-# These only apply to hydras, not solo players.';

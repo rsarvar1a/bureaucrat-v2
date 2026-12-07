@@ -162,7 +162,8 @@ a win rate over fewer games is padded up to, half of the missing games won and h
 - **Tabbed panes**: a management pane that would branch into child panes is one ephemeral view
   with a `tab` state field built on the `tabs` component, renderers in a sibling folder, tab
   switches ungated and permission guards on the acting keys (see `impl/README.md`). Keep the strip
-  at five tabs and each tab inside five action rows.
+  at five tabs and each tab inside five action rows; a header that is nothing but its strip may
+  `wrap` to two rows (Configuration, alphabetical).
 - **Windows**: a persistent tree menu is a stack of public messages in one thread, built on the
   `stack` component and `engine/discord/views/windows.ts`: a header, the window its tab names
   beneath it, deeper if that window is a header too. Windows have no Dismiss; the header closes
@@ -228,7 +229,10 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   wherever the town reads, never ping a head from a public message (`tellHydras` says it in the
   den), and never put a hydra's lead in a whisper thread: it gets a booth
   (`whispers/booths.ts`), relayed both ways by `hydra/listen.ts`. A head's reaction there is masked
-  too (`hydra/reactions.ts`, which needs the Guild Message Reactions intent).
+  too (`hydra/reactions.ts`, which needs the Guild Message Reactions intent). `hydraTown` gives the
+  town the same shape (`hydra/town.ts`: a `town` thread and a booth a hydra); ask `townChannelOf`
+  where the town is spoken to, never `game.channel`. Hydra settings live in Configuration → Hydras
+  (`ghydraconfig`).
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
   more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to
   `addMember`/`removeMember`. Every thread join or leave goes through `games/membership.ts`, which does the

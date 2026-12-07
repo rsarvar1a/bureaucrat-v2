@@ -26,7 +26,7 @@ export default createView<SetupState>()({
   },
 
   render: async (view) => {
-    return v2(linear(text('### Configuration'), separator(), strip.row(view)).setAccentColor(accent.brand));
+    return v2(linear(text('### Configuration'), separator(), ...strip.rows(view)).setAccentColor(accent.brand));
   },
 
   interactions: {

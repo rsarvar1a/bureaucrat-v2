@@ -3,7 +3,7 @@ import { button, buttonRow, separator, text } from '../elements';
 import type { SpawnOptions } from '../views/lifecycle';
 import { registerStack, replaceChildWindow } from '../views/windows';
 import type { InteractionHandler, ViewContext, ViewRow } from '../views/types';
-import { tabs, type Tab, type TabActions } from './tabs';
+import { evenRows, tabs, type Tab, type TabActions } from './tabs';
 
 /** A tab that opens a window and nothing more: what an inlined strip is made of. */
 export type Leaf<K extends string> = Tab<K> & {
@@ -15,7 +15,7 @@ export type Leaf<K extends string> = Tab<K> & {
  * A header's strip without its route or state field, so one declaration can
  * serve both as a header of its own and as a row inlined into its parent.
  */
-export type Strip<C extends string> = { tabs: Leaf<C>[]; fallback: C };
+export type Strip<C extends string> = { tabs: Leaf<C>[]; fallback: C; wrap?: boolean };
 
 export type StackTab<K extends string, C extends string = string> = Leaf<K> & {
   /**
@@ -38,6 +38,8 @@ type StackOptions<S, F extends keyof S & string, K extends string> = {
   field: F;
   tabs: StackTab<K>[];
   fallback: K;
+  /** The strip may take a second row (`rows`). */
+  wrap?: boolean;
   /** Extra spawn options for the child, computed from the header's context (state to pass down, say). */
   spawn?: (ctx: ViewContext<S>) => SpawnOptions;
 };
@@ -47,7 +49,7 @@ type Stack<S, K extends string> = {
   /** This header's own strip, `trailing` appended to the same row. */
   row: (view: ViewRow<S>, ...trailing: ButtonBuilder[]) => ReturnType<typeof buttonRow>;
   /**
-   * The strip and, when the active tab inlines a header, a separator, a
+   * The strip (two rows when it wraps) and, when the active tab inlines a header, a separator, a
    * subtitle naming that tab and the inlined strip beneath it.
    */
   rows: (
@@ -81,9 +83,9 @@ type Stack<S, K extends string> = {
 export const stack =
   <S>() =>
   <F extends keyof S & string, K extends Extract<S[F], string>>(options: StackOptions<S, F, K>): Stack<S, K> => {
-    const { route, field, tabs: strip, fallback, spawn } = options;
+    const { route, field, tabs: strip, fallback, wrap, spawn } = options;
 
-    const base = tabs<S>()({ field, tabs: strip, fallback });
+    const base = tabs<S>()({ field, tabs: strip, fallback, wrap });
 
     const byKey = new Map<string, StackTab<K>>(strip.map((tab) => [tab.key, tab]));
 
@@ -101,28 +103,22 @@ export const stack =
     };
 
     const rows = (view: ViewRow<S>, ...trailing: ButtonBuilder[]) => {
-      const own = base.row(view, ...trailing);
+      const own = base.rows(view, ...trailing);
       const tab = byKey.get(base.active(view))!;
-      if (!tab.inline) return [own];
+      if (!tab.inline) return own;
 
       const current = nestedActive(view, tab);
 
       // The subtitle says which top-level tab the nested ribbon belongs to,
       // since the active root tab is only a disabled button above it.
-      return [
-        own,
-        separator(),
-        text(`**${tab.label}**`),
-        buttonRow(
-          ...tab.inline.tabs.map((leaf) =>
-            button(
-              view.customId(`tab-${tab.key}-${leaf.key}`),
-              leaf.label,
-              leaf.key === current.key ? ButtonStyle.Primary : (leaf.style ?? ButtonStyle.Secondary),
-            ).setDisabled(leaf.key === current.key),
-          ),
-        ),
-      ];
+      const nested = tab.inline.tabs.map((leaf) =>
+        button(
+          view.customId(`tab-${tab.key}-${leaf.key}`),
+          leaf.label,
+          leaf.key === current.key ? ButtonStyle.Primary : (leaf.style ?? ButtonStyle.Secondary),
+        ).setDisabled(leaf.key === current.key),
+      );
+      return [...own, separator(), text(`**${tab.label}**`), ...evenRows(nested).map((chunk) => buttonRow(...chunk))];
     };
 
     registerStack(route, { window: window as (view: ViewRow<never>) => string });

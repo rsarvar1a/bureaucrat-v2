@@ -55,6 +55,20 @@ the Storyteller may be nominated, and how long into a day nominations open on th
 means the Storyteller opens them from Phases). The thread is kept by its planned name and resolved
 by tag when a day opens. See **Nominations** below for the cards themselves.
 
+### `ghydraconfig` (window C)
+
+Everything about how shared seats appear and act (forming them is the Seating tab's Heads… pane):
+voice, relay, splits, who acts, and, in a game that hides its splits, whether the town talks in
+threads (`GameSettings.hydraTown`, `games/hydra/town.ts`). With that on, a private `town` thread
+holds the Storytellers and the Kibitzers and reads every hydra under its name; every seat, shared
+or played alone, has a booth on it where its members type freely, relayed as a whisper's booths
+are, and locked while the seat is in a synchronous whisper. The game channel is read-only to
+every seated player. A change on a running game is applied at once: threads made, Speak cards
+pointed at the town's new place, overwrites redone.
+
+The Configuration strip holds six tabs, alphabetical, wrapped to two rows of three (`wrap` on the
+strip; a header that is only its strip has the room).
+
 ### `gseatingconfig` (window C)
 
 Where the players' town square (`gtownsquare`) is shown: a planned public thread by name, or
@@ -181,7 +195,8 @@ seat and every thread the outgoing player was in; the outgoing player leaves the
 
 ```
 gconfig                     A: header, entityId = game (+ Start, then End game)
-  ├─ gsetup                 B: header, Script | Threads | Whispers | Nominations | Seating
+  ├─ gsetup                 B: header, Hydras | Nominations | Script | Seating | Threads | Whispers (two rows)
+  │    ├─ ghydraconfig      C
   │    ├─ gscript           C
   │    ├─ gthreadplan       C
   │    ├─ gwhispers         C

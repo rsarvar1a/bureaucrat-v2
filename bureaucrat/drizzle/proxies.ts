@@ -1,6 +1,6 @@
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { db } from '../utilities/db';
-import { Mouthpiece, ProxiedMessage } from '../schema/core/proxies.sql';
+import { BoothEcho, Mouthpiece, ProxiedMessage } from '../schema/core/proxies.sql';
 
 export type ProxiedRow = typeof ProxiedMessage.$inferSelect;
 export type MouthpieceRow = typeof Mouthpiece.$inferSelect;
@@ -93,4 +93,24 @@ export const listMouthpieces = async (gameId: string) =>
 
 export const deleteMouthpieceByPrompt = async (prompt: bigint) => {
   await db.delete(Mouthpiece).where(eq(Mouthpiece.prompt, prompt));
+};
+
+export const insertBoothEchoes = async (rows: (typeof BoothEcho.$inferInsert)[]) => {
+  if (rows.length > 0) await db.insert(BoothEcho).values(rows).onConflictDoNothing();
+};
+
+export const getBoothEcho = async (message: bigint) => {
+  const [row] = await db.select().from(BoothEcho).where(eq(BoothEcho.message, message));
+  return row;
+};
+
+/** A booth's copy of a whisper-thread message; the last of them when it took several. */
+export const getBoothEchoOf = async (origin: bigint, channel: bigint) => {
+  const [row] = await db
+    .select()
+    .from(BoothEcho)
+    .where(and(eq(BoothEcho.origin, origin), eq(BoothEcho.channel, channel)))
+    .orderBy(desc(BoothEcho.message))
+    .limit(1);
+  return row;
 };

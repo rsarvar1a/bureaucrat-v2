@@ -14,9 +14,9 @@ import { S } from '../../../../strings';
 import { fault, swallow } from '../../errors/record';
 import { busyWhispering } from '../whispers/restrict';
 import { parseBoothTag } from '../whispers/rules';
-import { echoToBooths, followSource, hydraOf, replyIn, speakAs, spokenFrom } from './relay';
+import { answeredInBooth, echoToBooths, followSource, hydraOf, replyIn, speakAs, spokenFrom } from './relay';
 import { relayDecision, silencedThere } from './relay-rule';
-import { hydraModes } from './rules';
+import { HYDRA, hydraModes } from './rules';
 import { denOf, destinationsFor, repaintDens } from './speak';
 
 type GameRow = typeof Game.$inferSelect;
@@ -69,11 +69,12 @@ const echoTyped = async (client: Client, message: Message, game: GameRow): Promi
     client,
     game,
     BigInt(message.channelId),
+    BigInt(message.id),
     {
       username: message.member?.displayName ?? message.author.displayName,
       avatar: message.member?.displayAvatarURL() ?? message.author.displayAvatarURL(),
     },
-    { content: spoken.content, files: spoken.files ?? [] },
+    spoken,
   );
 };
 
@@ -127,7 +128,10 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
           speaker.seat,
           member,
           main.thread,
-          { ...(await spokenFrom(message)), reply: null },
+          {
+            ...(await spokenFrom(message)),
+            reply: await answeredInBooth(game, message, main.thread, speaker.seat.nickname ?? HYDRA),
+          },
           'booth',
           source,
         )

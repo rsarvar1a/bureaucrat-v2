@@ -13,6 +13,7 @@ import type { Participant } from '../../../../schema/core/people.sql';
 import { actorOf } from '../../access';
 import type { Completer } from '../../../../engine/discord/commands/loader/types';
 import { barredHead } from '../../games/hydra/principal';
+import { parseBoothTag } from '../../games/whispers/rules';
 import { masker, townShow } from '../../views/games/hydra/mask';
 import { seatLabel, seatMembers } from '../../views/games/seating/render';
 import { displayNames } from '../../views/queue/members';
@@ -102,9 +103,12 @@ export const seatCompleter: Completer = async (interaction, focused) => {
     .slice(0, 25);
 };
 
-/** The open whisper of the thread a command was run in, or null when it was run anywhere else. */
+/**
+ * The open whisper of the thread a command was run in, or null when it was run anywhere else. A booth is its
+ * hydra's side of the whisper, and the only one its heads are in, so it stands for the whisper too.
+ */
 export const whisperHere = async (interaction: ChatInputCommandInteraction): Promise<WhisperRow | null> => {
   const row = interaction.channelId ? await getManagedThreadBySnowflake(BigInt(interaction.channelId)) : undefined;
-  if (!row || row.kind !== 'whisper') return null;
-  return (await getOpenWhisperOfThread(row.id)) ?? null;
+  const main = row?.kind === 'booth' ? parseBoothTag(row.tag)?.main : row?.kind === 'whisper' ? row.id : undefined;
+  return main ? ((await getOpenWhisperOfThread(main)) ?? null) : null;
 };

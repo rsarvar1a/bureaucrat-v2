@@ -100,7 +100,10 @@ Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `
   invited by seat, and a hydra is not put in the whisper thread, whose member list would name it:
   it gets a **booth** (`games/whispers/booths.ts`, a `booth` managed thread tagged
   `<whisper thread>|<lead>`), and the bot carries speech between the booths and the thread. A
-  booth locks and unlocks with its thread. The game's end sets splits back to `known` and says who
+  booth locks and unlocks with its thread. Every copy the bot makes in a booth is a `BoothEcho` row
+  naming the whisper-thread message it copies, so a reply made on any side opens with a quote
+  linked to the answered message as each side has it (a webhook cannot reply natively). Kibitzers
+  are not joined to the ST threads of such a game, so one may watch without learning the splits. The game's end sets splits back to `known` and says who
   each hydra was.
 
 What hiding cannot do: the roster is public (ADR-005), the heads hold the Players role, and Discord

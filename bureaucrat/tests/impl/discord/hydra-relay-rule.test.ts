@@ -67,6 +67,7 @@ test('a hydra may speak in the town square, the public threads and its own whisp
 test('a reply is carried as a short linked quote on one line', () => {
   expect(quoteLine('Ann', 'I am\nthe  Chef', 'https://x')).toBe('-# ↩ [Ann](https://x): I am the Chef');
   expect(quoteLine('Ann', '', 'https://x')).toBe('-# ↩ [Ann](https://x)');
+  expect(quoteLine('Ann', 'hi', null)).toBe('-# ↩ **Ann**: hi');
   expect(quoteLine('Ann', 'a'.repeat(200), 'https://x').length).toBeLessThan(120);
   expect(quoteLine('Ann', 'see [this](http://y)', 'https://x')).not.toContain('[this]');
 });

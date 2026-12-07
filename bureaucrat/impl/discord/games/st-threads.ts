@@ -1,4 +1,5 @@
 import { ChannelType, ThreadAutoArchiveDuration, type Client, type TextChannel, type ThreadChannel } from 'discord.js';
+import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { listThreadsOfParticipant } from '../../../drizzle/managed-thread-participants';
 import { insertManagedThread, listManagedThreads, updateManagedThread } from '../../../drizzle/managed-threads';
 import { listParticipants } from '../../../drizzle/participants';
@@ -57,9 +58,10 @@ export const ensureStThreads = async (
   const channel = (await client.channels.fetch(String(game.channel)).catch(() => null)) as TextChannel | null;
   if (!channel || !('threads' in channel)) return { created: 0, failed: ['channel'] };
 
-  const [rows, participants, names] = await Promise.all([
+  const [rows, participants, settings, names] = await Promise.all([
     listManagedThreads(game.id, 'ST thread'),
     listParticipants(game.id),
+    getOrCreateGameSettings(game.id),
     displayNames(
       client,
       game.guild,
@@ -67,8 +69,9 @@ export const ensureStThreads = async (
     ),
   ]);
 
-  // Whoever sits in every ST thread by role: the Storytellers, and the Kibitzers who watch.
-  const watchers = participants.filter((p) => threadKindsForRole(p.role).includes('ST thread'));
+  // Whoever sits in every ST thread by role: the Storytellers, and the Kibitzers who watch (unless splits are hidden).
+  const blind = settings.hydraSplits === 'hidden';
+  const watchers = participants.filter((p) => threadKindsForRole(p.role, blind).includes('ST thread'));
 
   for (const { seat, member } of seated) {
     const player = participants.find((p) => p.id === seat.player) ?? null;

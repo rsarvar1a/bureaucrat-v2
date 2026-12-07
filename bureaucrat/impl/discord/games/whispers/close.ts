@@ -64,6 +64,11 @@ export const sayIn = async (client: Client, threadId: bigint, content: string): 
     .catch((error: unknown) => logger.warn({ message: `Could not write in whisper thread ${threadId}.`, error }));
 };
 
+/** The same line on every side of a whisper: its thread, and the booths of the hydras that are not in it. */
+const sayToAll = async (client: Client, row: ThreadRow, content: string): Promise<void> => {
+  for (const each of [row, ...(await listBooths(row.game, row))]) await sayIn(client, each.thread, content);
+};
+
 /** A member's name as a private thread may carry it: plain, so it adds nobody. */
 const nameOf = async (client: Client, game: GameRow, participant: ParticipantRow): Promise<string> => {
   const hydras = await hydrasOf(game.id);
@@ -164,7 +169,7 @@ export const reopenNeighbourWhispers = async (client: Client, game: GameRow): Pr
     if (!check.ok) continue;
 
     await openWhisper(client, game, await recordProposal(proposal, check.cost, check.day));
-    await sayIn(client, row.thread, S.whispers.neighbourReopened(check.day));
+    await sayToAll(client, row, S.whispers.neighbourReopened(check.day));
   }
 };
 
@@ -186,7 +191,7 @@ const continueWithout = async (
   const thread = await threadFor(client, game, remaining, whisper.free);
   await updateWhisper(whisper.id, { thread: thread.id });
   if (old && old.id !== thread.id) await lockThreadRow(client, old, 'left');
-  await sayIn(client, thread.thread, S.whispers.continued(await nameOf(client, game, leaver)));
+  await sayToAll(client, thread, S.whispers.continued(await nameOf(client, game, leaver)));
 };
 
 export type Ended = { ok: true; closed: boolean } | { ok: false; reason: 'not-open' | 'not-member' | 'already-ended' };
@@ -217,7 +222,7 @@ export const endFor = async (
   );
   if (remaining.length <= 1) {
     const row = remaining.length === 1 && whisper.thread ? await getManagedThread(whisper.thread) : undefined;
-    if (row) await sayIn(client, row.thread, S.whispers.lastLeft(await nameOf(client, game, participant)));
+    if (row) await sayToAll(client, row, S.whispers.lastLeft(await nameOf(client, game, participant)));
     await closeWhisper(client, game, whisper, 'ended');
     return { ok: true, closed: true };
   }

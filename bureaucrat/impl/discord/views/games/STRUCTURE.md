@@ -66,6 +66,10 @@ are, and locked while the seat is in a synchronous whisper. The game channel is 
 every seated player. A change on a running game is applied at once: threads made, Speak cards
 pointed at the town's new place, overwrites redone.
 
+With splits hidden, a member who plays alone is treated as a hydra of one throughout. In anything
+the bot says for a seat, `!12` pings seat 12 (its heads are told in their den) and `!st` the
+Storytellers.
+
 The Configuration strip holds six tabs, alphabetical, wrapped to two rows of three (`wrap` on the
 strip; a header that is only its strip has the room).
 

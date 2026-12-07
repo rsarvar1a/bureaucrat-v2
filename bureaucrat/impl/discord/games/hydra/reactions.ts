@@ -10,8 +10,6 @@ import {
   toggleMaskedReaction,
   unsetMaskedReaction,
 } from '../../../../drizzle/proxies';
-import { listParticipants } from '../../../../drizzle/participants';
-import { standingOf } from '../../../../drizzle/seat-heads';
 import type { Game } from '../../../../schema/core/games.sql';
 import { fault, swallow } from '../../errors/record';
 import { listBooths } from '../whispers/booths';
@@ -82,27 +80,21 @@ const paint = async (client: Client, game: GameRow, spot: Spot, emoji: string): 
     ...row,
     name: row.seat !== null ? (row.nickname ?? HYDRA) : (names[String(row.member)] ?? String(row.member)),
   }));
-  const main = await getManagedThreadBySnowflake(spot.channel);
-  const booths = main?.kind === 'whisper' || main?.kind === 'town' ? await listBooths(game.id, main) : [];
-  const participants = booths.length > 0 ? await listParticipants(game.id) : [];
-  const owners = booths.map((booth) => {
-    const lead = parseBoothTag(booth.tag)?.participant;
-    return { booth, lead, member: participants.find((p) => p.id === lead)?.member ?? null };
-  });
+  // A member's own reaction is on the message already; only the hydras' are the bot's to show there.
+  const sides: { spot: Spot; held: Held }[] = [{ spot, held: held.filter((h) => h.seat !== null) }];
 
-  // A member's own reaction is on the message already where they made it: the bot shows a hydra's, and that of
-  // someone whose side is a booth, since they are not in the thread to have made it there.
-  const sides: { spot: Spot; held: Held }[] = [
-    { spot, held: held.filter((h) => h.seat !== null || owners.some((o) => o.member === h.member)) },
-  ];
-  for (const { booth, lead, member } of owners) {
-    const there = await counterpartIn(spot.message, booth.thread);
-    // A side's own reactions are on it as they were made.
-    if (there) {
-      sides.push({
-        spot: { channel: booth.thread, message: there },
-        held: held.filter((h) => (h.seat !== null ? h.lead !== lead : h.member !== member)),
-      });
+  const main = await getManagedThreadBySnowflake(spot.channel);
+  if (main?.kind === 'whisper' || main?.kind === 'town') {
+    for (const booth of await listBooths(game.id, main)) {
+      const there = await counterpartIn(spot.message, booth.thread);
+      // A hydra's own booth has its heads' reactions as they made them.
+      const lead = parseBoothTag(booth.tag)?.participant;
+      if (there) {
+        sides.push({
+          spot: { channel: booth.thread, message: there },
+          held: held.filter((h) => h.seat === null || h.lead !== lead),
+        });
+      }
     }
   }
 
@@ -137,37 +129,27 @@ const follow = async (
     await paint(client, game, here, emoji);
     return;
   }
-  // Someone who plays alone reacts from their side of the town's thread as themselves.
-  const standing = speaker ? null : await standingOf(game.id, BigInt(user.id));
-  const solo = standing?.seat && !standing.hydra ? standing : null;
-  if (!speaker && !solo) return;
+  if (!speaker) return;
 
   if (place.thread?.kind === 'booth') {
     const booth = parseBoothTag(place.thread.tag);
-    if (booth?.participant !== (speaker ?? solo!).principal.id) return;
+    if (booth?.participant !== speaker.principal.id) return;
     const main = await getManagedThread(booth.main);
     const origin =
       (await getBoothEcho(here.message))?.origin ?? (await getProxiedBySource(here.message))?.message ?? null;
     if (!main || origin === null) return;
 
-    const held = {
-      game: game.id,
-      channel: main.thread,
-      message: origin,
-      emoji,
-      ...(speaker ? { seat: speaker.seat.id } : { member: BigInt(user.id) }),
-    };
+    const held = { game: game.id, seat: speaker.seat.id, channel: main.thread, message: origin, emoji };
     if (change === 'added') await setMaskedReaction(held);
     else {
       // Another head may hold the same one still.
-      const left = speaker ? await reaction.fetch().catch(() => null) : null;
+      const left = await reaction.fetch().catch(() => null);
       if ((left?.count ?? 0) > 0) return;
       await unsetMaskedReaction(held);
     }
     await paint(client, game, { channel: main.thread, message: origin }, emoji);
     return;
   }
-  if (!speaker) return;
 
   // Taking a head's reaction off is the bot's own doing, below. Their own threads are theirs to react in.
   if (change === 'removed' || (place.thread !== null && place.thread.kind !== 'public')) return;

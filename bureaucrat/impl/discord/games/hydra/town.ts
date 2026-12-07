@@ -9,11 +9,10 @@ import type { Game } from '../../../../schema/core/games.sql';
 import { S } from '../../../../strings';
 import { logger } from '../../../../utilities/logger';
 import { joinThreads, leaveThreads, threadKindsForRole, type ManagedThreadRow } from '../membership';
-import { displayNames } from '../../views/queue/members';
 import { listBooths } from '../whispers/booths';
 import { busyWhispering } from '../whispers/restrict';
 import { boothTag, boothThreadName } from '../whispers/rules';
-import { HYDRA, townThreads } from './rules';
+import { seatPersona, townThreads } from './rules';
 
 type GameRow = typeof Game.$inferSelect;
 
@@ -24,11 +23,11 @@ type GameRow = typeof Game.$inferSelect;
  * as a whisper between everyone is. Every seat, shared or not, has a booth
  * on the `town` thread where its members simply type, and the bot carries
  * speech, replies and reactions between them (`hydra/listen.ts`,
- * `hydra/reactions.ts`): a hydra is said under its name, someone who plays
- * alone under their own. The thread itself holds the Storytellers and the
- * Kibitzers and is where the whole of it is read. A seat's booth is locked
- * while the seat is in a synchronous whisper (`syncTownLock`), which is why
- * those who play alone have one too. The game channel is left to the
+ * `hydra/reactions.ts`), each seat said under its name: with splits hidden a
+ * seat played alone is a hydra of one. The thread itself holds the
+ * Storytellers and the Kibitzers and is where the whole of it is read. A
+ * seat's booth is locked while the seat is in a synchronous whisper
+ * (`syncTownLock`). The game channel is left to the
  * Storytellers' announcements.
  */
 
@@ -105,11 +104,6 @@ export const ensureTown = async (client: Client, game: GameRow): Promise<void> =
 
   const town = main;
   const seating = await listSeating(game.id);
-  const names = await displayNames(
-    client,
-    game.guild,
-    seating.flatMap((row) => (row.member === null ? [] : [row.member])),
-  );
   const booths = await listBooths(game.id, town);
 
   for (const row of seating) {
@@ -123,20 +117,14 @@ export const ensureTown = async (client: Client, game: GameRow): Promise<void> =
         if (member && inMain) await leaveThreads(client, member, [town]);
       }
 
-      const hydra = row.heads.length > 0;
-      const called = hydra
-        ? (row.seat.nickname ?? HYDRA)
-        : (row.seat.nickname ?? names[String(lead.member)] ?? `seat-${row.seat.seat}`);
+      const called = row.seat.nickname ?? seatPersona(row.seat.seat);
       const tag = boothTag(town.id, lead.id);
       let booth = booths.find((b) => b.tag === tag);
       const fresh = !booth;
       if (!booth) {
         const thread = await open(boothThreadName(called, TOWN_THREAD));
         booth = await insertManagedThread({ game: game.id, kind: 'booth', tag, thread: BigInt(thread.id) });
-        await thread.send({
-          content: hydra ? S.proxies.townBoothNote(called) : S.proxies.townSideNote,
-          allowedMentions: { parse: [] },
-        });
+        await thread.send({ content: S.proxies.townBoothNote(called), allowedMentions: { parse: [] } });
       }
       // The heads and the Backpackers come with the lead.
       await joinThreads(client, lead, [booth]);

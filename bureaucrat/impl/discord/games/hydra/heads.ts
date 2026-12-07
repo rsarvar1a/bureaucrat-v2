@@ -21,7 +21,7 @@ import { syncMemberOverwrite } from '../member-overwrite';
 import { seatPlayers, unseat } from '../seats';
 import { ensureStThreadsIfRunning } from '../st-threads';
 import { headRefusal, type HeadRefusal } from './rules';
-import { ensureDenCards } from './speak';
+import { ensureDenCards, retargetTown } from './speak';
 import { ensureTown } from './town';
 
 type GameRow = typeof Game.$inferSelect;
@@ -92,8 +92,10 @@ export const addHead = async (
   await syncMemberOverwrite(client, game, candidate.member);
 
   await tellSeat(client, game, lead, (name) => S.proxies.headJoined(name(candidate.member)), [candidate.member]);
-  await ensureTown(client, game);
+  // The den before the town's threads, as at Start.
   await ensureDenCards(client, game);
+  await ensureTown(client, game);
+  await retargetTown(client, game);
 
   return { ok: true, head: candidate, lead };
 };

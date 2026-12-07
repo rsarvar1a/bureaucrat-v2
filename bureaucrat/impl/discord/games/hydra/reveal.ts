@@ -3,7 +3,7 @@ import { getOrCreateGameSettings, updateGameSettings } from '../../../../drizzle
 import { listSeating } from '../../../../drizzle/seating';
 import type { Game } from '../../../../schema/core/games.sql';
 import { S } from '../../../../strings';
-import { HYDRA } from './rules';
+import { seatPersona } from './rules';
 
 type GameRow = typeof Game.$inferSelect;
 
@@ -17,10 +17,10 @@ export const revealSplits = async (client: Client, game: GameRow): Promise<void>
   await updateGameSettings(game.id, { hydraSplits: 'known' });
 
   const lines = (await listSeating(game.id))
-    .filter((row) => row.member !== null && row.heads.length > 0)
+    .filter((row) => row.member !== null)
     .map((row) =>
       S.proxies.hydraRevealLine(
-        row.seat.nickname ?? HYDRA,
+        row.seat.nickname ?? seatPersona(row.seat.seat),
         [row.member!, ...row.heads.map((head) => head.member)].map((member) => `<@${member}>`),
       ),
     );

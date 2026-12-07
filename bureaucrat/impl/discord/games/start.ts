@@ -7,7 +7,7 @@ import { listSeating } from '../../../drizzle/seating';
 import { logger } from '../../../utilities/logger';
 import type { Game } from '../../../schema/core/games.sql';
 import { missingVoicePermissions } from './hydra/relay';
-import { ensureDenCards } from './hydra/speak';
+import { ensureDenCards, retargetTown } from './hydra/speak';
 import { ensureTown } from './hydra/town';
 import { ensureStThreads } from './st-threads';
 import { roleMentions, trackedRoles } from './roles';
@@ -101,8 +101,10 @@ export const startGame = async (client: Client, game: GameRow): Promise<StartRes
   if ((await getOrCreateGameSettings(game.id)).hydraVoice === 'conjoined') {
     const missing = await missingVoicePermissions(client, game);
     if (missing.length > 0) report.failed.push(`the hydras' voice (${missing.join(', ')})`);
-    await ensureTown(client, { ...game, state: 'running' });
+    // Dens first, so they sit beside the ST threads in the thread list; the cards then learn where the town is.
     await ensureDenCards(client, { ...game, state: 'running' });
+    await ensureTown(client, { ...game, state: 'running' });
+    await retargetTown(client, game);
     // Heads that speak from their den may not type in town from here on.
     await syncPlayerOverwrites(client, game);
   }

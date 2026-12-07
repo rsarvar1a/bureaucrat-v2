@@ -45,7 +45,7 @@ test('a masked hydra is written by its name and none of its heads is looked up',
 
 test('a masked hydra nobody has named is still not its heads', () => {
   const unnamed = { ...hydra, seat: { ...seat, nickname: null }, masked: true };
-  expect(seatName(unnamed as never, { '1': 'Ann', '2': 'Bob' })).toBe('Hydra');
+  expect(seatName(unnamed as never, { '1': 'Ann', '2': 'Bob' })).toBe('Seat 3');
   expect(who(unnamed as never, name)).not.toContain('<@');
 });
 

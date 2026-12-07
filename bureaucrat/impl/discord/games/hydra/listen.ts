@@ -9,13 +9,22 @@ import {
   getMouthpieceByPrompt,
   getProxiedBySource,
 } from '../../../../drizzle/proxies';
-import { standingOf } from '../../../../drizzle/seat-heads';
 import type { Game } from '../../../../schema/core/games.sql';
 import { S } from '../../../../strings';
 import { fault, swallow } from '../../errors/record';
 import { busyWhispering } from '../whispers/restrict';
 import { parseBoothTag } from '../whispers/rules';
-import { answeredInBooth, echoToBooths, followSource, hydraOf, replyIn, speakAs, spokenFrom } from './relay';
+import {
+  answeredInBooth,
+  echoToBooths,
+  followSource,
+  hydraOf,
+  replyIn,
+  speakAs,
+  spokenFrom,
+  tellPinged,
+  withPings,
+} from './relay';
 import { relayDecision, silencedThere } from './relay-rule';
 import { HYDRA, hydraModes } from './rules';
 import { denOf, destinationsFor, repaintDens } from './speak';
@@ -66,7 +75,10 @@ const removeTyped = async (client: Client, message: Message, game: GameRow, lead
 
 /** What anyone says in a whisper thread reaches the hydras that have only a booth on it. */
 const echoTyped = async (client: Client, message: Message, game: GameRow): Promise<void> => {
-  const spoken = await spokenFrom(message);
+  const typed = await spokenFrom(message);
+  // What they typed stays as it is; the copies carry its pings written out, and the hydras pinged are told.
+  const pinging = await withPings(client, game, typed.content, BigInt(message.channelId));
+  const spoken = { ...typed, content: pinging.content };
   await echoToBooths(
     client,
     game,
@@ -78,37 +90,7 @@ const echoTyped = async (client: Client, message: Message, game: GameRow): Promi
     },
     spoken,
   );
-};
-
-/**
- * Someone who plays alone has a side of the town's thread too (`hydra/town.ts`), and what they type there is said
- * in the thread under their own name: nothing of theirs is hidden, the side only lets them be locked out alone.
- */
-const relaySolo = async (client: Client, message: Message, game: GameRow, tag: string | null): Promise<void> => {
-  const booth = parseBoothTag(tag);
-  const member = BigInt(message.author.id);
-  const standing = await standingOf(game.id, member);
-  if (!booth || !standing?.seat || standing.hydra || standing.principal.id !== booth.participant) return;
-  const main = await getManagedThread(booth.main);
-  if (main?.kind !== 'town') return;
-  if (await busyWhispering(game.id, standing.principal.id)) {
-    await message.react('🔇').catch(() => null);
-    return;
-  }
-
-  const name = message.member?.displayName ?? message.author.displayName;
-  const said = await speakAs(
-    client,
-    game,
-    standing.seat,
-    member,
-    main.thread,
-    { ...(await spokenFrom(message)), reply: await answeredInBooth(game, message, main.thread, name) },
-    'booth',
-    { message: BigInt(message.id), channel: BigInt(message.channelId) },
-    { username: name, avatar: message.member?.displayAvatarURL() ?? message.author.displayAvatarURL() },
-  );
-  if (!said.ok) await message.react('⚠️').catch(() => null);
+  await tellPinged(client, game, pinging.pinged, null, BigInt(message.channelId), BigInt(message.id));
 };
 
 const relayTyped = async (client: Client, message: Message, game: GameRow, place: Place): Promise<void> => {
@@ -121,10 +103,6 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
 
   const member = BigInt(message.author.id);
   const speaker = await hydraOf(game.id, member);
-  if (!speaker && place.thread?.kind === 'booth') {
-    await relaySolo(client, message, game, place.thread.tag);
-    return;
-  }
   const inDen =
     speaker !== null &&
     place.thread?.kind === 'den' &&

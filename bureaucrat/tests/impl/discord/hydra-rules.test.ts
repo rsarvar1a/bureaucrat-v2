@@ -4,6 +4,8 @@ import {
   hydraAvatar,
   hydraModes,
   mutedInTown,
+  seatPersona,
+  speaksAsSeat,
   townThreads,
   MAX_HEADS,
   headRefusal,
@@ -99,12 +101,19 @@ test('a head is read-only in town only while a running game speaks from the den'
   ).toBe(true);
 });
 
-test('the town talks in threads only where splits are hidden, and then nobody seated types in the channel', () => {
+test('the town talks in threads only where splits are hidden', () => {
   expect(townThreads({ hydraSplits: 'hidden', hydraTown: true })).toBe(true);
   expect(townThreads({ hydraSplits: 'known', hydraTown: true })).toBe(false);
   expect(townThreads({ hydraSplits: 'hidden', hydraTown: false })).toBe(false);
+});
 
-  const den = { voice: 'conjoined', relay: 'den' } as const;
-  expect(mutedInTown(den, false, true, true)).toBe(true);
-  expect(mutedInTown(den, false, false, true)).toBe(false);
+test('where splits are hidden every held seat is a hydra, if only of one', () => {
+  expect(speaksAsSeat(true, 'known')).toBe(true);
+  expect(speaksAsSeat(false, 'known')).toBe(false);
+  expect(speaksAsSeat(false, 'hidden')).toBe(true);
+
+  const name = (member: bigint) => `<${member}>`;
+  expect(seatCalled({ nickname: 'Red', lead: 1n, heads: [] }, name, 'mask')).toBe('**Red**');
+  expect(seatCalled({ nickname: 'Red', lead: 1n, heads: [] }, name, 'names')).toBe('<1> (Red)');
+  expect(seatPersona(4)).toBe('Seat 4');
 });

@@ -122,7 +122,15 @@ Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `
   reactions) the town's do, because both are found by the same tag. Someone who plays alone has a
   booth too, said under their own name, so that a seat in a synchronous whisper can be shut out of
   the town alone: its booth is locked (`syncTownLock`, called wherever a seat's overwrite is
-  synced). Start therefore makes a thread a seat, and waits out Discord's limit on new threads. The game's end sets splits back to `known` and says who
+  synced). Start therefore makes a thread a seat, and waits out Discord's limit on new threads.
+- Where splits are hidden every held seat is a hydra, if only of one (`speaksAsSeat`): a member
+  who plays alone speaks by webhook under the seat's name, has a den and booths, and is masked like
+  any other. Telling who is in a hydra from who is not is the first half of telling who is in
+  which. A seat with no name is given `Seat N` when the game needs one (`namePersonas`).
+- Pings: `!12` is seat 12 and `!st` the Storytellers, written out in everything the bot says for
+  a seat or copies into a booth (`withPings`). Discord's own `@` would name a member, and in a
+  private thread add them to it. A seat the bot speaks for is written by name, and its heads are
+  mentioned for real in their den with a link to the message as they can open it (`tellPinged`). The game's end sets splits back to `known` and says who
   each hydra was.
 
 What hiding cannot do: the roster is public (ADR-005), the heads hold the Players role, and Discord

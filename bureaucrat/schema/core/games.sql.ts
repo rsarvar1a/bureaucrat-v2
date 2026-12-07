@@ -82,6 +82,8 @@ export const GameSettings = core.table('GameSettings', {
   hydraRelay: HydraRelay().notNull().default('in-place'),
   hydraSplits: HydraSplits().notNull().default('known'),
   hydraAuthority: HydraAuthority().notNull().default('any'),
+  /** With hidden splits: the town talks in a thread of its own, each hydra from its side of it (`hydra/town.ts`). */
+  hydraTown: boolean().notNull().default(false),
   ...timestamps(),
 });
 

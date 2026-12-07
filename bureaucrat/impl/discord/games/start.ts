@@ -8,6 +8,7 @@ import { logger } from '../../../utilities/logger';
 import type { Game } from '../../../schema/core/games.sql';
 import { missingVoicePermissions } from './hydra/relay';
 import { ensureDenCards } from './hydra/speak';
+import { ensureTown } from './hydra/town';
 import { ensureStThreads } from './st-threads';
 import { roleMentions, trackedRoles } from './roles';
 
@@ -100,6 +101,7 @@ export const startGame = async (client: Client, game: GameRow): Promise<StartRes
   if ((await getOrCreateGameSettings(game.id)).hydraVoice === 'conjoined') {
     const missing = await missingVoicePermissions(client, game);
     if (missing.length > 0) report.failed.push(`the hydras' voice (${missing.join(', ')})`);
+    await ensureTown(client, { ...game, state: 'running' });
     await ensureDenCards(client, { ...game, state: 'running' });
     // Heads that speak from their den may not type in town from here on.
     await syncPlayerOverwrites(client, game);

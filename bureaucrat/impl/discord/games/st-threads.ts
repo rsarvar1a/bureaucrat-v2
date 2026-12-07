@@ -9,6 +9,7 @@ import { logger } from '../../../utilities/logger';
 import { displayNames } from '../views/queue/members';
 import { joinThreads, threadKindsForRole } from './membership';
 import { stThreadName } from './names';
+import { ensureTown } from './hydra/town';
 
 type GameRow = typeof Game.$inferSelect;
 type ThreadRow = Awaited<ReturnType<typeof listManagedThreads>>[number];
@@ -122,4 +123,6 @@ export const ensureStThreadsIfRunning = async (client: Client, game: GameRow | u
   if (report.failed.length > 0) {
     logger.warn({ message: `ST threads for game ${game.id} not provided for: ${report.failed.join(', ')}.` });
   }
+  // Whoever now plays a seat alone belongs in the town's thread, where the town has one.
+  await ensureTown(client, game);
 };

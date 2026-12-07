@@ -25,6 +25,7 @@ import { joinThreads } from '../membership';
 import { hydraMembers, hydrasOf, participantCalledPlain } from './names';
 import { destinationsOf, type Destination } from './relay-rule';
 import { HYDRA } from './rules';
+import { townChannelOf } from './town';
 
 type GameRow = typeof Game.$inferSelect;
 type SeatRow = typeof Seating.$inferSelect;
@@ -51,7 +52,7 @@ export const destinationsFor = async (
   const called = (member: bigint) => names[String(member)] ?? String(member);
 
   return destinationsOf(
-    game.channel,
+    await townChannelOf(game),
     threads,
     whispers.map((w) => ({
       thread: w.thread.thread,
@@ -192,7 +193,7 @@ export const ensureDenCards = async (client: Client, game: GameRow): Promise<voi
       );
       if (carded) {
         // A card from before it took replies itself: it starts on the town square like a new one.
-        if (!(await targetOf(row.seat.id))) await setTarget(client, game, row.seat, game.channel);
+        if (!(await targetOf(row.seat.id))) await setTarget(client, game, row.seat, await townChannelOf(game));
         continue;
       }
       const card = await spawnByRoute(
@@ -201,10 +202,27 @@ export const ensureDenCards = async (client: Client, game: GameRow): Promise<voi
         { entityId: game.id, ids: { gconfig: game.id }, visibility: 'public', state: { seat: row.seat.id } },
       );
       if (card?.message && 'messages' in den) await den.messages.pin(String(card.message)).catch(() => null);
-      await setTarget(client, game, row.seat, game.channel);
+      await setTarget(client, game, row.seat, await townChannelOf(game));
       await repaintDens(client, game);
     } catch (error) {
       logger.warn({ message: `Could not post the Speak card for seat ${row.seat.seat} of game ${game.id}.`, error });
     }
   }
+};
+
+/**
+ * After the town moved between the game channel and its thread: a Speak card
+ * that pointed at the one points at the other, so no hydra is left speaking
+ * into the Storytellers' announcements or into a thread nobody reads.
+ */
+export const retargetTown = async (client: Client, game: GameRow): Promise<void> => {
+  const town = await townChannelOf(game);
+  const places = [game.channel, ...(await listManagedThreads(game.id, 'town')).map((t) => t.thread)];
+  for (const row of await listSeating(game.id)) {
+    const target = row.heads.length > 0 ? await targetOf(row.seat.id) : undefined;
+    if (target && target.destination !== town && places.includes(target.destination)) {
+      await setTarget(client, game, row.seat, town);
+    }
+  }
+  await repaintDens(client, game);
 };

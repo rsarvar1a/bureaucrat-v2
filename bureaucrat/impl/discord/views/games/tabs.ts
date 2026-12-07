@@ -1,10 +1,12 @@
 import type { Leaf, StackTab, Strip } from '../../../../engine/discord/components/stack';
 
 export type ConfigTab = 'setup' | 'seating' | 'messaging' | 'phases' | 'signups';
-export type SetupTab = 'script' | 'threads' | 'whispers' | 'nominations' | 'seating';
+export type SetupTab = 'hydras' | 'nominations' | 'script' | 'seating' | 'threads' | 'whispers';
 export type SignupsTab = 'applications' | 'members' | 'substitute';
 
+/** Alphabetical. Six, so the strip wraps to two rows of three. */
 export const SETUP_TABS: Leaf<SetupTab>[] = [
+  { key: 'hydras', label: 'Hydras', window: 'ghydraconfig' },
   { key: 'nominations', label: 'Nominations', window: 'gnominations' },
   { key: 'script', label: 'Script', window: 'gscript' },
   { key: 'seating', label: 'Seating', window: 'gseatingconfig' },
@@ -23,7 +25,7 @@ export const SIGNUPS_TABS: Leaf<SignupsTab>[] = [
 // inlined into the root with `inline: SETUP_STRIP`. Neither is inlined today:
 // the root keeps the navigation and the game-state action, the nested header
 // its own navigation, and the content beneath both.
-export const SETUP_STRIP: Strip<SetupTab> = { tabs: SETUP_TABS, fallback: 'script' };
+export const SETUP_STRIP: Strip<SetupTab> = { tabs: SETUP_TABS, fallback: 'script', wrap: true };
 export const SIGNUPS_STRIP: Strip<SignupsTab> = { tabs: SIGNUPS_TABS, fallback: 'applications' };
 
 export const CONFIG_TABS: StackTab<ConfigTab>[] = [
@@ -108,7 +110,8 @@ export const ACTIONS: Record<string, readonly string[]> = {
   ],
   gseatlive: ['pick:0', 'pick:19', 'prev', 'page', 'next', 'apply', 'dismiss'],
   gnominations: ['toggle:st', 'thread', 'after', 'after-submit'],
-  gseatingconfig: ['thread', 'expose', 'live', 'hydra-voice', 'hydra-relay', 'hydra-splits', 'hydra-authority'],
+  gseatingconfig: ['thread', 'expose', 'live'],
+  ghydraconfig: ['voice', 'relay', 'splits', 'authority', 'town'],
   ghydrasay: ['kind', 'thread', 'send', 'write', 'write-submit', 'dismiss'],
   ghydraden: ['kind', 'thread', 'reply', 'reply-submit'],
   gtownsquare: ['details'],

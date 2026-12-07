@@ -129,6 +129,8 @@ export const speakAs = async (
   spoken: Spoken,
   via: Via,
   source?: { message: bigint; channel: bigint },
+  /** Whose name and picture it is said under, when not the seat's own: someone who plays alone, from their side of the town. */
+  voice?: { username: string; avatar: string },
 ): Promise<SpeakResult> => {
   const files = spoken.files ?? [];
   if (spoken.content.trim() === '' && files.length === 0) return { ok: false, reason: 'empty' };
@@ -149,13 +151,14 @@ export const speakAs = async (
     const roles = Object.values(await trackedRoles(game.id)).filter((id) => id != null);
     const quote = spoken.reply ? quoteLine(spoken.reply.author, spoken.reply.excerpt, spoken.reply.url) : null;
     const chunks = relayChunks(spoken.content, quote);
-    const avatar = await avatarOf(client, seat);
+    const avatar = voice?.avatar ?? (await avatarOf(client, seat));
+    const username = voice?.username ?? seat.nickname ?? HYDRA;
 
     let last: Message | null = null;
     for (const [i, content] of chunks.entries()) {
       const final = i === chunks.length - 1;
       const payload = {
-        username: (seat.nickname ?? HYDRA).slice(0, 80),
+        username: username.slice(0, 80),
         avatarURL: avatar,
         content,
         // Players, and the game's own roles; never everyone.
@@ -181,7 +184,7 @@ export const speakAs = async (
         game,
         destination,
         BigInt(last!.id),
-        { username: seat.nickname ?? HYDRA, avatar },
+        { username, avatar },
         spoken,
         via === 'booth' ? (seat.player ?? undefined) : undefined,
       );
@@ -213,7 +216,7 @@ export const echoToBooths = async (
   except?: string,
 ): Promise<void> => {
   const main = await getManagedThreadBySnowflake(whisperThread);
-  if (!main || main.kind !== 'whisper') return;
+  if (!main || (main.kind !== 'whisper' && main.kind !== 'town')) return;
   const booths = boothsOf(await listManagedThreads(game.id, 'booth'), main.id).filter(
     (booth) => parseBoothTag(booth.tag)?.participant !== except,
   );

@@ -9,6 +9,7 @@ import {
   getMouthpieceByPrompt,
   getProxiedBySource,
 } from '../../../../drizzle/proxies';
+import { standingOf } from '../../../../drizzle/seat-heads';
 import type { Game } from '../../../../schema/core/games.sql';
 import { S } from '../../../../strings';
 import { fault, swallow } from '../../errors/record';
@@ -18,6 +19,7 @@ import { answeredInBooth, echoToBooths, followSource, hydraOf, replyIn, speakAs,
 import { relayDecision, silencedThere } from './relay-rule';
 import { HYDRA, hydraModes } from './rules';
 import { denOf, destinationsFor, repaintDens } from './speak';
+import { townChannelOf } from './town';
 
 type GameRow = typeof Game.$inferSelect;
 type Place = { game: string; thread: { id: string; kind: string; tag: string | null } | null };
@@ -78,14 +80,51 @@ const echoTyped = async (client: Client, message: Message, game: GameRow): Promi
   );
 };
 
+/**
+ * Someone who plays alone has a side of the town's thread too (`hydra/town.ts`), and what they type there is said
+ * in the thread under their own name: nothing of theirs is hidden, the side only lets them be locked out alone.
+ */
+const relaySolo = async (client: Client, message: Message, game: GameRow, tag: string | null): Promise<void> => {
+  const booth = parseBoothTag(tag);
+  const member = BigInt(message.author.id);
+  const standing = await standingOf(game.id, member);
+  if (!booth || !standing?.seat || standing.hydra || standing.principal.id !== booth.participant) return;
+  const main = await getManagedThread(booth.main);
+  if (main?.kind !== 'town') return;
+  if (await busyWhispering(game.id, standing.principal.id)) {
+    await message.react('🔇').catch(() => null);
+    return;
+  }
+
+  const name = message.member?.displayName ?? message.author.displayName;
+  const said = await speakAs(
+    client,
+    game,
+    standing.seat,
+    member,
+    main.thread,
+    { ...(await spokenFrom(message)), reply: await answeredInBooth(game, message, main.thread, name) },
+    'booth',
+    { message: BigInt(message.id), channel: BigInt(message.channelId) },
+    { username: name, avatar: message.member?.displayAvatarURL() ?? message.author.displayAvatarURL() },
+  );
+  if (!said.ok) await message.react('⚠️').catch(() => null);
+};
+
 const relayTyped = async (client: Client, message: Message, game: GameRow, place: Place): Promise<void> => {
   const settings = await getOrCreateGameSettings(game.id);
   const modes = hydraModes(settings);
-  if (modes.splits === 'hidden' && place.thread?.kind === 'whisper') await echoTyped(client, message, game);
+  if (modes.splits === 'hidden' && (place.thread?.kind === 'whisper' || place.thread?.kind === 'town')) {
+    await echoTyped(client, message, game);
+  }
   if (modes.voice !== 'conjoined') return;
 
   const member = BigInt(message.author.id);
   const speaker = await hydraOf(game.id, member);
+  if (!speaker && place.thread?.kind === 'booth') {
+    await relaySolo(client, message, game, place.thread.tag);
+    return;
+  }
   const inDen =
     speaker !== null &&
     place.thread?.kind === 'den' &&
@@ -121,6 +160,11 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
 
   if (decision === 'booth') {
     const main = await getManagedThread(booth!.main);
+    // The town's thread is the town: a seat in a synchronous whisper says nothing there.
+    if (main?.kind === 'town' && (await busyWhispering(game.id, speaker.principal.id))) {
+      await message.react('🔇').catch(() => null);
+      return;
+    }
     const said = main
       ? await speakAs(
           client,
@@ -172,7 +216,7 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
 
   const silenced = silencedThere(
     await busyWhispering(game.id, speaker.principal.id),
-    prompt!.destination === game.channel,
+    prompt!.destination === (await townChannelOf(game)),
   );
   // The card may name a message to answer: the first reply does, and the rest simply follow.
   const reply =

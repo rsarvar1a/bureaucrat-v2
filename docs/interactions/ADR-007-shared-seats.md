@@ -114,7 +114,15 @@ Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `
 - Where hydras speak from the den (relay `den`, so hidden splits too) a head cannot write in the
   game channel itself while the game runs (`mutedInTown`, written by `syncMemberOverwrite` as
   the whisper silence is): typing there would be said by nobody and would show the town who typed.
-  Discord cannot shut the channel's public threads without shutting the den and booths too. The game's end sets splits back to `known` and says who
+  Discord cannot shut the channel's public threads without shutting the den and booths too.
+- A game that hides its splits may move the town into threads (`hydraTown`, `hydra/town.ts`): one
+  `town` thread for the Storytellers and the Kibitzers, and a booth on it for every seat, exactly
+  as a whisper has for a hydra. Heads then talk without `/say` or the den, and the game channel is
+  the Storytellers' to announce in. Everything a whisper's booths do (relay, reply quotes,
+  reactions) the town's do, because both are found by the same tag. Someone who plays alone has a
+  booth too, said under their own name, so that a seat in a synchronous whisper can be shut out of
+  the town alone: its booth is locked (`syncTownLock`, called wherever a seat's overwrite is
+  synced). Start therefore makes a thread a seat, and waits out Discord's limit on new threads. The game's end sets splits back to `known` and says who
   each hydra was.
 
 What hiding cannot do: the roster is public (ADR-005), the heads hold the Players role, and Discord

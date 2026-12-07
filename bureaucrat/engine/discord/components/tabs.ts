@@ -9,12 +9,23 @@ export type TabActions<K extends string> = `tab-${K}`;
 
 /** Discord puts five buttons on a row, and the strip is one row. */
 export const MAX_TABS = 5;
+/** A strip that may `wrap` takes a second row. */
+export const MAX_WRAPPED_TABS = 2 * MAX_TABS;
+
+/** Rows of at most five, as even as they come: six are three and three, never five and one. */
+export const evenRows = <T>(items: T[]): T[][] => {
+  const count = Math.max(1, Math.ceil(items.length / MAX_TABS));
+  const size = Math.ceil(items.length / count);
+  return Array.from({ length: count }, (_, i) => items.slice(i * size, (i + 1) * size));
+};
 
 type TabsOptions<S, F extends keyof S & string, K extends string> = {
   /** The state field that holds the active key - where the viewer is looking, not a property of the entity. */
   field: F;
-  /** At most five: the strip is a single button row. */
+  /** At most five: the strip is a single button row, unless it may `wrap`. */
   tabs: Tab<K>[];
+  /** Lets the strip run to a second row (`rows`), for a header that is nothing but its strip. */
+  wrap?: boolean;
   /**
    * Shown when state holds nothing, or a key that no longer exists.
    *
@@ -30,6 +41,8 @@ type Tabs<S, K extends string> = {
   active: (view: ViewRow<S>) => K;
   /** The strip: Secondary buttons, the active one disabled, `trailing` appended to the same row. */
   row: (view: ViewRow<S>, ...trailing: ButtonBuilder[]) => ReturnType<typeof buttonRow>;
+  /** The strip as the rows it takes: one, or two when it wraps. `trailing` goes on the last. */
+  rows: (view: ViewRow<S>, ...trailing: ButtonBuilder[]) => ReturnType<typeof buttonRow>[];
   /** Every action the strip can dispatch, for a view that needs to list them. */
   actions: TabActions<K>[];
   interactions: Record<TabActions<K>, InteractionHandler<S>>;
@@ -56,10 +69,11 @@ type Tabs<S, K extends string> = {
 export const tabs =
   <S>() =>
   <F extends keyof S & string, K extends Extract<S[F], string>>(options: TabsOptions<S, F, K>): Tabs<S, K> => {
-    const { field, tabs: strip, fallback } = options;
+    const { field, tabs: strip, fallback, wrap } = options;
 
-    if (strip.length > MAX_TABS) {
-      throw new Error(`A tab strip holds at most ${MAX_TABS} tabs; ${strip.length} were given.`);
+    const most = wrap ? MAX_WRAPPED_TABS : MAX_TABS;
+    if (strip.length > most) {
+      throw new Error(`A tab strip holds at most ${most} tabs; ${strip.length} were given.`);
     }
 
     const keys = new Set<string>(strip.map((tab) => tab.key));
@@ -69,19 +83,22 @@ export const tabs =
       return typeof held === 'string' && keys.has(held) ? (held as K) : fallback;
     };
 
-    const row = (view: ViewRow<S>, ...trailing: ButtonBuilder[]) => {
+    const buttons = (view: ViewRow<S>) => {
       const current = active(view);
-
-      return buttonRow(
-        ...strip.map((tab) =>
-          button(
-            view.customId(`tab-${tab.key}`),
-            tab.label,
-            tab.key === current ? ButtonStyle.Primary : (tab.style ?? ButtonStyle.Secondary),
-          ).setDisabled(tab.key === current),
-        ),
-        ...trailing,
+      return strip.map((tab) =>
+        button(
+          view.customId(`tab-${tab.key}`),
+          tab.label,
+          tab.key === current ? ButtonStyle.Primary : (tab.style ?? ButtonStyle.Secondary),
+        ).setDisabled(tab.key === current),
       );
+    };
+
+    const row = (view: ViewRow<S>, ...trailing: ButtonBuilder[]) => buttonRow(...buttons(view), ...trailing);
+
+    const rows = (view: ViewRow<S>, ...trailing: ButtonBuilder[]) => {
+      const chunks = evenRows(buttons(view));
+      return chunks.map((chunk, i) => buttonRow(...chunk, ...(i === chunks.length - 1 ? trailing : [])));
     };
 
     const actions = strip.map((tab) => `tab-${tab.key}` as TabActions<K>);
@@ -100,5 +117,5 @@ export const tabs =
       ]),
     ) as Record<TabActions<K>, InteractionHandler<S>>;
 
-    return { active, row, actions, interactions };
+    return { active, row, rows, actions, interactions };
   };

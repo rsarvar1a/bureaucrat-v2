@@ -10,9 +10,10 @@ test('a Storyteller is in everything, a Kibitzer in kibitz and the ST threads, a
     'whisper',
     'reveal',
     'reactions',
+    'town',
   ]);
-  expect(threadKindsForRole('Kibitzer')).toEqual(['kibitz', 'ST thread']);
-  expect(threadKindsForRole('Kibitzer', true)).toEqual(['kibitz']);
+  expect(threadKindsForRole('Kibitzer')).toEqual(['kibitz', 'ST thread', 'town']);
+  expect(threadKindsForRole('Kibitzer', true)).toEqual(['kibitz', 'town']);
   expect(threadKindsForRole('Storyteller', true)).toContain('ST thread');
   expect(threadKindsForRole('Player')).toEqual([]);
   expect(threadKindsForRole('Backpacker')).toEqual([]);

@@ -26,10 +26,10 @@ type Kind = ManagedThreadRow['kind'];
 export const threadKindsForRole = (role: Role, blind = false): Kind[] => {
   switch (role) {
     case 'Storyteller':
-      return ['storyteller', 'config', 'kibitz', 'ST thread', 'whisper', 'reveal', 'reactions'];
+      return ['storyteller', 'config', 'kibitz', 'ST thread', 'whisper', 'reveal', 'reactions', 'town'];
     // Their role already shows a Kibitzer every thread; joining the ST threads puts those in their list and notifies them.
     case 'Kibitzer':
-      return blind ? ['kibitz'] : ['kibitz', 'ST thread'];
+      return blind ? ['kibitz', 'town'] : ['kibitz', 'ST thread', 'town'];
     case 'Player':
     case 'Backpacker':
       return [];

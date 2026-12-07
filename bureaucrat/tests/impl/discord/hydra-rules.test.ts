@@ -4,6 +4,7 @@ import {
   hydraAvatar,
   hydraModes,
   mutedInTown,
+  townThreads,
   MAX_HEADS,
   headRefusal,
   seatCalled,
@@ -96,4 +97,14 @@ test('a head is read-only in town only while a running game speaks from the den'
   expect(
     mutedInTown(hydraModes({ hydraVoice: 'separable', hydraRelay: 'in-place', hydraSplits: 'hidden' }), true, true),
   ).toBe(true);
+});
+
+test('the town talks in threads only where splits are hidden, and then nobody seated types in the channel', () => {
+  expect(townThreads({ hydraSplits: 'hidden', hydraTown: true })).toBe(true);
+  expect(townThreads({ hydraSplits: 'known', hydraTown: true })).toBe(false);
+  expect(townThreads({ hydraSplits: 'hidden', hydraTown: false })).toBe(false);
+
+  const den = { voice: 'conjoined', relay: 'den' } as const;
+  expect(mutedInTown(den, false, true, true)).toBe(true);
+  expect(mutedInTown(den, false, false, true)).toBe(false);
 });

@@ -7,7 +7,7 @@ import type { Game } from '../../../schema/core/games.sql';
 import { logger } from '../../../utilities/logger';
 import { recuses } from '../../acl/archetypes';
 import { actorOfMember, archetypesFor } from '../access';
-import { hydraModes, mutedInTown } from './hydra/rules';
+import { hydraModes, mutedInTown, townThreads } from './hydra/rules';
 import { busyWhispering } from './whispers/restrict';
 import { memberOverwrite } from './member-overwrite-rule';
 
@@ -40,9 +40,13 @@ export const applyMemberOverwrite = async (client: Client, game: GameRow, member
   const participant = standing?.self;
   // A hydra whispers as one seat, so its lead's open whisper silences every head.
   const whispering = standing ? await busyWhispering(game.id, standing.principal.id) : false;
-  const muted =
-    standing?.hydra === true &&
-    mutedInTown(hydraModes(await getOrCreateGameSettings(game.id)), true, state === 'running');
+  const settings = await getOrCreateGameSettings(game.id);
+  const muted = mutedInTown(
+    hydraModes(settings),
+    standing?.hydra === true,
+    state === 'running',
+    townThreads(settings) && standing?.seat != null && participant?.role === 'Player',
+  );
   const silenced = whispering || muted;
 
   let recused = false;
@@ -66,7 +70,7 @@ export const applyMemberOverwrite = async (client: Client, game: GameRow, member
   ]);
   const why = [
     whispering ? 'whispering' : null,
-    muted ? 'hydra speaks from its den' : null,
+    muted ? 'the town is spoken to elsewhere' : null,
     recused ? 'moderator playing' : null,
   ]
     .filter(Boolean)

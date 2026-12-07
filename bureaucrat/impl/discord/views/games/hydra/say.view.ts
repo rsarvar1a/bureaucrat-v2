@@ -236,7 +236,7 @@ export default createView<SayState>()({
       const picked = chosen(ctx.view.state, await destinationsFor(interaction.client, game, speaker.principal));
       if (!picked) return { action: 'render' };
 
-      if (silencedThere(await busyWhispering(game.id, speaker.principal.id), picked.channel === game.channel)) {
+      if (silencedThere(await busyWhispering(game.id, speaker.principal.id), picked.kind === 'town')) {
         await toast.followUp(interaction, S.errors.hydraSilenced, { accent: accent.warning });
         return { action: 'render' };
       }

@@ -46,9 +46,9 @@ export const recountGameMessages = (game: string, exportId: string, exportMessag
                em."createdAt" AS at,
                em."createdAt" - lag(em."createdAt") OVER (ORDER BY em."createdAt") AS gap
         FROM core."ExportMessage" em
-        -- What a hydra said is its head's message. One copied from a reply in the hydra's own thread
-        -- ('den') is left out: that reply is in the export and counted already.
-        LEFT JOIN core."ProxiedMessage" said ON said.message = em.message AND said.via <> 'den'
+        -- What a hydra said is its head's message: the head's own was deleted once said, or was never in
+        -- the game (\`/say\`). Only a booth's original stays, in a thread, and is counted there.
+        LEFT JOIN core."ProxiedMessage" said ON said.message = em.message AND said.via <> 'booth'
         WHERE em.export = ${exportId} AND NOT em.system AND (NOT em.bot OR said.id IS NOT NULL)
       ),
       stretched AS (

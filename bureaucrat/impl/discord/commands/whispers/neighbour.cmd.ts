@@ -5,7 +5,7 @@ import { toast } from '../../../../engine/discord/reply';
 import { getManagedThread } from '../../../../drizzle/managed-threads';
 import { proposeWhisper } from '../../games/whispers/post';
 import { threadUrl } from '../../games/whispers/propose';
-import { inviteeOf, whisperContext } from './context';
+import { inviteeOf, seatCompleter, whisperContext } from './context';
 import { S } from '../../../../strings';
 
 // Stealthy by design: nothing is posted in town and nothing is spent. The
@@ -14,7 +14,9 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
   .describe('Whisper with a seated neighbour for free, when the Storytellers allow it.')
   .withOption(new Option('player', SlashCommandUserOption).describe('The neighbour to whisper with'))
   .withOption(
-    new Option('seat', SlashCommandIntegerOption).describe('Their seat number, instead: how a hydra is invited'),
+    new Option('seat', SlashCommandIntegerOption)
+      .describe('Or pick their seat from the list: how a hydra is invited')
+      .completes(seatCompleter),
   )
   .define(async (interaction, params) => {
     const found = await whisperContext(interaction);

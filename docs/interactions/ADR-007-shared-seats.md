@@ -51,6 +51,19 @@ Votes and nominations are keyed on the seat itself.
 - A hydra exists only while its seat does: removing the seat unseats every head.
 - A withdrawn game's requeued entry carries its heads back as ordinary Player signups.
 
+## The den
+
+A hydra has two private threads. Its thread with the Storytellers is the seat's, as any player's
+is: talk with them and among the heads, and nothing typed there is ever said aloud. Its **den**
+(a `den` managed thread, heads only, made with the Speak card in a conjoined game) is the bot's
+side of speaking for it: the card, the prompts and the replies to them, and what the bot has to
+tell the hydra where splits are hidden. The Speak card is itself what a head replies to: it
+says where the hydra speaks, carries the two destination selects and Reply to…, and belongs to the
+hydra, so a change by one head is a change for all. Its target is the seat's one `Mouthpiece` row
+(`setTarget`), which starts on the town square. `/say` without words points the card and links to
+it; with words it sends at once from its own ephemeral pane. Where this record says a head speaks "from the den" or
+"in the hydra's own thread", the den is meant.
+
 ## Who acts
 
 By default any head acts for the seat and the last write wins. `GameSettings.hydraAuthority` set
@@ -74,7 +87,7 @@ Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `
   the hydra's own thread: `/say` or the pinned Speak card opens a destination picker (`ghydrasay`)
   that either sends at once or posts a prompt in the den, and **a reply to that prompt** is copied
   to the destination, files included (`Mouthpiece`). Only such replies leave the den, so talk
-  among the heads cannot be misdirected. Editing or deleting the reply follows through. A webhook cannot reply, so `/say reply:` and the
+  among the heads cannot be misdirected. A hydra has one prompt at a time, good for any number of replies; choosing where to speak again takes it down. A reply is deleted once it has been said, so the den stays an interface and not a log (`/hydra edit` and `/hydra unsay` change what was said); one that could not be said stays, marked. A webhook cannot reply, so `/say reply:` and the
   pane's **Reply to…** take a message link or id (`replyTarget`) and the hydra's message opens
   with a linked quote of it, as an in-place relay does for a native reply. The message must be
   where the hydra speaks; a link moves the pane there. On a prompt it is spent by the first reply

@@ -11,7 +11,11 @@ import { getOpenWhisperOfThread, type WhisperRow } from '../../../../drizzle/whi
 import type { Game } from '../../../../schema/core/games.sql';
 import type { Participant } from '../../../../schema/core/people.sql';
 import { actorOf } from '../../access';
+import type { Completer } from '../../../../engine/discord/commands/loader/types';
 import { barredHead } from '../../games/hydra/principal';
+import { masker, townShow } from '../../views/games/hydra/mask';
+import { seatLabel, seatMembers } from '../../views/games/seating/render';
+import { displayNames } from '../../views/queue/members';
 import { S } from '../../../../strings';
 
 type GameRow = typeof Game.$inferSelect;
@@ -75,6 +79,27 @@ export const inviteeOf = async (
 
   const invitee = await getPrincipalByMember(game.id, BigInt(named.player.id));
   return invitee ? { ok: true, invitee } : { ok: false, message: S.errors.whisperRefused['invitee-not-player']! };
+};
+
+/**
+ * The `seat` option's dropdown: every held seat but the caller's own, by the
+ * name the town knows it by, so a hydra is picked as itself and not through
+ * one of its heads.
+ */
+export const seatCompleter: Completer = async (interaction, focused) => {
+  const game = interaction.channelId ? await getGameByChannel(BigInt(interaction.channelId)) : undefined;
+  if (!game) return [];
+
+  const mine = (await getPrincipalByMember(game.id, BigInt(interaction.user.id)))?.id;
+  const rows = (await listSeating(game.id))
+    .filter((row) => row.seat.player !== null && row.seat.player !== mine)
+    .map(masker(await townShow(game.id)));
+  const names = await displayNames(interaction.client, game.guild, seatMembers(rows));
+  const typed = focused.value.trim().toLowerCase();
+  return rows
+    .map((row) => ({ name: seatLabel(row, names).slice(0, 100), value: row.seat.seat }))
+    .filter((choice) => typed === '' || choice.name.toLowerCase().includes(typed))
+    .slice(0, 25);
 };
 
 /** The open whisper of the thread a command was run in, or null when it was run anywhere else. */

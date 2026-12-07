@@ -50,4 +50,5 @@ export const ThreadType = core.enum('ThreadType', [
   'reveal',
   'reactions',
   'booth',
+  'den',
 ]);

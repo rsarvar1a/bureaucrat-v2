@@ -17,7 +17,7 @@ import { parseBoothTag } from '../whispers/rules';
 import { echoToBooths, followSource, hydraOf, replyIn, speakAs, spokenFrom } from './relay';
 import { relayDecision, silencedThere } from './relay-rule';
 import { hydraModes } from './rules';
-import { denOf } from './speak';
+import { denOf, destinationsFor, repaintDens } from './speak';
 
 type GameRow = typeof Game.$inferSelect;
 type Place = { game: string; thread: { id: string; kind: string; tag: string | null } | null };
@@ -87,12 +87,13 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
   const speaker = await hydraOf(game.id, member);
   const inDen =
     speaker !== null &&
-    place.thread?.kind === 'ST thread' &&
+    place.thread?.kind === 'den' &&
     (await listThreadsOfParticipant(speaker.principal.id)).some((t) => t.id === place.thread!.id);
   const booth = place.thread?.kind === 'booth' ? parseBoothTag(place.thread.tag) : null;
   const inBooth = speaker !== null && booth?.participant === speaker.principal.id;
-  // Another hydra's booth, or a Storyteller's own thread with someone else: not this head's to speak in or be removed from.
-  if (speaker && !inDen && !inBooth && (place.thread?.kind === 'booth' || place.thread?.kind === 'ST thread')) return;
+  // A thread with the Storytellers is for talk, and another hydra's den or booth is not this head's: nothing typed
+  // in any of them is said aloud or taken away.
+  if (!inDen && !inBooth && ['booth', 'den', 'ST thread'].includes(place.thread?.kind ?? '')) return;
   const prompt =
     inDen && message.reference?.messageId
       ? await getMouthpieceByPrompt(BigInt(message.reference.messageId))
@@ -157,19 +158,37 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
     return;
   }
 
+  // The whisper the card points at may have closed since: nothing is said into it, and the card asks again.
+  const open = (await destinationsFor(client, game, speaker.principal)).some((d) => d.channel === prompt!.destination);
+  if (!open) {
+    await repaintDens(client, game).catch(swallow('hydra.den.repaint', 'ignored', undefined, { game: game.id }));
+    await message.react('⚠️').catch(() => null);
+    return;
+  }
+
   const silenced = silencedThere(
     await busyWhispering(game.id, speaker.principal.id),
     prompt!.destination === game.channel,
   );
-  // The prompt may name a message to answer: the first reply to it does, and the rest simply follow.
+  // The card may name a message to answer: the first reply does, and the rest simply follow.
   const reply =
     !silenced && prompt!.replyTo !== null ? await replyIn(client, prompt!.destination, String(prompt!.replyTo)) : null;
   const spoken = { ...(await spokenFrom(message)), reply };
   const said = silenced
     ? null
     : await speakAs(client, game, speaker.seat, member, prompt!.destination, spoken, 'den', source);
-  if (said?.ok && prompt!.replyTo !== null) await clearMouthpieceReply(prompt!.id);
-  await message.react(said?.ok ? '✅' : silenced ? '🔇' : '⚠️').catch(() => null);
+  if (said?.ok && prompt!.replyTo !== null) {
+    await clearMouthpieceReply(prompt!.id);
+    await repaintDens(client, game).catch(swallow('hydra.den.repaint', 'ignored', undefined, { game: game.id }));
+  }
+
+  // The den is an interface, not a log: a reply that was said is consumed, as is one a restart finds said already.
+  // One that was not stays, marked, to be read or sent again.
+  if (said?.ok || (said && said.reason === 'duplicate')) {
+    await message.delete().catch(swallow('hydra.relay.consume', 'ignored', null, { game: game.id }));
+    return;
+  }
+  await message.react(silenced ? '🔇' : '⚠️').catch(() => null);
 };
 
 /** Every message anyone types: only a head's, in a running conjoined game, goes any further. */

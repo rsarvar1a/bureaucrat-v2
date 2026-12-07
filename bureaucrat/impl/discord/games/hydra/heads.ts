@@ -25,8 +25,8 @@ import { ensureDenCards } from './speak';
 
 type GameRow = typeof Game.$inferSelect;
 
-/** Said in the hydra's own thread, where its heads and the Storytellers are. */
-const tellDen = async (
+/** Said in the hydra's thread with the Storytellers: who shares the seat is theirs to know too. */
+const tellSeat = async (
   client: Client,
   game: GameRow,
   lead: ParticipantRow,
@@ -90,7 +90,7 @@ export const addHead = async (
   for (const arriving of [candidate, ...followers]) await joinThreads(client, arriving, threads);
   await syncMemberOverwrite(client, game, candidate.member);
 
-  await tellDen(client, game, lead, (name) => S.proxies.headJoined(name(candidate.member)), [candidate.member]);
+  await tellSeat(client, game, lead, (name) => S.proxies.headJoined(name(candidate.member)), [candidate.member]);
   await ensureDenCards(client, game);
 
   return { ok: true, head: candidate, lead };
@@ -111,7 +111,7 @@ export const removeHead = async (client: Client, game: GameRow, participantId: s
   await deleteSeatHead(head.id);
   await syncMemberOverwrite(client, game, head.member);
 
-  if (lead) await tellDen(client, game, lead, (name) => S.proxies.headLeft(name(head.member)), [head.member]);
+  if (lead) await tellSeat(client, game, lead, (name) => S.proxies.headLeft(name(head.member)), [head.member]);
 
   return { ok: true, head };
 };

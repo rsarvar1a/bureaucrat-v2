@@ -8,14 +8,16 @@ import { Option, Superbuilder } from '../../../../engine/discord/commands/builde
 import { accent } from '../../../../engine/discord/elements';
 import { toast } from '../../../../engine/discord/reply';
 import { proposeWhisper } from '../../games/whispers/post';
-import { inviteeOf, whisperContext } from './context';
+import { inviteeOf, seatCompleter, whisperContext } from './context';
 import { S } from '../../../../strings';
 
 export default new Superbuilder(new SlashCommandSubcommandBuilder())
   .describe('Invite a player to a whisper.')
   .withOption(new Option('player', SlashCommandUserOption).describe('Who to whisper with'))
   .withOption(
-    new Option('seat', SlashCommandIntegerOption).describe('Their seat number, instead: how a hydra is invited'),
+    new Option('seat', SlashCommandIntegerOption)
+      .describe('Or pick their seat from the list: how a hydra is invited')
+      .completes(seatCompleter),
   )
   .withOption(new Option('async', SlashCommandBooleanOption).describe('Take it from the asynchronous allowance'))
   .define(async (interaction, params) => {

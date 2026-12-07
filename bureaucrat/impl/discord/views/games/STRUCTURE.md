@@ -469,9 +469,6 @@ once per head, so any one of them can be swapped out.
 Seating config carries the hydras' three settings as cycle buttons: **Voice** (`separable` or
 `conjoined`, refused while the bot lacks Manage Webhooks, Manage Messages, Attach Files or Read
 Message History on the channel), **Relay** (`in-place` or `den`) and **Splits** (`known` or
-`hidden`, which holds the other two at conjoined and den). In a conjoined game each hydra's own
-thread has a pinned **Speak** card (`ghydraden`); it and `/say` open `ghydrasay`, an ephemeral
-picker of where to speak (town square, a public thread, one of the seat's whispers) that sends the
-given text at once or posts a prompt in the den whose replies are copied over. With hidden splits
+`hidden`, which holds the other two at conjoined and den). In a conjoined game each hydra has a den thread with a pinned **Speak** card (`ghydraden`): it says where the hydra speaks, has the two selects of where (town square, a public thread, one of the seat's whispers) and Reply to…, and a reply to the card is said there and deleted. `/say` opens `ghydrasay`, an ephemeral pane that sends given text at once or points the card. With hidden splits
 the public cards name a hydra alone, `/whispers new` and the group picker take seats, and a hydra's
 side of a whisper is a booth thread.

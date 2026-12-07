@@ -1,19 +1,27 @@
-import type { Client, TextBasedChannel } from 'discord.js';
+import {
+  ChannelType,
+  ThreadAutoArchiveDuration,
+  type Client,
+  type TextBasedChannel,
+  type TextChannel,
+} from 'discord.js';
 import { listViews } from '../../../../engine/discord/views/query';
 import { writable } from '../../../../engine/discord/views/threads';
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { listThreadsOfParticipant } from '../../../../drizzle/managed-thread-participants';
-import { listManagedThreads } from '../../../../drizzle/managed-threads';
-import { getMouthpiece, upsertMouthpiece } from '../../../../drizzle/proxies';
+import { insertManagedThread, listManagedThreads } from '../../../../drizzle/managed-threads';
+import { getParticipant } from '../../../../drizzle/participants';
+import { listMouthpiecesOfSeat, replaceMouthpiece } from '../../../../drizzle/proxies';
 import { listSeating } from '../../../../drizzle/seating';
 import { listOpenWhispersOf } from '../../../../drizzle/whispers';
 import type { Game } from '../../../../schema/core/games.sql';
 import type { Participant } from '../../../../schema/core/people.sql';
 import type { Seating } from '../../../../schema/core/seating.sql';
-import { S } from '../../../../strings';
 import { logger } from '../../../../utilities/logger';
 import { displayNames } from '../../views/queue/members';
 import { spawnByRoute } from '../create';
+import { repaint } from '../publish';
+import { joinThreads } from '../membership';
 import { hydraMembers, hydrasOf, participantCalledPlain } from './names';
 import { destinationsOf, type Destination } from './relay-rule';
 import { HYDRA } from './rules';
@@ -55,12 +63,43 @@ export const destinationsFor = async (
   );
 };
 
-/** A hydra's own thread with the Storytellers, where its heads talk among themselves. */
+/**
+ * A hydra's den: a private thread of its heads alone, where the bot's side
+ * of speaking for it lives (the Speak card, which its heads reply to, and
+ * what the bot has to tell it). Their thread with the Storytellers stays for
+ * talk; nothing typed there is ever said aloud.
+ */
 export const denOf = async (client: Client, leadId: string): Promise<TextBasedChannel | null> => {
-  const row = (await listThreadsOfParticipant(leadId)).find((t) => t.kind === 'ST thread');
+  const row = (await listThreadsOfParticipant(leadId)).find((t) => t.kind === 'den');
   const thread = row ? await client.channels.fetch(String(row.thread)).catch(() => null) : null;
   if (!thread?.isSendable()) return null;
   await writable(thread);
+  return thread;
+};
+
+/** The den of a hydra, made if it has none: the lead is joined to it, and the heads and Backpackers come along. */
+const ensureDen = async (
+  client: Client,
+  game: GameRow,
+  seat: Pick<SeatRow, 'nickname'>,
+  leadId: string,
+): Promise<TextBasedChannel | null> => {
+  const existing = await denOf(client, leadId);
+  if (existing) return existing;
+
+  const lead = await getParticipant(leadId);
+  const channel = await client.channels.fetch(String(game.channel));
+  if (!lead || !channel || !('threads' in channel)) return null;
+
+  const thread = await (channel as TextChannel).threads.create({
+    name: `Den - ${seat.nickname ?? HYDRA}`.slice(0, 100),
+    type: ChannelType.PrivateThread,
+    invitable: false,
+    autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
+    reason: `Game: ${game.name}`,
+  });
+  const row = await insertManagedThread({ game: game.id, kind: 'den', tag: lead.id, thread: BigInt(thread.id) });
+  await joinThreads(client, lead, [row]);
   return thread;
 };
 
@@ -92,67 +131,78 @@ export const tellHydras = async (
   }
 };
 
-export type Asked = { ok: true; den: bigint; prompt: bigint } | { ok: false; reason: 'no-den' };
+export type Target = { ok: true; den: bigint; card: bigint } | { ok: false; reason: 'no-den' };
 
-/**
- * Posts the prompt a head replies to in order to speak in `destination`. A
- * real message, since an ephemeral one cannot be replied to, and in the den,
- * where the town never sees what was typed. The prompt for a destination is
- * always the newest: an older one is taken down so no reply goes unheard.
- */
-export const askForReply = async (
-  client: Client,
-  game: GameRow,
-  seat: SeatRow,
-  principal: ParticipantRow,
-  destination: bigint,
-  replyTo: { message: string; url: string } | null = null,
-): Promise<Asked> => {
-  const den = await denOf(client, principal.id);
-  if (!den || !('send' in den)) return { ok: false, reason: 'no-den' };
-
-  const earlier = await getMouthpiece(seat.id, destination);
-  const prompt = await den.send({
-    content:
-      S.proxies.mouthpiecePrompt(seat.nickname ?? HYDRA, `<#${destination}>`) +
-      (replyTo ? `\n${S.proxies.mouthpieceReplying(replyTo.url)}` : ''),
-    allowedMentions: { parse: [] },
-  });
-  await upsertMouthpiece({
-    game: game.id,
-    seat: seat.id,
-    prompt: BigInt(prompt.id),
-    destination,
-    replyTo: replyTo ? BigInt(replyTo.message) : null,
-  });
-
-  if (earlier && 'messages' in den) await den.messages.delete(String(earlier.prompt)).catch(() => null);
-
-  return { ok: true, den: BigInt(den.id), prompt: BigInt(prompt.id) };
+/** The Speak card of a seat: the message its heads reply to. Null before the den has one. */
+const cardOf = async (client: Client, game: GameRow, seat: Pick<SeatRow, 'id' | 'player'>) => {
+  const den = seat.player ? await denOf(client, seat.player) : null;
+  if (!den) return null;
+  const card = (await listViews({ route: DEN_CARD, entityId: game.id })).find(
+    (view) => (view.state as { seat?: string })?.seat === seat.id && view.channel === BigInt(den.id),
+  );
+  return card?.message ? { den: BigInt(den.id), card: card.message } : null;
 };
 
 /**
- * Every hydra of a running conjoined game has the Speak card pinned in its
- * den. Safe to call again: a seat that has its card is left alone.
+ * Where a hydra speaks when a head replies to its Speak card, and which
+ * message there the next reply answers, if any. One target a hydra: setting
+ * it again replaces it. The caller repaints the card (`repaintDens`).
+ */
+export const setTarget = async (
+  client: Client,
+  game: GameRow,
+  seat: Pick<SeatRow, 'id' | 'player'>,
+  destination: bigint,
+  replyTo: string | null = null,
+): Promise<Target> => {
+  const found = await cardOf(client, game, seat);
+  if (!found) return { ok: false, reason: 'no-den' };
+  await replaceMouthpiece({
+    game: game.id,
+    seat: seat.id,
+    prompt: found.card,
+    destination,
+    replyTo: replyTo ? BigInt(replyTo) : null,
+  });
+  return { ok: true, ...found };
+};
+
+/** The seat's current target, if it has one. */
+export const targetOf = async (seatId: string) => (await listMouthpiecesOfSeat(seatId))[0];
+
+export const repaintDens = (client: Client, game: GameRow): Promise<void> => repaint(client, DEN_CARD, game.id);
+
+/**
+ * Every hydra of a running conjoined game has its den, with the Speak card
+ * pinned in it. Safe to call again: a seat that has its card is left alone.
  */
 export const ensureDenCards = async (client: Client, game: GameRow): Promise<void> => {
   if (game.state !== 'running') return;
   if ((await getOrCreateGameSettings(game.id)).hydraVoice !== 'conjoined') return;
 
-  const carded = new Set(
-    (await listViews({ route: DEN_CARD, entityId: game.id })).map((view) => (view.state as { seat?: string })?.seat),
-  );
+  const cards = await listViews({ route: DEN_CARD, entityId: game.id });
   for (const row of await listSeating(game.id)) {
-    if (row.heads.length === 0 || row.seat.player === null || carded.has(row.seat.id)) continue;
+    if (row.heads.length === 0 || row.seat.player === null) continue;
     try {
-      const den = await denOf(client, row.seat.player);
+      const den = await ensureDen(client, game, row.seat, row.seat.player);
       if (!den) continue;
+      // A card anywhere else (the den was once the Storytellers' thread) does not count.
+      const carded = cards.some(
+        (view) => (view.state as { seat?: string })?.seat === row.seat.id && view.channel === BigInt(den.id),
+      );
+      if (carded) {
+        // A card from before it took replies itself: it starts on the town square like a new one.
+        if (!(await targetOf(row.seat.id))) await setTarget(client, game, row.seat, game.channel);
+        continue;
+      }
       const card = await spawnByRoute(
         DEN_CARD,
         { client, channel: den },
         { entityId: game.id, ids: { gconfig: game.id }, visibility: 'public', state: { seat: row.seat.id } },
       );
       if (card?.message && 'messages' in den) await den.messages.pin(String(card.message)).catch(() => null);
+      await setTarget(client, game, row.seat, game.channel);
+      await repaintDens(client, game);
     } catch (error) {
       logger.warn({ message: `Could not post the Speak card for seat ${row.seat.seat} of game ${game.id}.`, error });
     }

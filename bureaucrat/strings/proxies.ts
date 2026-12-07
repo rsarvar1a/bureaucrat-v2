@@ -136,3 +136,4 @@ export const hydraAuthorityButton = (authority: 'any' | 'lead') =>
   `Acts · ${authority === 'lead' ? 'lead only' : 'any head'}`;
 export const hydraAuthorityNote =
   "Only a hydra's lead nominates, votes and makes or answers whispers for it. Change the lead in Seating → Heads…, or with `/hydra lead`.";
+export const denNoTarget = '**Pick where to speak below.** The place this card pointed at is no longer open.';

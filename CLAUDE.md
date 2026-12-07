@@ -221,7 +221,8 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   read through `hydraModes`) say how hydras appear. Voice `conjoined` speaks for a hydra by webhook
   (`hydra/relay.ts` `speakAs`, a `ProxiedMessage` row first so nothing is said twice); relay
   `in-place` replaces what a head types in a game thread, `den` deletes nothing, and in both `/say`
-  or a reply to a prompt in the hydra's own thread (`Mouthpiece`, `ghydrasay`) is copied to a picked
+  or a reply to a prompt in the hydra's den (`Mouthpiece`, `ghydrasay`; the den is a `den` thread of
+  the heads alone, apart from their ST thread, which is for talk and never relayed) is copied to a picked
   destination. Splits `hidden` forces conjoined and den, and the bot then never tells the town who is
   in a hydra: draw seats through `masker` (`views/games/hydra/mask.ts`) or `hydrasOf(...).show`
   wherever the town reads, never ping a head from a public message (`tellHydras` says it in the

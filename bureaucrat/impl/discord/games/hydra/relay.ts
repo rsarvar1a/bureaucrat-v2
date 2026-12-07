@@ -298,14 +298,17 @@ export const deleteRelayed = async (client: Client, game: GameRow, row: ProxiedR
   }
 };
 
-/** The head changed or took back the reply a relayed message was copied from; an in-place original is the bot's own doing. */
+/**
+ * A head changed or took back what they typed in a booth, and the hydra's copy follows. Only there: an in-place
+ * original and a reply in the den are deleted by the bot itself once said (`/hydra edit` and `unsay` are for those).
+ */
 export const followSource = async (
   client: Client,
   message: Message | PartialMessage,
   change: { edited: string } | 'deleted',
 ): Promise<void> => {
   const row = await getProxiedBySource(BigInt(message.id));
-  if (!row || (row.via !== 'den' && row.via !== 'booth')) return;
+  if (!row || row.via !== 'booth') return;
   const game = await getGame(row.game);
   if (!game) return;
   if (change === 'deleted') await deleteRelayed(client, game, row);

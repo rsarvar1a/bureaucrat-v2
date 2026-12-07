@@ -60,6 +60,14 @@ export const upsertMouthpiece = async (row: typeof Mouthpiece.$inferInsert): Pro
   return written!;
 };
 
+/** A seat listens on one message for one destination: whatever it had is replaced. */
+export const replaceMouthpiece = async (row: typeof Mouthpiece.$inferInsert): Promise<MouthpieceRow> =>
+  db.transaction(async (tx) => {
+    await tx.delete(Mouthpiece).where(eq(Mouthpiece.seat, row.seat));
+    const [written] = await tx.insert(Mouthpiece).values(row).returning();
+    return written!;
+  });
+
 export const clearMouthpieceReply = async (id: string) => {
   await db.update(Mouthpiece).set({ replyTo: null }).where(eq(Mouthpiece.id, id));
 };
@@ -76,6 +84,9 @@ export const getMouthpiece = async (seatId: string, destination: bigint) => {
     .where(and(eq(Mouthpiece.seat, seatId), eq(Mouthpiece.destination, destination)));
   return row;
 };
+
+export const listMouthpiecesOfSeat = async (seatId: string) =>
+  db.select().from(Mouthpiece).where(eq(Mouthpiece.seat, seatId));
 
 export const listMouthpieces = async (gameId: string) =>
   db.select().from(Mouthpiece).where(eq(Mouthpiece.game, gameId));

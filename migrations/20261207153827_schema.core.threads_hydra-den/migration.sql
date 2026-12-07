@@ -1,0 +1,1 @@
+ALTER TYPE "core"."ThreadType" ADD VALUE 'den';

@@ -21,7 +21,7 @@ import { inGuild } from '../../../guards';
 import { hydraOf, replyIn, speakAs } from '../../../games/hydra/relay';
 import { replyTarget, silencedThere, type Destination, type DestinationKind } from '../../../games/hydra/relay-rule';
 import { HYDRA } from '../../../games/hydra/rules';
-import { askForReply, destinationsFor } from '../../../games/hydra/speak';
+import { destinationsFor, repaintDens, setTarget } from '../../../games/hydra/speak';
 import { busyWhispering } from '../../../games/whispers/restrict';
 import { GameEvents } from '../events';
 import { S } from '../../../../../strings';
@@ -110,8 +110,8 @@ const speaks: ViewGuard = async (interaction, ctx) =>
 /**
  * Where a head speaks as their hydra: the town square, a public thread or
  * one of the seat's whispers. With words already given (`/say text:`) Send
- * says them there; without, the bot asks for a reply in the hydra's own
- * thread and copies it over, files and all (`askForReply`).
+ * says them there; without, the hydra's Speak card in its den is pointed
+ * there, and a reply to the card is copied over, files and all.
  */
 export default createView<SayState>()({
   id: 'ghydrasay',
@@ -262,20 +262,20 @@ export default createView<SayState>()({
       const answered = await answeredIn(interaction, ctx.view.state, picked);
       if (answered === 'gone') return { action: 'render' };
 
-      const asked = await askForReply(
+      const asked = await setTarget(
         interaction.client,
         game,
         speaker.seat,
-        speaker.principal,
         picked.channel,
-        answered ? { message: ctx.view.state!.reply!, url: answered.url } : null,
+        answered ? ctx.view.state!.reply : null,
       );
       if (!asked.ok) {
         await toast.followUp(interaction, S.errors.hydraNoDen, { accent: accent.warning });
         return { action: 'render' };
       }
+      await repaintDens(interaction.client, game);
 
-      const prompt = `https://discord.com/channels/${game.guild}/${asked.den}/${asked.prompt}`;
+      const prompt = `https://discord.com/channels/${game.guild}/${asked.den}/${asked.card}`;
       await toast.followUp(interaction, S.proxies.sayAsked(prompt), { accent: accent.success });
       return { action: 'destroy' };
     },

@@ -93,7 +93,7 @@ export const saySend = 'Send';
 export const saySaid = (url: string) => `Sent! ${url}`;
 export const mouthpiecePrompt = (_hydra: string, where: string) =>
   `**Reply to this message** to speak as your hydra in ${where}.`;
-export const denCard = () => `### <placeholder>`;
+export const denCard = () => `### Hydra relay`;
 export const denSpeak = 'Speak';
 
 /** The Seating settings: whether hydras speak as one, and how what a head types gets said. */
@@ -132,9 +132,9 @@ export const hydraAuthorityButton = (authority: 'any' | 'lead') =>
   `Acts · ${authority === 'lead' ? 'lead only' : 'any head'}`;
 export const hydraAuthorityNote =
   "Only a hydra's lead nominates, votes and makes or answers whispers for it. Change the lead in Seating → Heads…, or with `/hydra lead`.";
-export const denNoTarget = '**Pick where to speak below.** The place this card pointed at is no longer open.';
+export const denNoTarget = 'Where would you like to speak?';
 export const sayWriteNote =
-  '-# Pick where to speak, then **Write…** what to say. Nothing is sent until you press Send.';
+  '-# Chat through your hydra.';
 export const sayWrite = 'Write…';
 export const sayWriteEdit = 'Edit…';
 export const sayWriteTitle = 'Speak as your hydra';

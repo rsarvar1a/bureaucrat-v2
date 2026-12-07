@@ -152,9 +152,10 @@ test('a ping is a seat number or st behind a bang, at the start of a word', () =
     seats: [3, 12],
   });
   expect(expandPings('!3 !3', write).seats).toEqual([3]);
+  expect(expandPings('!storyteller !Storytellers', write).content).toBe('@STs @STs');
   // No such seat: left as typed, and nobody pinged.
   expect(expandPings('!99', write)).toEqual({ content: '!99', seats: [] });
-  for (const plain of ['wow!12', '!!', '!123', '!stop', '!3rd', 'a!st', '! 3']) {
+  for (const plain of ['wow!12', '!!', '!123', '!stop', '!storytelling', '!3rd', 'a!st', '! 3']) {
     expect(expandPings(plain, write).content).toBe(plain);
     expect(hasPings(plain)).toBe(false);
   }

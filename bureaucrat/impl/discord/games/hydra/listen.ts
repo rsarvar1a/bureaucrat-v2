@@ -78,7 +78,7 @@ const echoTyped = async (client: Client, message: Message, game: GameRow): Promi
   const typed = await spokenFrom(message);
   // What they typed stays as it is; the copies carry its pings written out, and the hydras pinged are told.
   const pinging = await withPings(client, game, typed.content, BigInt(message.channelId));
-  const spoken = { ...typed, content: pinging.content };
+  const spoken = { ...typed, content: pinging.copies };
   await echoToBooths(
     client,
     game,

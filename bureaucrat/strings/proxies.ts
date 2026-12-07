@@ -132,3 +132,7 @@ export const sayReplying = (url: string) => `-# ↩ Replying to ${url}`;
 export const mouthpieceReplying = (url: string) => `-# ↩ Replying to ${url}`;
 export const hydraAvatarUpload = 'Or upload an avatar image';
 export const hydraAvatarKept = (hydra: string) => `Avatar for **${hydra}**.`;
+export const hydraAuthorityButton = (authority: 'any' | 'lead') =>
+  `Acts · ${authority === 'lead' ? 'lead only' : 'any head'}`;
+export const hydraAuthorityNote =
+  "Only a hydra's lead nominates, votes and makes or answers whispers for it. Change the lead in Seating → Heads…, or with `/hydra lead`.";

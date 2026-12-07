@@ -13,7 +13,7 @@ import { S } from '../../../../strings';
 export default new Superbuilder(new SlashCommandSubcommandBuilder())
   .describe('The whispers you are in, oldest first.')
   .define(async (interaction) => {
-    const found = await whisperContext(interaction);
+    const found = await whisperContext(interaction, { acting: false });
     if (!found) return;
 
     const whispers = await listOpenWhispersOf(found.game.id, found.me.id);

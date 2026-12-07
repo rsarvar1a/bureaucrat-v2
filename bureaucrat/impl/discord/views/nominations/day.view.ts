@@ -25,6 +25,7 @@ import { accuserChoices, nomineeChoices } from './choices';
 import { NominationEvents } from './events';
 import { dayVote, nominateModal, proxyNominateModal, type Empty } from './modals';
 import { masker, townShow } from '../games/hydra/mask';
+import { barredHead } from '../../games/hydra/principal';
 import { S } from '../../../../strings';
 
 const link = (guild: bigint, channel: bigint, message: bigint) =>
@@ -45,6 +46,8 @@ const standing = async (
     return null;
   };
   if (!isOpen(phase)) return refuse(S.errors.nominationsClosed);
+
+  if (await barredHead(game.id, BigInt(interaction.user.id))) return refuse(S.errors.hydraLeadOnly);
 
   const rows = await listSeating(game.id);
   const me = await getPrincipalByMember(game.id, BigInt(interaction.user.id));

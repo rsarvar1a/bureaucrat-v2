@@ -80,6 +80,7 @@ export default createView<SeatingConfigState>()({
             '',
             S.proxies.hydraVoiceNote(settings.hydraVoice),
             ...(settings.hydraSplits === 'hidden' ? [S.proxies.hydraSplitsNote] : []),
+            ...(settings.hydraAuthority === 'lead' ? [S.proxies.hydraAuthorityNote] : []),
           ].join('\n'),
         ),
         separator(),
@@ -121,6 +122,11 @@ export default createView<SeatingConfigState>()({
             view.customId('hydra-splits'),
             S.proxies.hydraSplitsButton(settings.hydraSplits),
             settings.hydraSplits === 'hidden' ? ButtonStyle.Success : ButtonStyle.Secondary,
+          ),
+          button(
+            view.customId('hydra-authority'),
+            S.proxies.hydraAuthorityButton(settings.hydraAuthority),
+            settings.hydraAuthority === 'lead' ? ButtonStyle.Success : ButtonStyle.Secondary,
           ),
         ),
       ),
@@ -190,6 +196,19 @@ export default createView<SeatingConfigState>()({
       if (settings.hydraSplits === 'hidden') return { action: 'render' };
       await updateGameSettings(ctx.view.entityId!, {
         hydraRelay: settings.hydraRelay === 'in-place' ? 'den' : 'in-place',
+      });
+      await ctx.notify(GameEvents.Changed);
+
+      return { action: 'render' };
+    },
+
+    'hydra-authority': async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+
+      const settings = await getOrCreateGameSettings(ctx.view.entityId!);
+      await updateGameSettings(ctx.view.entityId!, {
+        hydraAuthority: settings.hydraAuthority === 'any' ? 'lead' : 'any',
       });
       await ctx.notify(GameEvents.Changed);
 

@@ -176,8 +176,10 @@ export const threadFor = async (
     await reopenThread(client, existing.thread);
     // Someone may have been substituted out since: make sure everyone is in.
     for (const member of present) await joinThreads(client, member, [existing]);
-    const thread = await client.channels.fetch(String(existing.thread)).catch(() => null);
-    await ensureBooths(client, game, existing, secluded, thread?.isThread() ? thread.name : 'Whisper');
+    if (secluded.length > 0) {
+      const thread = await client.channels.fetch(String(existing.thread)).catch(() => null);
+      await ensureBooths(client, game, existing, secluded, thread?.isThread() ? thread.name : 'Whisper');
+    }
     return existing;
   }
 

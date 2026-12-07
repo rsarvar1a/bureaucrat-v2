@@ -28,6 +28,9 @@ export const HydraRelay = core.enum('HydraRelay', ['in-place', 'den']);
 /** `booth` is a hydra's side of a whisper whose two sides may not see each other's members (`whispers/booths.ts`). */
 export const ProxyVia = core.enum('ProxyVia', ['say', 'in-place', 'den', 'booth']);
 
+/** Who may act for a hydra's seat (nominate, vote, whisper): any of its heads, or its lead alone. */
+export const HydraAuthority = core.enum('HydraAuthority', ['any', 'lead']);
+
 /** Whether the town is shown which members make up each hydra. Hidden, the bot never says. */
 export const HydraSplits = core.enum('HydraSplits', ['known', 'hidden']);
 

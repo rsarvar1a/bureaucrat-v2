@@ -215,7 +215,9 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   Participant id → member mapping across one. A seat is named with `who` / `seatName`
   (`seating/render.ts`) or `participantCalled` (`hydra/names.ts`), and a `namer` is fed
   `seatMembers(rows)` so every head has a name. Formation is a Storyteller's: the Heads pane of a
-  seat (`gseatheads`) and `/hydra`. Count seats for the table, participants for results. Three game settings (Seating config,
+  seat (`gseatheads`) and `/hydra`. Count seats for the table, participants for results. `GameSettings.hydraAuthority`
+  `lead` leaves acting for the seat (nominating, voting, making or answering whispers) to its lead
+  alone: an acting site asks `barredHead` beside the principal, a reading one does not. Three game settings (Seating config,
   read through `hydraModes`) say how hydras appear. Voice `conjoined` speaks for a hydra by webhook
   (`hydra/relay.ts` `speakAs`, a `ProxiedMessage` row first so nothing is said twice); relay
   `in-place` replaces what a head types in a game thread, `den` deletes nothing, and in both `/say`

@@ -23,6 +23,7 @@ import {
   defenseModal,
   loadNomination as load,
   nomineeVote,
+  noSeatReason,
   seatOf,
   selfText,
   selfVote,
@@ -138,7 +139,9 @@ export default createView<CardState>()({
 
       const mine = await seatOf(interaction, found.nomination);
       if (!mine) {
-        await toast.ephemeral(interaction, S.errors.notVoting, { accent: accent.warning });
+        await toast.ephemeral(interaction, await noSeatReason(interaction, found.nomination), {
+          accent: accent.warning,
+        });
         return;
       }
       if (!(await votingLive(found.game, found.phase))) {

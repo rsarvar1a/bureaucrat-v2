@@ -20,6 +20,7 @@ type PromoteCardState = { asker: string; outcome: null | 'promoted' | { declined
 
 const member: ViewGuard = async (interaction, ctx) => {
   const found = await whisperOf(interaction, ctx.view.entityId);
+  if (found?.barred) return S.errors.hydraLeadOnly;
   return found?.mine ? true : S.errors.whisperNotYours;
 };
 

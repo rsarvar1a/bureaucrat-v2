@@ -183,6 +183,7 @@ export const nightsInvalid = (reason: string) => `That night order could not be 
 /** Why a nomination, a vote or a lock was refused. */
 export const nominationRefused: Record<string, string> = {
   notSeated: 'Only seated players may nominate.',
+  notLead: "In this game only your hydra's lead acts for it.",
   notAlive: 'Only living players may nominate.',
   alreadyNominated: 'You have already nominated today.',
   alreadyNominee: 'That player has already been nominated today.',
@@ -294,3 +295,5 @@ export const hydraReplyNotThere = (where: string) => `The message you are replyi
 export const hydraAvatarNotImage = 'The avatar must be a PNG, JPEG, GIF or WebP image under 8 MB.';
 export const hydraAvatarNotKept = 'I could not post the image here to keep it, so the avatar was not changed.';
 export const rankingOff = 'The player ranking is turned off in this server.';
+export const whisperNobodyNamed = 'Say who to whisper with: a player, or a seat number.';
+export const hydraLeadOnly = nominationRefused['notLead']!;

@@ -10,6 +10,7 @@ import { actorOf } from '../../access';
 import { isStorytellerOf } from '../../guards/game';
 import { DAY_CARD, NOMINATION_CARD } from '../../games/nominations/open';
 import { listViews, type StoredView } from '../../../../engine/discord/views/query';
+import { barredHead } from '../../games/hydra/principal';
 import { S } from '../../../../strings';
 
 type GameRow = typeof Game.$inferSelect;
@@ -55,6 +56,8 @@ export const nominationContext = async (
 
   const phase = await currentPhase(game.id);
   if (!phase || phase.phase !== 'day' || phase.nominationsOpenedAt === null) return refuse(S.errors.nominationsClosed);
+
+  if (await barredHead(game.id, actor.id)) return refuse(S.errors.hydraLeadOnly);
 
   const rows = await listSeating(game.id);
   const participant = await getPrincipalByMember(game.id, actor.id);

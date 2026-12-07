@@ -51,6 +51,14 @@ Votes and nominations are keyed on the seat itself.
 - A hydra exists only while its seat does: removing the seat unseats every head.
 - A withdrawn game's requeued entry carries its heads back as ordinary Player signups.
 
+## Who acts
+
+By default any head acts for the seat and the last write wins. `GameSettings.hydraAuthority` set
+to `lead` (Seating config) keeps nominating, voting, defending, and making, answering, ending and
+promoting whispers to the lead; the other heads are told so (`barredHead`,
+`S.errors.hydraLeadOnly`). They still read everything, and still speak as the hydra. A Storyteller
+changes the lead from the Heads pane or `/hydra lead`.
+
 ## Voice, relay and splits
 
 Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `hydraRelay`,

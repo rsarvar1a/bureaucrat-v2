@@ -192,6 +192,13 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   message stats and the automatic offsite copy, and unless told not to it goes back into its queue
   as an entry at `Queue.bounceback` (null is the back), rebuilt from the game as `claimEntry` in
   reverse. Anything that counts games must leave out a row with `withdrawnAt`.
+- **Presets**: a preset (`games/presets.ts`, pure) is a named set of whisper and hydra settings, and
+  every preset writes the same columns so one replaces another whole. Their names and descriptions,
+  and those of the kinds they are grouped under, are the maps in `strings/presets.ts`; a key added
+  there will not compile until `PRESETS` gives it settings and `GROUPS` a kind. One is applied only
+  before Start (`applyPreset`): from a queue entry's Preset tab on claim, `/game new preset:`, or
+  Presets… on the Configuration header (`gpresets`). `GameSettings.preset` is a label only
+  (`presetOf` says whether the settings have since moved); never branch on it.
 - **Signup modes**: each role of a game is open, by applications or closed
   (`games/signup-modes.ts`, three `GameSettings` columns set from the Applications window; a
   Storyteller is never open). `/signups signup` goes through `signUp`, which reads the mode; a

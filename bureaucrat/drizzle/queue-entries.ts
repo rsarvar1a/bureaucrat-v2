@@ -9,6 +9,7 @@ type InsertQueueEntry = {
   title: string;
   description: string;
   signups?: (typeof QueueEntry.$inferInsert)['signups'];
+  preset?: string | null;
   minimumStartDate?: Date;
 };
 

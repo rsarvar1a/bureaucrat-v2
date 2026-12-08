@@ -10,6 +10,7 @@ import { listSignups, getSignupByMemberAndEntry } from '../../../../drizzle/queu
 import { countScriptPages, getEntryScriptSummary } from '../../../../drizzle/scripts';
 import { QueueEvents, QueueEntryEvents } from './events';
 import { acceptsSignups, modeLabel } from './signup-mode';
+import { presetLabel } from './manage/details';
 import { ROLES, signupMention } from './manage/signups';
 import { S } from '../../../../strings';
 import { closeEntryThread } from './thread';
@@ -82,6 +83,7 @@ export default createView<QueueEntryState, typeof QueueEntryEvents>()({
       text(
         [
           `**Signups:** ${modeLabel(entry.signups)}`,
+          ...(presetLabel(entry.preset) ? [S.presets.entryLine(presetLabel(entry.preset))] : []),
           ...(entry.minimumStartDate
             ? [`**Earliest start:** <t:${Math.floor(entry.minimumStartDate.getTime() / 1000)}:R>`]
             : []),

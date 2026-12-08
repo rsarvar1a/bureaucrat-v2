@@ -52,6 +52,7 @@ const requeue = async (
       title: game.name,
       description: game.description ?? '',
       signups: entryModeFrom(settings),
+      preset: settings.preset,
     },
     queue.bounceback,
   );

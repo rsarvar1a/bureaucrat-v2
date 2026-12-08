@@ -39,7 +39,8 @@ export const CONFIG_TABS: StackTab<ConfigTab>[] = [
 /** Every action each window dispatches besides its strip, for the custom-id length test. */
 export const ACTIONS: Record<string, readonly string[]> = {
   gconfig: ['start', 'start-confirm', 'start-cancel', 'end'],
-  gsetup: [],
+  gsetup: ['presets'],
+  gpresets: ['group', 'pick', 'apply', 'dismiss'],
   gthreadplan: ['add', 'add-submit', 'select', 'rename', 'rename-submit', 'up', 'down', 'delete'],
   gscript: [
     'thread',

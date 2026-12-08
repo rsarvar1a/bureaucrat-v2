@@ -84,6 +84,8 @@ export const GameSettings = core.table('GameSettings', {
   hydraAuthority: HydraAuthority().notNull().default('any'),
   /** With hidden splits: the town talks in a thread of its own, each hydra from its side of it (`hydra/town.ts`). */
   hydraTown: boolean().notNull().default(false),
+  /** The preset last applied (`games/presets.ts`), as a label only: the columns it wrote are what is read. */
+  preset: text(),
   ...timestamps(),
 });
 

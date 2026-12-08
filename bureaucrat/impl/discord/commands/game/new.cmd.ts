@@ -4,6 +4,7 @@ import { accent, buttonRow, linear, linkButton, text, v2 } from '../../../../eng
 import { toast } from '../../../../engine/discord/reply';
 import { logger } from '../../../../utilities/logger';
 import { createGame } from '../../games/create';
+import { isPreset, presetChoices } from '../../games/presets';
 import { S } from '../../../../strings';
 
 // The back door: a game outside any queue, in the category of the channel the
@@ -12,6 +13,7 @@ import { S } from '../../../../strings';
 export default new Superbuilder(new SlashCommandSubcommandBuilder())
   .describe('Create a game outside the queue, in this category.')
   .withOption(new Option('name', SlashCommandStringOption, true).describe('What the game is called'))
+  .withOption(new Option('preset', SlashCommandStringOption).describe(S.presets.option).choices(...presetChoices()))
   .define(async (interaction, params) => {
     const guild = interaction.guildId;
     const channel = interaction.channel;
@@ -35,6 +37,7 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
           storytellers: [],
           kibitzers: [],
           players: [],
+          preset: isPreset(params.preset) ? params.preset : null,
         },
       );
 
@@ -46,6 +49,14 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
           ).setAccentColor(accent.success),
         ),
       );
+
+      if (created.preset?.ok === false && created.preset.reason === 'permissions' && isPreset(params.preset)) {
+        await toast.followUp(
+          interaction,
+          S.presets.notApplied(S.presets.catalogue[params.preset].label, created.preset.missing),
+          { accent: accent.warning },
+        );
+      }
     } catch (error) {
       logger.error({ message: `Could not create game "${params.name}" in guild ${guild}.`, error });
       await toast.ephemeral(interaction, S.errors.gameNotCreated, { accent: accent.danger });

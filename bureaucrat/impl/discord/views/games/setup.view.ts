@@ -1,7 +1,12 @@
 import { createView } from '../../../../engine/discord/views/create-view';
 import { deleteViewMessage } from '../../../../engine/discord/views/lifecycle';
 import { stack } from '../../../../engine/discord/components/stack';
-import { accent, text, separator, linear, v2 } from '../../../../engine/discord/elements';
+import { ButtonStyle, MessageFlags } from 'discord.js';
+import { accent, text, separator, linear, buttonRow, button, v2 } from '../../../../engine/discord/elements';
+import { getGame } from '../../../../drizzle/games';
+import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
+import { presetOf } from '../../games/presets';
+import { S } from '../../../../strings';
 import { inGuild } from '../../guards';
 import { storytells } from '../../guards/game';
 import { GameEvents } from './events';
@@ -26,10 +31,32 @@ export default createView<SetupState>()({
   },
 
   render: async (view) => {
-    return v2(linear(text('### Configuration'), separator(), ...strip.rows(view)).setAccentColor(accent.brand));
+    const [game, settings] = await Promise.all([getGame(view.entityId!), getOrCreateGameSettings(view.entityId!)]);
+    const preset = presetOf(settings);
+
+    return v2(
+      linear(
+        text('### Configuration'),
+        ...(preset ? [text(S.presets.current(S.presets.catalogue[preset.key].label, preset.modified))] : []),
+        separator(),
+        ...strip.rows(view),
+        // A preset is where a game starts from; a running one is changed a setting at a time.
+        buttonRow(
+          button(view.customId('presets'), S.presets.button, ButtonStyle.Secondary).setDisabled(
+            game?.state !== 'signups',
+          ),
+        ),
+      ).setAccentColor(accent.brand),
+    );
   },
 
   interactions: {
     ...strip.interactions,
+
+    presets: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+      await ctx.spawnView('gpresets', { interaction }, { visibility: 'ephemeral', state: { picked: null } });
+    },
   },
 });

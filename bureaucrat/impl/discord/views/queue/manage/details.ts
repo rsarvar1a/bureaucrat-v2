@@ -3,6 +3,8 @@ import { text, separator, linear, select, selectRow, button } from '../../../../
 import type { ViewRow } from '../../../../../engine/discord/views/types';
 import type { ScriptSummary } from '../../../../../drizzle/scripts';
 import type { QueueEntry } from '../../../../../schema/core/queues.sql';
+import { isPreset } from '../../../games/presets';
+import { S } from '../../../../../strings';
 import { SIGNUP_MODES, modeLabel } from '../signup-mode';
 
 type Entry = typeof QueueEntry.$inferSelect;
@@ -21,6 +23,9 @@ export const scriptLine = (script: ScriptSummary | undefined, pages: number) => 
   return pages > 0 ? `${name} (${pages} page${pages === 1 ? '' : 's'})` : `${name} (nothing to preview)`;
 };
 
+/** The label of an entry's preset; null with none, or one that is no longer offered. */
+export const presetLabel = (preset: string | null) => (isPreset(preset) ? S.presets.catalogue[preset].label : null);
+
 export const renderDetails = (
   entry: Entry,
   script: ScriptSummary | undefined,
@@ -36,6 +41,7 @@ export const renderDetails = (
         describe(entry.description),
         '',
         `**Signups:** ${modeLabel(entry.signups)}`,
+        S.presets.entryLine(presetLabel(entry.preset)),
         `**Minimum Start Date:** ${startDate}`,
         `**Script PDF:** ${scriptLine(script, pages)}`,
       ].join('\n'),

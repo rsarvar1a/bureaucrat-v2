@@ -44,6 +44,8 @@ import { moveEntryToQueue } from './cards';
 import { QueueEntryEvents, QueueEvents, queueEvents } from './events';
 import { displayNames } from './members';
 import { pdfButtons, renderDetails, signupModeRow } from './manage/details';
+import { NO_PRESET, renderPreset, type PresetState } from './manage/preset';
+import { isGroup, isPreset, onlyPreset } from '../../games/presets';
 import { filtered, renderSignups, type Role, type SignupsState } from './manage/signups';
 import { TABS, type ManageTab } from './manage/tabs';
 import { isSignupMode } from './signup-mode';
@@ -51,7 +53,8 @@ import { renameEntryThread } from './thread';
 import { listViews } from '../../../../engine/discord/views/query';
 
 type ManageState = ConfirmState<'delete'> &
-  SignupsState & {
+  SignupsState &
+  PresetState & {
     tab: ManageTab;
     /** The Details tab is asking which queue the entry should move to. */
     moving?: boolean;
@@ -167,6 +170,8 @@ export default createView<ManageState>()({
     edit: manages,
     'edit-submit': manages,
     mode: manages,
+    'preset-group': manages,
+    preset: manages,
     bump: manages,
     move: moderates,
     'move-to': moderates,
@@ -218,6 +223,10 @@ export default createView<ManageState>()({
       return v2(
         linear(strip.row(view), separator(), ...body, ...controls, ...decisions, separator(), dismiss.row(view)),
       );
+    }
+
+    if (tab === 'preset') {
+      return v2(linear(strip.row(view), separator(), ...renderPreset(view, entry), separator(), dismiss.row(view)));
     }
 
     if (tab === 'delete') {
@@ -319,6 +328,37 @@ export default createView<ManageState>()({
 
       await updateQueueEntry(ctx.view.entityId!, { signups: chosen });
 
+      await ctx.notify(QueueEntryEvents.SignupsChanged);
+
+      return { action: 'render' };
+    },
+
+    // A kind of one preset is that preset; any other waits for the second dropdown, the entry keeping what it had.
+    'preset-group': async (interaction, ctx) => {
+      if (!interaction.isStringSelectMenu()) return;
+      await interaction.deferUpdate();
+
+      const chosen = interaction.values[0];
+      if (chosen !== NO_PRESET && !isGroup(chosen)) return { action: 'render' };
+
+      const only = chosen === NO_PRESET ? null : onlyPreset(chosen);
+      await ctx.updateState({ presetGroup: chosen === NO_PRESET ? null : chosen });
+      if (chosen === NO_PRESET || only) {
+        await updateQueueEntry(ctx.view.entityId!, { preset: only });
+        await ctx.notify(QueueEntryEvents.SignupsChanged);
+      }
+
+      return { action: 'render' };
+    },
+
+    preset: async (interaction, ctx) => {
+      if (!interaction.isStringSelectMenu()) return;
+      await interaction.deferUpdate();
+
+      const chosen = interaction.values[0];
+      if (!isPreset(chosen)) return { action: 'render' };
+
+      await updateQueueEntry(ctx.view.entityId!, { preset: chosen });
       await ctx.notify(QueueEntryEvents.SignupsChanged);
 
       return { action: 'render' };

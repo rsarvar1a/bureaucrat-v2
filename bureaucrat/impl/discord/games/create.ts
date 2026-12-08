@@ -5,7 +5,9 @@ import { deleteGame, insertGame } from '../../../drizzle/games';
 import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { setPhases } from '../../../drizzle/game-phases';
 import { insertParticipants, listParticipants } from '../../../drizzle/participants';
+import { applyPreset, type PresetOutcome } from './apply-preset';
 import { FIRST } from './phases';
+import type { PresetKey } from './presets';
 import { provisionGame, type Provisioned } from './provision';
 import { syncGameRoles } from './roles';
 
@@ -22,6 +24,7 @@ export type CreateGameInput = {
   storytellers: bigint[];
   kibitzers: bigint[];
   players: bigint[];
+  preset?: PresetKey | null;
 };
 
 /**
@@ -43,7 +46,7 @@ const distinct = (members: bigint[]) => [...new Set(members)];
 export const createGame = async (
   target: SpawnTarget,
   input: CreateGameInput,
-): Promise<Provisioned & { id: string }> => {
+): Promise<Provisioned & { id: string; preset: PresetOutcome | null }> => {
   const storytellers = distinct([input.creator, ...input.storytellers]);
   const kibitzers = distinct(input.kibitzers).filter((m) => !storytellers.includes(m));
   const players = distinct(input.players).filter((m) => !storytellers.includes(m) && !kibitzers.includes(m));
@@ -84,6 +87,12 @@ export const createGame = async (
   // The tracked roles come after the channel: a game that fails to provision leaves no roles behind.
   await syncGameRoles(clientOf(target), { ...game, channel: BigInt(provisioned.channel.id) });
 
+  // Before the windows open, so they first render what it set. One the bot lacks the permissions for is left off
+  // and said so by the caller: the game is made all the same.
+  const preset = input.preset
+    ? await applyPreset(clientOf(target), { ...game, channel: BigInt(provisioned.channel.id) }, input.preset)
+    : null;
+
   await openWindow(
     spawnByRoute,
     { ...target, channel: provisioned.threads.config as TextBasedChannel },
@@ -91,5 +100,5 @@ export const createGame = async (
     { entityId: game.id },
   );
 
-  return { id: game.id, ...provisioned };
+  return { id: game.id, preset, ...provisioned };
 };

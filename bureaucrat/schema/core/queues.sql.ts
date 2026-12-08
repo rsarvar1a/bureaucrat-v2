@@ -36,6 +36,8 @@ export const QueueEntry = core.table('QueueEntry', {
   description: text().notNull(),
   minimumStartDate: timestamp(),
   signups: SignupMode().notNull().default('applications'),
+  /** The preset its game is to start from (`games/presets.ts`); null leaves the defaults. */
+  preset: text(),
   position: integer().notNull().default(0),
   ...timestamps(),
 });

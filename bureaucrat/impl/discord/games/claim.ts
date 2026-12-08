@@ -1,3 +1,4 @@
+import { isPreset } from './presets';
 import { clientOf, type SpawnTarget } from '../../../engine/discord/views/lifecycle';
 import { countActiveGames, getGame } from '../../../drizzle/games';
 import { updateGameSettings } from '../../../drizzle/game-settings';
@@ -43,6 +44,7 @@ export const claimEntry = async (target: SpawnTarget, queue: QueueRow, entry: En
     storytellers: of('Storyteller'),
     kibitzers: of('Kibitzer'),
     players: of('Player'),
+    preset: isPreset(entry.preset) ? entry.preset : null,
   });
 
   // The entry's signup mode carries over, to each role of the game.

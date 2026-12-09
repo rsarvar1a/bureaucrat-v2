@@ -54,9 +54,16 @@ export const seatLabel = (row: SquareRow, names: Record<string, string>): string
 /** The emote named for a state in Bureaucrat's Office: alive, dead, novote. */
 export const STATE_EMOTE: Record<LifeState, string> = { alive: 'alive', dead: 'dead', spent: 'novote' };
 
-/** A role's emote in its alignment (the team's unless the seat says otherwise), falling back to the plain icon. */
-export const roleEmote = (role: string, look: RoleLook, alignment: Alignment | null = null): Emote | null =>
-  look.emote(roleEmoteNames(role, alignment ?? defaultAlignment(look.teamOf(role))));
+/**
+ * A role's emote in its alignment (the team's unless the seat says otherwise), falling back to the plain icon.
+ * Left to its team, a server's own plain art may stand in for the official aligned icon (`emoteFinder` ranks by
+ * source). Turned against its team, only the aligned icon says so, so that one is looked for first wherever it is.
+ */
+export const roleEmote = (role: string, look: RoleLook, alignment: Alignment | null = null): Emote | null => {
+  const usual = defaultAlignment(look.teamOf(role));
+  const names = roleEmoteNames(role, alignment ?? usual);
+  return alignment && alignment !== usual ? (look.emote(names[0]) ?? look.emote(names)) : look.emote(names);
+};
 
 /** The emote alone when one is in reach, the name otherwise. */
 export const roleTag = (role: string, look: RoleLook, alignment: Alignment | null = null): string =>

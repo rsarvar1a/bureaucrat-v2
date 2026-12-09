@@ -5,6 +5,7 @@ import {
   roleEmoteNames,
   teamLookup,
 } from '../../../impl/discord/games/script/alignment';
+import { roleEmote, roleLook } from '../../../impl/discord/views/games/seating/render';
 
 test('townsfolk and outsiders default good, minions and demons evil, the rest unaligned', () => {
   expect(defaultAlignment('townsfolk')).toBe('good');
@@ -35,4 +36,23 @@ test('the team of a role comes from the script, then the official list', () => {
   expect(teamOf('Nobody')).toBeNull();
   expect(teamOf(null)).toBeNull();
   expect(teamLookup(null)('Librarian')).toBe('townsfolk');
+});
+
+test("a role turned against its team shows the aligned icon over a server's plain one", () => {
+  const emoji = (name: string) => [name, { id: name, name, animated: false }] as const;
+  const client = {
+    guilds: { cache: new Map([['1', { id: '1', emojis: { cache: new Map([emoji('puzzlemaster'), emoji('imp')]) } }]]) },
+    application: {
+      emojis: { cache: new Map(['puzzlemaster_g', 'puzzlemaster_e', 'imp_e', 'saint_g'].map(emoji)) },
+    },
+  };
+  const look = roleLook(client, '1', null);
+
+  // Left to its team, the server's own art still wins.
+  expect(roleEmote('Puzzlemaster', look)?.name).toBe('puzzlemaster');
+  expect(roleEmote('Puzzlemaster', look, 'good')?.name).toBe('puzzlemaster');
+  expect(roleEmote('Puzzlemaster', look, 'evil')?.name).toBe('puzzlemaster_e');
+  // With no aligned icon anywhere, the plain one is still better than nothing.
+  expect(roleEmote('Imp', look, 'good')?.name).toBe('imp');
+  expect(roleEmote('Saint', look, 'evil')).toBeNull();
 });

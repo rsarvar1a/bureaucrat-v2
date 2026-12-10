@@ -26,18 +26,30 @@ export const reflowed = (chains: { base: string; channels: number; links: number
     .join('\n');
 export const synced = (tally: {
   started: number;
-  adopted: number;
   copied: number;
+  unread: number;
   skipped: number;
   unmapped: number;
 }): string => {
   const parts = [`${tally.started} queued for copying`, `${tally.copied} already exported to the target archive`];
-  if (tally.skipped > 0) parts.push(`${tally.skipped} skipped (running, unfinished, or belonging to another server)`);
+  if (tally.unread > 0) parts.push(`${tally.unread} not read yet (run \`/archives read\` first)`);
+  if (tally.skipped > 0)
+    parts.push(`${tally.skipped} skipped (in progress, unfinished, or belonging to another server)`);
   const unmapped =
     tally.unmapped > 0
       ? `\n-# ignored ${tally.unmapped} archive${tally.unmapped === 1 ? '' : 's'} with no mapping; see \`/archives offsite manage\`.`
       : '';
   return `Archive sync: ${parts.join(', ')}.${unmapped}`;
+};
+export const readQueued = (
+  archive: string,
+  tally: { started: number; adopted: number; read: number; running: number; skipped: number },
+): string => {
+  const parts = [`${tally.started} queued for reading`, `${tally.read} already read`];
+  if (tally.adopted > 0) parts.push(`${tally.adopted} newly put on record`);
+  if (tally.running > 0) parts.push(`${tally.running} being read now`);
+  if (tally.skipped > 0) parts.push(`${tally.skipped} skipped (unfinished, or belonging to another server)`);
+  return `Reading **${archive}**: ${parts.join(', ')}.\n-# \`/stats messages\` counts each game once it is read.`;
 };
 export const privateQueued = (count: number): string =>
   count === 0

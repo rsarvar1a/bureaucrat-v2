@@ -2,35 +2,35 @@ import { ChannelType, MessageFlags, SlashCommandSubcommandBuilder, type TextChan
 import { Superbuilder } from '../../../../../engine/discord/commands/builders/superbuilder';
 import { accent } from '../../../../../engine/discord/elements';
 import { toast } from '../../../../../engine/discord/reply';
-import { getExportOf, listCopiedExportsOwedPrivate } from '../../../../../drizzle/game-exports';
+import { listCopiedExportsOwedPrivate, listExportsOfGame } from '../../../../../drizzle/game-exports';
+import { getGameByChannel } from '../../../../../drizzle/games';
 import { getOrCreateGuildSettings } from '../../../../../drizzle/guild-settings';
 import { getDestination, updateDestination } from '../../../../../drizzle/offsite';
 import { listQueueArchives } from '../../../../../drizzle/queues';
-import { actorOf } from '../../../access';
 import { chainOf } from '../../../games/archives/categories';
-import { gameOfChannel } from '../../../games/offsite/adopt';
 import { overlaps } from '../../../games/offsite/families';
 import { resolveSources } from '../../../games/offsite/mappings';
-import { placeOffsiteCard, sendBackForPrivate, startExport } from '../../../games/offsite/start';
+import { placeOffsiteCard, sendBackForPrivate, stageOf, startExport } from '../../../games/offsite/start';
+import { writeStep } from '../../../games/offsite/steps';
 import { destinationOf } from '../../../games/offsite/write';
 import { S } from '../../../../../strings';
 
 /**
- * Every channel in every mapped archive on this server that its off-server
- * archive does not have yet, queued for copying there: a channel the record
- * does not know is adopted first, one whose copy failed or stopped halfway
- * is resumed, one copied without its private threads is sent back for them
- * if the server now wants them, and one complete is left alone. Each
- * destination is reflowed by the offsite engine once the queue drains.
- * Archives with no mapping are counted, not copied. Gated on
- * `server.manage` at the gate.
+ * The write half of archiving (`offsite/steps.ts`): every game across this
+ * server's mapped archives that has been read and that its off-server
+ * archive does not have yet, queued for copying there. It never reads
+ * Discord: a channel nothing has read is counted and left for
+ * `/archives read`. A copy that failed or stopped halfway is resumed, one
+ * made without its private threads is sent back for them if the server now
+ * wants them, and one complete is left alone. Each destination is reflowed
+ * by the offsite engine once the queue drains. Archives with no mapping are
+ * counted, not copied. Gated on `server.manage` at the gate.
  */
 export default new Superbuilder(new SlashCommandSubcommandBuilder())
-  .describe('Copy every archived game the archive server is missing, then reflow it.')
+  .describe('Copy every archived game already read that the archive server is missing, then reflow it.')
   .define(async (interaction) => {
-    const actor = actorOf(interaction);
     const guild = interaction.guild;
-    if (actor === null || !guild) {
+    if (!guild) {
       await interaction.reply({ content: S.errors.guildOnly, flags: [MessageFlags.Ephemeral] });
       return;
     }
@@ -91,32 +91,46 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
       settings.offsitePrivate ? (await listCopiedExportsOwedPrivate(guildId)).map((exp) => exp.id) : [],
     );
 
-    const tally = { started: 0, adopted: 0, copied: 0, skipped: 0, unmapped };
+    const tally = { started: 0, copied: 0, unread: 0, skipped: 0, unmapped };
     const touched = new Set<string>();
     for (const { channel, destination } of work) {
-      const found = await gameOfChannel(channel, guildId, actor.id);
-      if (found.game === null) {
+      const game = await getGameByChannel(BigInt(channel.id));
+      if (!game) {
+        // Not on record until it is read, which is where an older bot's game is adopted.
+        tally.unread += 1;
+        continue;
+      }
+      if (game.guild !== guildId || game.state !== 'completed') {
+        tally.skipped += 1;
+        continue;
+      }
+
+      const exports = await listExportsOfGame(game.id);
+      const own = exports.find((exp) => exp.destination === destination);
+      const step = writeStep(
+        exports,
+        destination,
+        own !== undefined && owedPrivate.has(own.id),
+        own?.state === 'failed' ? await stageOf(own) : null,
+      );
+      if (step === 'unread') tally.unread += 1;
+      else if (step === 'copied') tally.copied += 1;
+      else if (step === 'running') tally.skipped += 1;
+      if (step === 'unread' || step === 'copied' || step === 'running') {
+        if (step !== 'unread') touched.add(destination);
+        continue;
+      }
+
+      // The engine clones the read from the export that has it (`readSiblingOf`), so nothing here reads Discord.
+      // The one exception is a copy owed private threads its reader never saw: that reader lists them again.
+      if (step === 'private') await sendBackForPrivate(own!);
+      else if (!(await startExport(game, { copy: true, fresh: step === 'restart', destination })).ok) {
         tally.skipped += 1;
         continue;
       }
       touched.add(destination);
-      const exp = await getExportOf(found.game.id, destination);
-      if (exp?.state === 'copied' && !owedPrivate.has(exp.id)) {
-        tally.copied += 1;
-        continue;
-      }
-      if (exp?.state === 'copied') {
-        await sendBackForPrivate(exp);
-      } else {
-        const result = await startExport(found.game, { copy: true, fresh: false, destination });
-        if (!result.ok) {
-          tally.skipped += 1;
-          continue;
-        }
-      }
-      await placeOffsiteCard(interaction.client, found.game);
+      await placeOffsiteCard(interaction.client, game);
       tally.started += 1;
-      if (found.adopted) tally.adopted += 1;
     }
 
     // The reflows wait for the queue to drain; the engine does them (`offsite/engine.ts`).

@@ -217,6 +217,9 @@ export const noReveal = 'This game has no reveal yet.';
 export const revealNotPublished = 'The reveal has not been published yet.';
 export const badMark = 'A mark is a whole number from 1 to 5.';
 
+export const notAnArchive =
+  "That is not one of this server's archive categories. Name one, or run this in a channel inside one.";
+
 /** The offsite archive: the second server an ended game is copied into. */
 export const noOffsite =
   'This server has no off-server archive set. A manager maps its archives to one with `/archives offsite manage`.';

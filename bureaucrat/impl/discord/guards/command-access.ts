@@ -39,6 +39,7 @@ const RULES: Record<string, CommandAccess> = {
   'game::new': Permissions.Game.Create,
   // The server's default archive is server furniture, like a queue's panel.
   'archives::manage': Permissions.Server.Manage,
+  'archives::read': Permissions.Server.Manage,
   'archives::reflow': Permissions.Server.Manage,
   'archives::offsite::manage': Permissions.Server.Manage,
   'archives::offsite::copy': Permissions.Server.Manage,

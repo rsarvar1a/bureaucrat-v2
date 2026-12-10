@@ -105,8 +105,12 @@ in, adopting one the record does not know (an older bot's game) as a bare ended 
 the copy (`offsitePrivate`, off by default: the reader always reads them, the writer leaves them
 unmarked, and turning the setting on or a later sync sends finished copies back for just those).
 Copied threads open among the channel's messages where they began, and are archived at the end.
-`/archives offsite sync` queues every channel across the mapped archives that its destination
-lacks and flags each destination for a reflow, which the offsite engine performs once its queue
+Archiving what is already filed is two steps (`offsite/steps.ts`). `/archives read` reads every
+channel of one archive chain into the record (a read-only export each, adopting unknown channels),
+which needs no off-server archive and is all `/stats messages` counts from. `/archives offsite
+sync` is the write step alone: it queues every read game across the mapped archives that its
+destination lacks, the engine cloning the read rather than reading Discord, counts the unread ones
+for `/archives read`, and flags each destination for a reflow, which the offsite engine performs once its queue
 drains (`OffsiteDestination.reflowPending`).
 
 Archive categories, on-server and offsite, are chains (`impl/discord/games/archives/`): the

@@ -75,6 +75,8 @@ export const GameSettings = core.table('GameSettings', {
   whisperThread: text().default('Whispers'),
   exposeRoles: boolean().notNull().default(false),
   rolesLive: boolean().notNull().default(true),
+  /** Whether the town is told which seats are bots where it is not told who holds a seat (hidden splits). */
+  botsShown: boolean().notNull().default(true),
   publishedSeating: jsonb().$type<PublishedSeat[]>(),
   publishedAt: timestamp(),
   liveSeatMap: jsonb().$type<Record<string, string | null>>(),

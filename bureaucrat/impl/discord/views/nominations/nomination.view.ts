@@ -29,7 +29,7 @@ import {
   selfVote,
   type Empty,
 } from './modals';
-import { masker, townShow } from '../games/hydra/mask';
+import { townMask } from '../games/hydra/mask';
 import { S } from '../../../../strings';
 
 type CardState = Empty;
@@ -57,7 +57,7 @@ export default createView<CardState>()({
     if (!found) return v2(linear(text(S.errors.nominationGone)).setAccentColor(accent.neutral));
     const { nomination, game, phase } = found;
 
-    const hide = masker(await townShow(game.id));
+    const hide = await townMask(game.id);
     const [ballot, accuser, nominee] = await Promise.all([
       listVotes(nomination.id).then((lines) => lines.map(hide)),
       getSeatedPlayer(nomination.plaintiff).then(hide),

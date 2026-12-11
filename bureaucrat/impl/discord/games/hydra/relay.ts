@@ -137,8 +137,8 @@ export const withPings = async (
   game: GameRow,
   content: string,
   destination: bigint,
-): Promise<{ content: string; copies: string; pinged: Seated[] }> => {
-  if (!hasPings(content)) return { content, copies: content, pinged: [] };
+): Promise<{ content: string; copies: string; pinged: Seated[]; seats: number[] }> => {
+  if (!hasPings(content)) return { content, copies: content, pinged: [], seats: [] };
 
   const [seating, settings, roles, place] = await Promise.all([
     listSeating(game.id),
@@ -170,7 +170,12 @@ export const withPings = async (
   const pinged = seating.filter(
     (row) => expanded.seats.includes(row.seat.seat) && speaksAsSeat(row.heads.length > 0, settings.hydraSplits),
   );
-  return { content: expanded.content, copies: expandPings(content, write(false, false)).content, pinged };
+  return {
+    content: expanded.content,
+    copies: expandPings(content, write(false, false)).content,
+    pinged,
+    seats: expanded.seats,
+  };
 };
 
 /**
@@ -243,7 +248,7 @@ export type SpeakResult = { ok: true; message: Message } | { ok: false; reason: 
  * record comes first, keyed on the head's own message when there is one, so
  * the same message is never said twice; a file Discord will not take again is
  * left out with a note rather than lose the words. A bot seat gives a `key`
- * of its own for the same purpose, and may give the name to speak under.
+ * of its own for the same purpose, and may give the name and picture to speak under.
  */
 export const speakAs = async (
   client: Client,
@@ -254,7 +259,7 @@ export const speakAs = async (
   spoken: Spoken,
   via: Via,
   source?: { message: bigint; channel: bigint },
-  options: { key?: string; username?: string } = {},
+  options: { key?: string; username?: string; avatar?: string } = {},
 ): Promise<SpeakResult> => {
   const files = spoken.files ?? [];
   if (spoken.content.trim() === '' && files.length === 0) return { ok: false, reason: 'empty' };
@@ -277,7 +282,7 @@ export const speakAs = async (
     const quote = spoken.reply ? quoteLine(spoken.reply.author, spoken.reply.excerpt, spoken.reply.url) : null;
     const pinging = await withPings(client, game, spoken.content, destination);
     const chunks = relayChunks(pinging.content, quote);
-    const avatar = await avatarOf(client, seat);
+    const avatar = options.avatar ?? (await avatarOf(client, seat));
     const username = options.username ?? seat.nickname ?? HYDRA;
 
     let last: Message | null = null;
@@ -303,7 +308,7 @@ export const speakAs = async (
       }
     }
 
-    await setProxiedMessage(row.id, BigInt(last!.id));
+    await setProxiedMessage(row.id, BigInt(last!.id), pinging.seats);
     if (destination !== game.channel) {
       await echoToBooths(
         client,

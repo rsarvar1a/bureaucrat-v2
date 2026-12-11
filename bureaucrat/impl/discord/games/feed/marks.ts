@@ -1,5 +1,16 @@
 /** Where a bot stands in a game: its seat, and whom it shares it with. */
-export type BotMark = { seat: string | null; number: number | null; lead: boolean; heads: string[] };
+/**
+ * Kept by the bot's member id, not its Participant row: a change of lead trades the members of two
+ * rows (`swapLead`), and the bot is still the same bot. `participant` is the row it is on now, which
+ * is whom its events are addressed to.
+ */
+export type BotMark = {
+  participant: string;
+  seat: string | null;
+  number: number | null;
+  lead: boolean;
+  heads: string[];
+};
 
 export type HandMark = {
   seat: string;
@@ -91,8 +102,9 @@ const canonical = (value: unknown): unknown => {
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
-const ofBot = (participant: string, before: BotMark | undefined, after: BotMark): Derived[] => {
+const ofBot = (before: BotMark | undefined, after: BotMark): Derived[] => {
   const events: Derived[] = [];
+  const participant = after.participant;
   const tell = (kind: string, payload: Record<string, unknown>) =>
     events.push({ kind, audience: [participant], payload });
 
@@ -257,7 +269,7 @@ export const changes = (
     if (key in before && same(before[key], after[key])) continue;
     set.push([key, after[key]]);
     if (key.startsWith(BOT)) {
-      events.push(...ofBot(key.slice(BOT.length), before[key] as BotMark | undefined, after[key] as BotMark));
+      events.push(...ofBot(before[key] as BotMark | undefined, after[key] as BotMark));
     } else if (key.startsWith(WHISPER)) {
       events.push(...ofWhisper(before[key] as WhisperMark | undefined, after[key] as WhisperMark));
     } else if (key.startsWith(NOMINATION)) {

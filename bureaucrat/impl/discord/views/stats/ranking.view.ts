@@ -22,6 +22,7 @@ import {
   type PlayerRecord,
   type RankingSort,
 } from '../../games/stats/ranking';
+import { KINDS, ofKinds, parseKinds, type Kind } from '../../games/stats/kinds';
 import { inGuild } from '../../guards';
 import {
   columnSelect,
@@ -35,9 +36,21 @@ import {
 import { pageNames } from './names';
 import { S } from '../../../../strings';
 
-export type RankingState = { sort: RankingSort; descending: boolean; columns: RankingColumn[]; page: number };
+export type RankingState = {
+  sort: RankingSort;
+  descending: boolean;
+  columns: RankingColumn[];
+  kinds: Kind[];
+  page: number;
+};
 
-const DEFAULT_STATE: RankingState = { sort: 'games', descending: true, columns: DEFAULT_RANKING_COLUMNS, page: 0 };
+const DEFAULT_STATE: RankingState = {
+  sort: 'games',
+  descending: true,
+  columns: DEFAULT_RANKING_COLUMNS,
+  kinds: [...KINDS],
+  page: 0,
+};
 const PAGE_SIZE = 15;
 const NAME_MIN_WIDTH = 12;
 
@@ -63,7 +76,8 @@ export default createView<RankingState>()({
       return v2(linear(text(S.errors.rankingOff), separator(), dismiss.row(view)).setAccentColor(accent.neutral));
     }
     const threshold = settings.statsNormalization;
-    const records = sortRecords(playerRecords(rows, threshold), state.sort, state.descending);
+    const kinds = parseKinds(state.kinds);
+    const records = sortRecords(playerRecords(ofKinds(rows, kinds), threshold), state.sort, state.descending);
 
     const total = pageCount(records.length, PAGE_SIZE);
     const page = clampPage(state.page, total);
@@ -106,6 +120,14 @@ export default createView<RankingState>()({
             ),
           ),
           columnSelect(view.customId('columns'), RANKING_COLUMNS, columns),
+          selectRow(
+            select(view.customId('kinds'), S.stats.kindsPlaceholder)
+              .setMinValues(1)
+              .setMaxValues(KINDS.length)
+              .addOptions(
+                KINDS.map((kind) => ({ label: S.stats.kindLabels[kind], value: kind, default: kinds.includes(kind) })),
+              ),
+          ),
           buttonRow(
             button(
               view.customId('direction'),
@@ -142,6 +164,12 @@ export default createView<RankingState>()({
       return { action: 'render' };
     },
 
+    kinds: async (interaction, ctx) => {
+      if (!interaction.isStringSelectMenu()) return;
+      await interaction.deferUpdate();
+      await ctx.updateState({ kinds: parseKinds(interaction.values), page: 0 });
+      return { action: 'render' };
+    },
     direction: async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;
       await interaction.deferUpdate();

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../utilities/db';
 import { BoothEcho, BorrowedEmoji, MaskedReaction, Mouthpiece, ProxiedMessage } from '../schema/core/proxies.sql';
 import { Seating } from '../schema/core/seating.sql';
@@ -12,8 +12,11 @@ export const insertProxied = async (row: typeof ProxiedMessage.$inferInsert): Pr
   return inserted;
 };
 
-export const setProxiedMessage = async (id: string, message: bigint) => {
-  await db.update(ProxiedMessage).set({ message }).where(eq(ProxiedMessage.id, id));
+export const setProxiedMessage = async (id: string, message: bigint, pings: number[] = []) => {
+  await db
+    .update(ProxiedMessage)
+    .set({ message, pings: pings.length > 0 ? pings : null })
+    .where(eq(ProxiedMessage.id, id));
 };
 
 export const deleteProxied = async (id: string) => {
@@ -183,6 +186,21 @@ export const useBorrowedEmoji = async (source: bigint) => {
 export const insertBorrowedEmoji = async (row: typeof BorrowedEmoji.$inferInsert) => {
   const [inserted] = await db.insert(BorrowedEmoji).values(row).onConflictDoNothing().returning();
   return inserted;
+};
+
+/** The copies that know what they are called, lately used first: what a bot seat may write by name. */
+export const listNamedBorrowedEmojis = () =>
+  db.select().from(BorrowedEmoji).where(isNotNull(BorrowedEmoji.name)).orderBy(desc(BorrowedEmoji.usedAt));
+
+export const listBorrowedEmojis = async (sources: bigint[]) =>
+  sources.length === 0 ? [] : db.select().from(BorrowedEmoji).where(inArray(BorrowedEmoji.source, sources));
+
+/** An older copy learns its name the next time the emoji is seen. */
+export const nameBorrowedEmoji = async (source: bigint, name: string, animated: boolean) => {
+  await db
+    .update(BorrowedEmoji)
+    .set({ name, animated })
+    .where(and(eq(BorrowedEmoji.source, source), isNull(BorrowedEmoji.name)));
 };
 
 export const countBorrowedEmojis = async (): Promise<number> => {

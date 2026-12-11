@@ -1,4 +1,4 @@
-import { index, integer, text, timestamp, unique } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, text, timestamp, unique } from 'drizzle-orm/pg-core';
 import { fk, primary, snowflake, timestamps } from '../helpers';
 import { core } from './.schema.sql';
 import { ProxyVia } from './enums.sql';
@@ -27,6 +27,8 @@ export const ProxiedMessage = core.table(
     message: snowflake(),
     /** A bot's own key for the request (`via` `api`), so one sent twice is said once. */
     key: text(),
+    /** The seats its `!n` pings named, by number: the words as said no longer tell (a bot's seat is only named). */
+    pings: integer().array(),
     ...timestamps(),
   },
   (table) => [unique().on(table.source), unique().on(table.message), unique().on(table.author, table.key)],
@@ -105,6 +107,9 @@ export const BorrowedEmoji = core.table('BorrowedEmoji', {
   id: primary.uuid(),
   source: snowflake().notNull().unique(),
   emoji: snowflake().notNull(),
+  /** What the emoji is called where it comes from, which is the name a bot seat writes it by; null on an older copy. */
+  name: text(),
+  animated: boolean().notNull().default(false),
   uses: integer().notNull().default(1),
   usedAt: timestamp().notNull().defaultNow(),
   ...timestamps(),

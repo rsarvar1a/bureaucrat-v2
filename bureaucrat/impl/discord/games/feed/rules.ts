@@ -61,6 +61,21 @@ export const voiceOf = (speaker: {
   return speaker.nickname ?? (speaker.hidden ? null : speaker.bot);
 };
 
+/**
+ * Whether a bot's words go out under its own picture rather than the seat's. It follows the name:
+ * among the heads of a seat it shares, always; in a seat it holds alone, unless the Storytellers
+ * gave the seat a picture of its own or the game hides who holds which seat.
+ */
+export const ownFace = (speaker: {
+  kind: ChannelKind;
+  shared: boolean;
+  hidden: boolean;
+  seatAvatar: boolean;
+}): boolean => {
+  if (speaker.shared) return speaker.kind === 'den' || speaker.kind === 'storyteller';
+  return !speaker.seatAvatar && !speaker.hidden;
+};
+
 /** Where the town reads: what is typed there under a person's own name tells whose it is. */
 const OPEN: (string | null)[] = [null, 'public', 'town', 'whisper'];
 

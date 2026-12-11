@@ -5,6 +5,7 @@ import { getParticipantByMember } from '../../../../drizzle/participants';
 import { getProxiedBySource } from '../../../../drizzle/proxies';
 import { fault } from '../../errors/record';
 import { placeOf } from '../hydra/listen';
+import { keepEmoji } from './emoji';
 import { hasBots, record } from './record';
 import { recordsTyped } from './rules';
 
@@ -103,6 +104,8 @@ export const recordTyped = async (message: Message): Promise<void> => {
         payload: said,
       },
     ]);
+    // After the record, and not waited for: a copy is a request or two, and the feed should not wait on it.
+    if (!own && message.client.isReady()) void keepEmoji(message.client, content);
   } catch (error) {
     fault('feed.text', 'degraded', error, { area: 'feed', channel: message.channelId });
   }

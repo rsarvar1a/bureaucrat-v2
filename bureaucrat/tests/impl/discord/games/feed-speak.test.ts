@@ -1,7 +1,7 @@
 import { test, expect } from 'bun:test';
 import { ApiError } from '../../../../engine/api/http';
-import { spokenBody } from '../../../../impl/api/params';
-import { speakable, voiceOf } from '../../../../impl/discord/games/feed/rules';
+import { avatarBody, spokenBody } from '../../../../impl/api/params';
+import { ownFace, speakable, voiceOf } from '../../../../impl/discord/games/feed/rules';
 
 const place = { kind: 'town' as const, announcements: false, busy: false, open: false };
 
@@ -76,5 +76,25 @@ test('a message without a key, or misshapen, is refused before the game is asked
   ];
   for (const [body, key] of bad) {
     expect(spokenBody(post(body, key)), JSON.stringify([body, key])).rejects.toBeInstanceOf(ApiError);
+  }
+});
+
+test('a bot wears its own picture where it speaks under its own name', () => {
+  const alone = { kind: 'town' as const, shared: false, hidden: false, seatAvatar: false };
+  expect(ownFace(alone)).toBe(true);
+  expect(ownFace({ ...alone, seatAvatar: true })).toBe(false);
+  expect(ownFace({ ...alone, hidden: true })).toBe(false);
+  expect(ownFace({ ...alone, shared: true })).toBe(false);
+  expect(ownFace({ ...alone, shared: true, hidden: true, seatAvatar: true, kind: 'den' })).toBe(true);
+});
+
+const avatar = (url: unknown) =>
+  avatarBody(new Request('http://bot/v1/bot/avatar', { method: 'PUT', body: JSON.stringify({ url }) }));
+
+test('an avatar is an https link or null', async () => {
+  expect(await avatar('https://example.com/rook.png')).toBe('https://example.com/rook.png');
+  expect(await avatar(null)).toBeNull();
+  for (const bad of ['http://example.com/a.png', 'rook.png', 7, undefined, `https://example.com/${'a'.repeat(400)}`]) {
+    expect(avatar(bad)).rejects.toBeInstanceOf(ApiError);
   }
 });

@@ -20,6 +20,16 @@ import { whisperShown, whispersOf } from './whispers';
 type Settings = typeof GameSettings.$inferSelect;
 
 /**
+ * Whether a seat is a bot's, as far as the town is told: plainly where its holder is named, by the
+ * game's leave where the seat goes by its own name, and null where the town is not to know.
+ */
+const botIn = (seat: PublishedSeat, named: boolean, shown: boolean): boolean | null => {
+  if (seat.member === null) return false;
+  if (!named && !shown) return null;
+  return [seat.member, ...(seat.heads ?? [])].some((member) => isVirtual(BigInt(member)));
+};
+
+/**
  * The seating as the town was last shown it: no roles, and no word of who is
  * behind a seat beyond the name the town itself reads. A seat that speaks as
  * one (a hydra, or any seat where splits are hidden) goes by its nickname.
@@ -44,6 +54,7 @@ export const townSeats = async (
     state: seat.state,
     traveler: seat.traveler,
     empty: seat.member === null,
+    bot: botIn(seat, named.includes(seat), settings.botsShown),
     self: seat.id === own,
   }));
 };

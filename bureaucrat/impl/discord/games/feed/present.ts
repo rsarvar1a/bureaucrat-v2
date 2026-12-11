@@ -22,6 +22,11 @@ export type Cast = {
   seats: Map<string, { number: number; nickname: string | null }>;
   /** The messages on the page, and the ones they reply to, that a seat said through the bot. */
   proxied: Map<string, string | null>;
+  /** The held seats by number (`tidy`), and the seats each relayed message on the page pinged. */
+  numbers?: Map<number, string>;
+  pings?: Map<string, number[]>;
+  /** The names of the copied emoji on the page (`tidy`). */
+  emoji?: Map<string, string>;
 };
 
 export type Shown = {
@@ -68,32 +73,52 @@ export const authorOf = (cast: Cast, message: string, said: Said): Author => {
   return { kind: (member && ROLE_KIND[member.role]) ?? 'other', name: said.name, self: false };
 };
 
+/** A message as read, with the seats a relayed `!n` named: there the words carry a name, not a mention. */
+const read = (cast: Cast, message: string | null, content: string) => {
+  const tidied = tidy({ ...cast, seats: cast.numbers }, content);
+  const pinged = (message === null ? [] : (cast.pings?.get(message) ?? [])).flatMap(
+    (number) => cast.numbers?.get(number) ?? [],
+  );
+  const seats = [...new Set([...tidied.mentions.seats, ...pinged])];
+  return { ...tidied, mentions: { ...tidied.mentions, seats } };
+};
+
 const data = (cast: Cast, row: FeedRow): Record<string, unknown> => {
   const message = row.message === null ? null : String(row.message);
   switch (row.kind) {
     case 'message.created': {
       const said = row.payload as Said;
-      const read = tidy(cast, said.content);
-      const replyTo = said.replyTo ?? read.quoted;
+      const told = read(cast, message, said.content);
+      if (said.own) {
+        return {
+          message,
+          content: told.content,
+          attachments: said.attachments,
+          mentions: told.mentions,
+          emoji: told.emoji,
+        };
+      }
+      const replyTo = said.replyTo ?? told.quoted;
       const answered = replyTo === null ? undefined : cast.proxied.get(replyTo);
       return {
         message,
         author: authorOf(cast, message!, said),
-        content: read.content,
+        content: told.content,
         replyTo,
         attachments: said.attachments,
-        mentions: read.mentions,
+        mentions: told.mentions,
+        emoji: told.emoji,
         addressed:
           cast.seat !== null &&
           (answered === cast.seat ||
-            read.mentions.seats.includes(cast.seat) ||
-            read.mentions.roles.includes('players')),
+            told.mentions.seats.includes(cast.seat) ||
+            told.mentions.roles.includes('players')),
       };
     }
     case 'message.edited': {
       const { content, attachments } = row.payload as Pick<Said, 'content' | 'attachments'>;
-      const read = tidy(cast, content);
-      return { message, content: read.content, attachments, mentions: read.mentions };
+      const told = read(cast, message, content);
+      return { message, content: told.content, attachments, mentions: told.mentions, emoji: told.emoji };
     }
     case 'message.deleted':
       return { message, ...row.payload };
@@ -102,11 +127,24 @@ const data = (cast: Cast, row: FeedRow): Record<string, unknown> => {
   }
 };
 
+/**
+ * What Bureaucrat posts as itself (a card, a reminder, a ping for the people
+ * at the table) is not somebody speaking, and is told as a notice so that
+ * nothing reading messages has to pick it out. A seat's words through the
+ * webhook are messages like any typed.
+ */
+const kindOf = (row: FeedRow): string => {
+  if (row.origin !== 'game') return row.kind;
+  if (row.kind === 'message.created') return 'notice.posted';
+  if (row.kind === 'message.deleted') return 'notice.removed';
+  return row.kind;
+};
+
 export const present = (cast: Cast, rows: FeedRow[]): Shown[] =>
   rows.map((row) => ({
     seq: String(row.seq),
     at: row.createdAt.toISOString(),
-    kind: row.kind,
+    kind: kindOf(row),
     origin: row.origin,
     ...(row.channel === null ? {} : { channel: String(row.channel) }),
     data: data(cast, row),

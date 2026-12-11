@@ -1,4 +1,5 @@
 import { test, expect } from 'bun:test';
+import type { FeedRow } from '../../../../drizzle/feed';
 import { authorOf, present, type Cast } from '../../../../impl/discord/games/feed/present';
 import { kindOfThread, recordsTyped } from '../../../../impl/discord/games/feed/rules';
 import type { Said } from '../../../../impl/discord/games/feed/text';
@@ -146,4 +147,54 @@ test('a relayed reply gives up its quote line as the message it answers', () => 
     replyTo: null,
   });
   expect(shown('-# not a quote\nok')['content']).toBe('-# not a quote\nok');
+});
+
+test('what Bureaucrat posts as itself is a notice, not a message, and addresses nobody', () => {
+  const row = {
+    seq: 1n,
+    game: 'g',
+    kind: 'message.created',
+    origin: 'game' as const,
+    channel: 5n,
+    audience: null,
+    message: 9n,
+    payload: said({ own: true, name: 'Bureaucrat', content: '<@&900> nominations are open!' }),
+    createdAt: new Date(0),
+  };
+  const [posted, removed] = present(cast, [row, { ...row, seq: 2n, kind: 'message.deleted', payload: {} }]);
+  expect(posted!.kind).toBe('notice.posted');
+  expect(posted!.data).toEqual({
+    message: '9',
+    content: '@players nominations are open!',
+    attachments: [],
+    mentions: { seats: [], roles: ['players'] },
+    emoji: [],
+  });
+  expect(removed).toMatchObject({ kind: 'notice.removed', data: { message: '9' } });
+});
+
+test('a bare !7 addresses seat 7, and so does one a seat said through the bot', () => {
+  const pinging: Cast = { ...cast, numbers: new Map([[7, cast.seat!]]), pings: new Map([['12', [7]]]) };
+  const row = (message: bigint, payload: Said): FeedRow => ({
+    seq: message,
+    game: 'g',
+    kind: 'message.created',
+    origin: 'player',
+    channel: 1n,
+    audience: null,
+    message,
+    payload,
+    createdAt: new Date(0),
+  });
+  const [typed, relayed, plain] = present(pinging, [
+    row(11n, said({ content: '!7 thoughts? (!st too, not !99)' })),
+    row(12n, said({ webhook: true, author: null, name: 'Crows', content: '**Rook** thoughts?' })),
+    row(13n, said({ content: 'seat 7 is quiet' })),
+  ]);
+  expect(typed!.data['content']).toBe('@seat:7 thoughts? (@storytellers too, not !99)');
+  expect(typed!.data['mentions']).toEqual({ seats: [cast.seat!], roles: ['storytellers'] });
+  expect(typed!.data['addressed']).toBe(true);
+  expect(relayed!.data['content']).toBe('**Rook** thoughts?');
+  expect(relayed!.data['addressed']).toBe(true);
+  expect(plain!.data['addressed']).toBe(false);
 });

@@ -62,6 +62,8 @@ export default createView<SeatingConfigState>()({
             settings.exposeRoles
               ? 'Players can click Details to see their own (apparent) role.'
               : 'Players are not shown any non-Traveler roles.',
+            '',
+            S.bots.shownAbout(settings.botsShown),
           ].join('\n'),
         ),
         separator(),
@@ -86,6 +88,11 @@ export default createView<SeatingConfigState>()({
             view.customId('live'),
             `Roles · ${settings.rolesLive ? 'live' : 'on publish'}`,
             settings.rolesLive ? ButtonStyle.Success : ButtonStyle.Secondary,
+          ),
+          button(
+            view.customId('bots'),
+            S.bots.shownButton(settings.botsShown),
+            settings.botsShown ? ButtonStyle.Success : ButtonStyle.Secondary,
           ),
         ),
       ),
@@ -126,6 +133,14 @@ export default createView<SeatingConfigState>()({
       return { action: 'render' };
     },
 
+    bots: async (interaction, ctx) => {
+      if (!interaction.isMessageComponent()) return;
+      await interaction.deferUpdate();
+      const settings = await getOrCreateGameSettings(ctx.view.entityId!);
+      await updateGameSettings(ctx.view.entityId!, { botsShown: !settings.botsShown });
+      await ctx.notify(GameEvents.Changed);
+      return { action: 'render' };
+    },
     expose: async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;
       await interaction.deferUpdate();

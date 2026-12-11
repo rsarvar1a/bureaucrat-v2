@@ -25,8 +25,18 @@ export const token = (name: string, value: string) =>
 export const retired = (name: string) => `**${name}** is retired: its token is void and it is offered to no new game.`;
 
 /** How a bot is written where a person would be mentioned. */
-export const named = (name: string) => `**${name}**`;
+export const mark = '🤖';
+export const named = (name: string) => `**${name}** ${mark}`;
+/** The same without markup, for a select's label. */
+export const plain = (name: string) => `${name} ${mark}`;
 export const unknown = '**a bot**';
 
 export const addPick = 'Add a bot as a Player';
 export const addDescription = 'Bot';
+
+/** Configuration → Seating: whether a seat the town cannot see behind is still said to be a bot's. */
+export const shownButton = (shown: boolean) => `Bots · ${shown ? 'marked' : 'unmarked'}`;
+export const shownAbout = (shown: boolean) =>
+  shown
+    ? `A seat played by a bot is marked ${mark} for the town.`
+    : `A bot is marked ${mark} only where its name is written. With hydra splits hidden, nothing tells the town which seats are bots.`;

@@ -96,7 +96,7 @@ export const listProxiedByMessages = async (messages: bigint[]) =>
   messages.length === 0
     ? []
     : db
-        .select({ message: ProxiedMessage.message, seat: ProxiedMessage.seat })
+        .select({ message: ProxiedMessage.message, seat: ProxiedMessage.seat, pings: ProxiedMessage.pings })
         .from(ProxiedMessage)
         .where(and(isNotNull(ProxiedMessage.message), inArray(ProxiedMessage.message, messages)));
 

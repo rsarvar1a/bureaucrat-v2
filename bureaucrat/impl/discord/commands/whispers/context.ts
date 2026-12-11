@@ -14,7 +14,7 @@ import { actorOf } from '../../access';
 import type { Completer } from '../../../../engine/discord/commands/loader/types';
 import { barredHead } from '../../games/hydra/principal';
 import { parseBoothTag } from '../../games/whispers/rules';
-import { masker, townShow } from '../../views/games/hydra/mask';
+import { townMask } from '../../views/games/hydra/mask';
 import { seatLabel, seatMembers } from '../../views/games/seating/render';
 import { displayNames } from '../../views/queue/members';
 import { S } from '../../../../strings';
@@ -94,7 +94,7 @@ export const seatCompleter: Completer = async (interaction, focused) => {
   const mine = (await getPrincipalByMember(game.id, BigInt(interaction.user.id)))?.id;
   const rows = (await listSeating(game.id))
     .filter((row) => row.seat.player !== null && row.seat.player !== mine)
-    .map(masker(await townShow(game.id)));
+    .map(await townMask(game.id));
   const names = await displayNames(interaction.client, game.guild, seatMembers(rows));
   const typed = focused.value.trim().toLowerCase();
   return rows

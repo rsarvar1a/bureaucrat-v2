@@ -4,6 +4,7 @@ import {
   deleteBorrowedEmoji,
   getBorrowedEmoji,
   insertBorrowedEmoji,
+  nameBorrowedEmoji,
   stalestBorrowedEmoji,
   useBorrowedEmoji,
 } from '../../../../drizzle/proxies';
@@ -16,7 +17,7 @@ import { swallow } from '../../errors/record';
  */
 export const BORROWED_CAP = 1000;
 
-const CUSTOM = /^<(a?):\w+:(\d+)>$/;
+const CUSTOM = /^<(a?):(\w+):(\d+)>$/;
 
 /** Named for the emoji it copies: never a character's name, which `emoteFinder` would then find. */
 const borrowedName = (source: string) => `rx_${source}`;
@@ -42,10 +43,11 @@ const makeRoom = async (client: Client<true>): Promise<void> => {
 export const reactable = async (client: Client<true>, emoji: string, borrow: boolean): Promise<string | null> => {
   const custom = CUSTOM.exec(emoji);
   if (!custom) return emoji;
-  const [, animated, source] = custom as unknown as [string, string, string];
+  const [, animated, called, source] = custom as unknown as [string, string, string, string];
   if (client.emojis.cache.has(source) || client.application.emojis.cache.has(source)) return source;
 
   const known = borrow ? await useBorrowedEmoji(BigInt(source)) : await getBorrowedEmoji(BigInt(source));
+  if (known && borrow && known.name === null) await nameBorrowedEmoji(BigInt(source), called, animated === 'a');
   if (known || !borrow) return known ? String(known.emoji) : null;
 
   await makeRoom(client);
@@ -53,7 +55,15 @@ export const reactable = async (client: Client<true>, emoji: string, borrow: boo
     attachment: `https://cdn.discordapp.com/emojis/${source}.${animated ? 'gif' : 'png'}`,
     name: borrowedName(source),
   });
-  if (await insertBorrowedEmoji({ source: BigInt(source), emoji: BigInt(copy.id) })) return copy.id;
+  if (
+    await insertBorrowedEmoji({
+      source: BigInt(source),
+      emoji: BigInt(copy.id),
+      name: called,
+      animated: animated === 'a',
+    })
+  )
+    return copy.id;
 
   // Two reactions at once: the other's copy is the one on record.
   await client.application.emojis.delete(copy.id).catch(swallow('hydra.emoji.evict', 'ignored', undefined));
@@ -71,5 +81,5 @@ export const writtenEmoji = async (client: Client<true>, emoji: string, borrow: 
   const custom = CUSTOM.exec(emoji);
   if (!custom) return emoji;
   const key = await reactable(client, emoji, borrow).catch(swallow('hydra.emoji.borrow', 'degraded', null));
-  return key === null || key === custom[2] ? emoji : `<${custom[1]}:${borrowedName(custom[2]!)}:${key}>`;
+  return key === null || key === custom[3] ? emoji : `<${custom[1]}:${borrowedName(custom[3]!)}:${key}>`;
 };

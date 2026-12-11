@@ -130,7 +130,8 @@ view, so `games/stats/refresh.ts` recounts a game whose largest export has chang
 `/stats messages` render, and the first one in a server can take seconds. `queries/playerstats/`
 keeps the same 2-day stretch of play by hand. `GuildSettings.statsNormalization` is the threshold
 a win rate over fewer games is padded up to, half of the missing games won and half lost. `GuildSettings.statsRanking`
-(`/admin config`, Stats) turns `/stats ranking` off for a whole server.
+(`/admin config`, Stats) turns `/stats ranking` off for a whole server. Both lists narrow to humans, bots or
+both (`games/stats/kinds.ts`, by `isVirtual`).
 
 ## Implementation Guidelines
 
@@ -246,7 +247,8 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   town the same shape (`hydra/town.ts`: a `town` thread and a booth a hydra); ask `townChannelOf`
   where the town is spoken to, never `game.channel`. With splits hidden every held seat is a hydra of
   at least one (`speaksAsSeat`), so ask that, or `hydraOf`, never `heads.length`. `!12` and `!st` in
-  relayed text are pings (`withPings`, `tellPinged`). Hydra settings live in Configuration → Hydras
+  relayed text are pings (`withPings`, `tellPinged`). The feed reads a bare `!12` as a ping too, and a relayed
+  one from `ProxiedMessage.pings`, so either addresses a bot seat (`feed/tidy.ts`, `present.ts`). Hydra settings live in Configuration → Hydras
   (`ghydraconfig`).
 - **Bot seats**: a seat may be played by a program with no Discord account (ADR-008; the protocol,
   and which of it is built, is `docs/interactions/bot-interface.md`). A Manager registers a `Bot`
@@ -255,7 +257,9 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   applies. It is an ordinary `Participant` whose `member` is a synthetic id below 2^22: ask
   `isVirtual` (`utilities/virtual.ts`) before a member id goes to Discord (a fetch, a thread add, a
   role, an overwrite, a ping), keep the row, and write the bot by name (`namer`, `mentions`,
-  `displayNames`), never as `<@id>`. A game with a bot in it has a feed (`games/feed/`, `FeedEvent`):
+  `displayNames`), never as `<@id>`. Those mark it 🤖; behind the hydra mask a bot's seat is marked
+  only if `GameSettings.botsShown`, so draw the town's rows through `maskFor(settings)` or
+  `townMask(gameId)` (`views/games/hydra/mask.ts`), not a bare `masker(show)`. A game with a bot in it has a feed (`games/feed/`, `FeedEvent`):
   what is typed is recorded by the message handlers after the relay has run, and game events are
   derived by `reconcile`, which compares the record with what the bots were last told (`FeedMark`)
   whenever a label of the game is raised (`tapContexts`). So a change a bot should hear of must
@@ -266,7 +270,11 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   long-poll waiters in `engine/api/`), on only when `API_PORT` is set and published nowhere; a
   route is a function from `Request` to `Response`, so tests call the router and open no socket.
   A bot acts through the functions a person's press reaches (`feed/speak.ts` over `speakAs`,
-  `nominate`, `castVote` and `argue` in `nominations/ballot.ts`, the whisper functions), so a rule
+  `nominate`, `castVote` and `argue` in `nominations/ballot.ts`, the whisper functions; its name and its own
+  picture, `Bot.avatar` set by `PUT /v1/bot/avatar`, go out where `voiceOf` and `ownFace` in
+  `feed/rules.ts` say), and `:name:` in what it says is written out by `feed/emoji.ts`, which also copies
+  a foreign custom emoji seen in a game with a feed into the application's set through
+  `hydra/borrowed-emoji.ts` (`BorrowedEmoji.name` is what a bot writes it by), so a rule
   added for one binds the other; a route only checks shape and turns a typed refusal into a code.
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
   more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to

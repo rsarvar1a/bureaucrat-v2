@@ -5,7 +5,8 @@ import { withLock } from '../../../../utilities/lock';
 import { replyIn, speakAs } from '../hydra/relay';
 import { busyWhispering } from '../whispers/restrict';
 import type { Readable, Reader } from './reader';
-import { speakable, voiceOf } from './rules';
+import { withEmoji } from './emoji';
+import { ownFace, speakable, voiceOf } from './rules';
 
 export const CONTENT_LENGTH = 2000;
 
@@ -101,16 +102,24 @@ export const speak = (
       nickname: seat.nickname,
       bot: bot.name,
     });
+    const face =
+      bot.avatar !== null &&
+      ownFace({
+        kind: place.kind,
+        shared: standing.hydra,
+        hidden: settings.hydraSplits === 'hidden',
+        seatAvatar: seat.avatar !== null,
+      });
     const result = await speakAs(
       client,
       game,
       seat,
       bot.member,
       place.id,
-      { content: said.content, reply },
+      { content: await withEmoji(client as Client<true>, game.guild, said.content), reply },
       'api',
       undefined,
-      { key: said.key, ...(username === null ? {} : { username }) },
+      { key: said.key, ...(username === null ? {} : { username }), ...(face ? { avatar: bot.avatar! } : {}) },
     );
     if (result.ok) return { ok: true, message: BigInt(result.message.id), channel: place.id };
     return { ok: false, reason: result.reason === 'duplicate' ? 'in-progress' : result.reason };

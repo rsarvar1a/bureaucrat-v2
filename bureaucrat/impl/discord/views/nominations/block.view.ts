@@ -18,7 +18,7 @@ import { namer } from '../naming';
 import { blockChoices } from './choices';
 import { NominationEvents } from './events';
 import type { Empty } from './modals';
-import { masker, townShow } from '../games/hydra/mask';
+import { townMask } from '../games/hydra/mask';
 import { S } from '../../../../strings';
 
 const dismiss = dismissButton<Empty>()({ action: 'dismiss' });
@@ -51,9 +51,9 @@ export default createView<Empty>()({
     const [nominations, rows, show] = await Promise.all([
       listNominationsOfPhase(phase.id),
       listSeating(game.id),
-      townShow(game.id),
+      townMask(game.id),
     ]);
-    const shown = rows.map(masker(show));
+    const shown = rows.map(show);
     const name = await namer(client, game.guild, view.channel, seatMembers(shown));
     const bySeat = new Map(shown.map((row) => [row.seat.id, row]));
 

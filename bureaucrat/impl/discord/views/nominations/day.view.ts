@@ -24,7 +24,7 @@ import { namer } from '../naming';
 import { accuserChoices, nomineeChoices } from './choices';
 import { NominationEvents } from './events';
 import { dayVote, nominateModal, proxyNominateModal, type Empty } from './modals';
-import { masker, townShow } from '../games/hydra/mask';
+import { townMask } from '../games/hydra/mask';
 import { barredHead } from '../../games/hydra/principal';
 import { S } from '../../../../strings';
 
@@ -90,10 +90,10 @@ export default createView<Empty>()({
     const [nominations, rows, show] = await Promise.all([
       listNominationsOfPhase(phase.id),
       listSeating(game.id),
-      townShow(game.id),
+      townMask(game.id),
     ]);
     const cards = await listViews({ route: NOMINATION_CARD, entityIds: nominations.map((n) => n.id) });
-    const shown = rows.map(masker(show));
+    const shown = rows.map(show);
     const name = await namer(client, game.guild, view.channel, seatMembers(shown));
     const bySeat = new Map(shown.map((row) => [row.seat.id, row]));
 

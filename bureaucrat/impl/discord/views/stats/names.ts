@@ -1,16 +1,22 @@
 import type { Client } from 'discord.js';
+import { listBotsByMembers } from '../../../../drizzle/bots';
 import { listExportedUsernames } from '../../../../drizzle/stats';
+import { isVirtual } from '../../../../utilities/virtual';
 
 /**
  * Usernames for one page, which fit a table better than display names: Discord's,
  * then an export's if Discord will not say, then the id. Not limited to the
- * server, so people who have left keep their names.
+ * server, so people who have left keep their names. A bot seat has no Discord
+ * account to ask after and goes by the name it was registered under.
  */
 export const pageNames = async (client: Client, members: bigint[]) => {
-  const fetched = await Promise.allSettled(members.map((member) => client.users.fetch(String(member))));
   const names = new Map<bigint, string>();
+  for (const bot of await listBotsByMembers(members.filter(isVirtual))) names.set(bot.member, bot.name);
+
+  const people = members.filter((member) => !isVirtual(member));
+  const fetched = await Promise.allSettled(people.map((member) => client.users.fetch(String(member))));
   fetched.forEach((result, i) => {
-    if (result.status === 'fulfilled') names.set(members[i]!, result.value.username);
+    if (result.status === 'fulfilled') names.set(people[i]!, result.value.username);
   });
 
   const missing = members.filter((member) => !names.has(member));

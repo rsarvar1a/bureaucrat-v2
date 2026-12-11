@@ -14,6 +14,7 @@ import {
   type Role,
   type UserSort,
 } from '../../games/stats/messages';
+import { KINDS, parseKinds, type Kind } from '../../games/stats/kinds';
 import { refreshMessageStats } from '../../games/stats/refresh';
 import { inGuild } from '../../guards';
 import {
@@ -36,6 +37,7 @@ export type MessagesState = {
   userSort: UserSort;
   descending: boolean;
   roles: Role[];
+  kinds: Kind[];
   gameColumns: GameColumn[];
   userColumns: UserColumn[];
   page: number;
@@ -47,6 +49,7 @@ const DEFAULT_STATE: MessagesState = {
   userSort: 'messages',
   descending: true,
   roles: ROLES,
+  kinds: [...KINDS],
   gameColumns: DEFAULT_GAME_COLUMNS,
   userColumns: DEFAULT_USER_COLUMNS,
   page: 0,
@@ -140,7 +143,12 @@ export default createView<MessagesState>()({
     roles: async (interaction, ctx) => {
       if (!interaction.isStringSelectMenu()) return;
       await interaction.deferUpdate();
-      await ctx.updateState({ roles: parseRoles(interaction.values), page: 0 });
+      // One dropdown, two groups: with a group left empty, all of it counts.
+      await ctx.updateState({
+        roles: parseRoles(interaction.values),
+        kinds: parseKinds(interaction.values),
+        page: 0,
+      });
       return { action: 'render' };
     },
 

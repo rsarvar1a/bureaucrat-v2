@@ -11,8 +11,7 @@ import { namer } from '../../naming';
 import { roleLook, roleTag, townSquare, seatMembers } from './render';
 import { characterChoices } from './roles';
 import { getScriptSummary } from '../../../../../drizzle/scripts';
-import { showFor } from '../../../games/hydra/rules';
-import { masker } from '../hydra/mask';
+import { maskFor } from '../hydra/mask';
 import { S } from '../../../../../strings';
 import { publishedLine } from './published-line';
 
@@ -54,7 +53,7 @@ export const seatingDetails = async (
     };
   }
 
-  const hide = masker(showFor(settings.hydraSplits, false));
+  const hide = maskFor(settings);
   const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive)?.map(hide) ?? null;
   const name = await namer(client, game.guild, channelId, seatMembers(rows ?? []));
 

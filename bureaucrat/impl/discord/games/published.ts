@@ -14,6 +14,8 @@ export type SquareRow = {
   heads?: { member: bigint }[];
   /** A hydra whose heads this reader is not to be told (`views/games/hydra/mask.ts`): it is written by name alone. */
   masked?: boolean;
+  /** A masked seat with a bot in it, in a game that tells the town so: the mark is all that is said of who holds it. */
+  bot?: boolean;
 };
 
 /** The fields a "roles live" game lets through without a publish. */

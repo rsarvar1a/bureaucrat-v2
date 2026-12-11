@@ -13,8 +13,7 @@ import { STATUS_MARK } from '../../games/nominations/format';
 import type { Status } from '../../games/nominations/rules';
 import type { BallotEntry } from '../../../../drizzle/votes';
 import { roleLook, seatLabel, seatName, STATE_EMOTE, STATE_LABEL, seatMembers } from '../games/seating/render';
-import { showFor } from '../../games/hydra/rules';
-import { masker } from '../games/hydra/mask';
+import { maskFor } from '../games/hydra/mask';
 import { displayNames } from '../queue/members';
 
 type GameRow = typeof Game.$inferSelect;
@@ -36,7 +35,7 @@ export const nomineeChoices = async (
 ): Promise<APISelectMenuOption[]> => {
   const [settings, today] = await Promise.all([getOrCreateGameSettings(game.id), listNominationsOfPhase(phaseId)]);
   // A player picks among these: a hydra whose heads the town is not told goes by its name.
-  const hide = masker(showFor(settings.hydraSplits, false));
+  const hide = maskFor(settings);
   const names = await displayNames(client, game.guild, seatMembers(rows.map(hide)));
   const look = roleLook(client, game.guild, null);
   const taken = new Set(today.filter((n) => n.kind !== 'exile').map((n) => n.defendant));

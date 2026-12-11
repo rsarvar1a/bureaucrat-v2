@@ -104,6 +104,22 @@ export const voteBody = async (request: Request): Promise<{ public?: string | nu
 export const textBody = async (request: Request): Promise<string> =>
   textOf((await objectBody(request))['text'], 'text', ARGUMENT_LENGTH);
 
+const AVATAR_LENGTH = 400;
+
+/**
+ * A picture for the bot, or null to go without. Discord fetches it itself each time the bot speaks, so
+ * all that is asked is a link it could fetch: nothing here ever opens it.
+ */
+export const avatarBody = async (request: Request): Promise<string | null> => {
+  const { url } = await objectBody(request);
+  if (url === null) return null;
+  const parsed = typeof url === 'string' && url.length <= AVATAR_LENGTH && URL.canParse(url) ? new URL(url) : null;
+  if (parsed?.protocol !== 'https:') {
+    throw new ApiError(400, 'invalid', `\`url\` must be an https link of up to ${AVATAR_LENGTH} characters, or null.`);
+  }
+  return parsed.href;
+};
+
 const GROUP_SIZE = 10;
 
 const flag = (value: unknown, name: string): boolean => {

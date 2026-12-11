@@ -50,7 +50,8 @@ const watch = async (gameId: string, known: string[]): Promise<Watched | null> =
       .filter((member): member is bigint => member !== null && member !== bot.member)
       .map(String)
       .sort();
-    marks[bot.id] = {
+    marks[String(bot.member)] = {
+      participant: bot.id,
       seat: standing.seat?.id ?? null,
       number: standing.seat?.seat ?? null,
       lead: standing.seat !== null && !standing.isHead,

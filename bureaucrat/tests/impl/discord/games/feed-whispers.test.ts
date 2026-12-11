@@ -34,7 +34,7 @@ const game = (whispers: WhisperMark[]) =>
     published: null,
     ballots: [],
     whispers,
-    bots: { p2: { seat: 's2', number: 2, lead: true, heads: [] } },
+    bots: { p2: { participant: 'p2', seat: 's2', number: 2, lead: true, heads: [] } },
   });
 
 const told = (before: WhisperMark[], after: WhisperMark[]) => changes(game(before), game(after)).events;

@@ -39,6 +39,11 @@ export const setBotToken = async (id: string, tokenHash: string | null) => {
   return row;
 };
 
+export const setBotAvatar = async (id: string, avatar: string | null) => {
+  const [row] = await db.update(Bot).set({ avatar }).where(eq(Bot.id, id)).returning();
+  return row;
+};
+
 export const retireBot = async (id: string) => {
   const [row] = await db.update(Bot).set({ tokenHash: null, retiredAt: new Date() }).where(eq(Bot.id, id)).returning();
   return row;

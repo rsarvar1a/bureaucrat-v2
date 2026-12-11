@@ -4,6 +4,7 @@ import { select, selectRow, text } from '../../../../../engine/discord/elements'
 import type { ViewRow } from '../../../../../engine/discord/views/types';
 import { listMemberMessageStats } from '../../../../../drizzle/stats';
 import { parseRoles, ROLES, sortUsers, USER_SORTS, userStats, type UserStats } from '../../../games/stats/messages';
+import { KINDS, ofKinds, parseKinds } from '../../../games/stats/kinds';
 import { columnSelect, DEFAULT_USER_COLUMNS, parseColumns, rankColumn, statsTable, USER_COLUMNS } from '../columns';
 import { pageNames } from '../names';
 import { PAGE_SIZE } from '../tabs';
@@ -19,7 +20,12 @@ export const renderUsers = async (
   client: Client,
 ) => {
   const roles = parseRoles(state.roles);
-  const users = sortUsers(userStats(await listMemberMessageStats(guild), roles), state.userSort, state.descending);
+  const kinds = parseKinds(state.kinds);
+  const users = sortUsers(
+    userStats(ofKinds(await listMemberMessageStats(guild), kinds), roles),
+    state.userSort,
+    state.descending,
+  );
   const pages = pageCount(users.length, PAGE_SIZE);
   const page = clampPage(state.page, pages);
   const shown = pageItems(users, page, PAGE_SIZE);
@@ -58,10 +64,12 @@ export const renderUsers = async (
       selectRow(
         select(view.customId('roles'), S.stats.rolesPlaceholder)
           .setMinValues(1)
-          .setMaxValues(ROLES.length)
-          .addOptions(
-            ROLES.map((role) => ({ label: S.stats.roleLabels[role], value: role, default: roles.includes(role) })),
-          ),
+          // The tab has no row left for a dropdown of its own, so who is counted shares this one.
+          .setMaxValues(ROLES.length + KINDS.length)
+          .addOptions([
+            ...ROLES.map((role) => ({ label: S.stats.roleLabels[role], value: role, default: roles.includes(role) })),
+            ...KINDS.map((kind) => ({ label: S.stats.kindLabels[kind], value: kind, default: kinds.includes(kind) })),
+          ]),
       ),
       columnSelect(view.customId('user-columns'), USER_COLUMNS, columns),
     ],

@@ -41,7 +41,7 @@ const day = (ballots: NominationMark[], patch: Partial<Watched> = {}) =>
     published: null,
     ballots,
     whispers: [],
-    bots: { p1: { seat: 's1', number: 1, lead: true, heads: [] } },
+    bots: { p1: { participant: 'p1', seat: 's1', number: 1, lead: true, heads: [] } },
     ...patch,
   });
 

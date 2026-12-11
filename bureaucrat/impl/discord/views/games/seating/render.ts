@@ -11,6 +11,8 @@ import {
 import type { Character } from '../../../games/script/characters';
 import { seatPersona, seatCalled, seatCalledPlain } from '../../../games/hydra/rules';
 import type { Name } from '../../naming';
+import { isVirtual } from '../../../../../utilities/virtual';
+import { S } from '../../../../../strings';
 
 /** What drawing a role takes: the emotes in reach, and which team a role name is. */
 export type RoleLook = { emote: EmoteOf; teamOf: TeamOf };
@@ -32,10 +34,12 @@ export const TRAVELER_MARK = '✈';
 export const EMPTY_SEAT = 'Empty seat';
 
 /** What a seat is called, plain: the nickname, else the display name, else `Empty seat`. */
-export const seatName = (row: SquareRow, names: Record<string, string>): string =>
-  row.masked
-    ? (row.seat.nickname ?? seatPersona(row.seat.seat))
-    : seatCalledPlain(calledOf(row), (member) => names[String(member)] ?? String(member), EMPTY_SEAT);
+export const seatName = (row: SquareRow, names: Record<string, string>): string => {
+  if (row.masked) return `${row.seat.nickname ?? seatPersona(row.seat.seat)}${row.bot ? ` ${S.bots.mark}` : ''}`;
+  const called = seatCalledPlain(calledOf(row), (member) => names[String(member)] ?? String(member), EMPTY_SEAT);
+  // A bot alone in its seat is marked here; in a shared seat its name among the heads says enough to a Storyteller.
+  return row.member !== null && isVirtual(row.member) && (row.heads ?? []).length === 0 ? S.bots.plain(called) : called;
+};
 
 const calledOf = (row: SquareRow) => ({
   // Behind the mask a seat needs a name: its own, or its number until it is given one.
@@ -74,7 +78,7 @@ export const stateTag = (state: LifeState, emote: EmoteOf): string =>
 
 /** An empty seat has nobody to name; its nickname, if any, is what it is called. A hydra goes by its name, heads after. */
 export const who = (row: SquareRow, name: Name): string =>
-  seatCalled(calledOf(row), name, row.masked ? 'mask' : 'names', EMPTY_SEAT);
+  `${seatCalled(calledOf(row), name, row.masked ? 'mask' : 'names', EMPTY_SEAT)}${row.masked && row.bot ? ` ${S.bots.mark}` : ''}`;
 
 /** ` the <true> (as <apparent>)`, or nothing when no true role is set. */
 export const roleOf = (row: SquareRow, look: RoleLook): string => {

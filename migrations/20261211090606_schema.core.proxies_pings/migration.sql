@@ -1,0 +1,1 @@
+ALTER TABLE "core"."ProxiedMessage" ADD COLUMN "pings" integer[];

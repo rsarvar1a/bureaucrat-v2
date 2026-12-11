@@ -35,7 +35,9 @@ export const gameSorts = {
 } as const;
 export const userSorts = { messages: 'Total messages', perGame: 'Per game', perDay: 'Per day' } as const;
 export const roleLabels = { Player: 'Players', Storyteller: 'Storytellers', Kibitzer: 'Kibitzers' } as const;
-export const rolesPlaceholder = 'Roles to count';
+export const rolesPlaceholder = 'Roles and kinds to count';
+export const kindLabels = { human: 'Humans', bot: 'Bots' } as const;
+export const kindsPlaceholder = 'Humans, bots or both';
 export const stillReading = (games: number) => `\n-# ${games} are still being ingested.`;
 
 export const count = (n: number, noun: string) => `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`;

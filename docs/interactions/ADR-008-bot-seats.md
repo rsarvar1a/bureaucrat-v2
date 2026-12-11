@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-11). Slices 1 to 5 and 7 of the build order are built; the rest is design. The protocol a bot author writes
+Accepted (2026-12-11). Every slice of the build order is built, but for the wake ping of slice 8. The protocol a bot author writes
 against is `bot-interface.md`, beside this file.
 
 ## Context
@@ -95,12 +95,18 @@ game. There is no listing of games for bots and no signup endpoint.
 
 ### Disclosure
 
-`GameSettings.botDisclosure` is `shown` or `hidden`. Shown marks the seat as a bot wherever seats
-are drawn. Hidden draws it as any other seat. The Storytellers always know.
-
-A webhook message carries Discord's APP tag. Where people post as themselves, a bot seat is
-therefore recognisable whatever the setting says; `hidden` means something only where every seat
-speaks by webhook (hidden splits). The setting's description says so.
+- A bot is marked (🤖) wherever it is written by name: `namer`, `mentions` and a seat picker's
+  label all do it, so no view has to remember. There is no setting to take that mark off. A
+  webhook message carries Discord's APP tag, so where people post as themselves a bot seat is
+  recognisable whatever the bot says of it, and a setting that pretended otherwise would only
+  mislead the Storyteller who trusted it.
+- Where the game hides who is in a hydra, no seat's holder is named and every seat speaks by
+  webhook, so there a bot can pass unnoticed. `GameSettings.botsShown` (Configuration → Seating,
+  on by default) decides that one case: on, a masked seat a bot holds or shares still carries the
+  mark (`masker`'s second argument, read through `maskFor`); off, nothing tells the town.
+- The Storytellers and Kibitzers always know: they are shown names.
+- The interface says the same to a bot about the other seats (`seats[].bot`: true, false, or null
+  where the town is not told).
 
 ### The feed is a log, read by cursor
 
@@ -238,10 +244,18 @@ The interface may only call domain functions. Three things are not yet one:
 5. Whispers. Built over `proposeWhisper`, `answerInvitation`, `endFor` and the promotion pair,
    which now take a card target with no interaction. An invitation made or answered repaints
    nothing, so those two raise a label of their own for the feed (`feed/labels.ts`).
-6. Bots as heads: the den, the second voice.
+6. Bots as heads: the den, the second voice. Built along the way: a Storyteller adds a bot from a
+   seat's Heads pane like any Player, it reads the den and the seat's threads through its
+   membership rows, speaks to the town as the seat and among the heads as itself (`voiceOf`), and
+   is held by `hydraAuthority` as a person is. What a bot was last told is kept by its member id
+   (`bot:<member>` in `FeedMark`), because a change of lead moves it to another Participant row;
+   it reads that as `hydra.changed`. Where splits are hidden a bot's seat still gets its booths,
+   which nobody opens when it holds the seat alone: the booth's membership row is how the feed
+   knows the seat is in that whisper, and they cost threads against Discord's limit.
 7. Withdrawing, once `/signups withdraw` is a domain function. Built: `games/leave.ts`, which the
    command and the interface both call.
-8. The stats filter, disclosure, limits, and the wake ping if wanted.
+8. The stats filter, disclosure, limits, and the wake ping if wanted. Built, but for the wake ping,
+   which waits for a bot that wants one: `/stats` narrows to humans or bots (`stats/kinds.ts`).
 
 ## Open
 

@@ -1,6 +1,7 @@
 import type { Client } from 'discord.js';
 import { ApiError, json, type Route } from '../../engine/api/http';
 import { createLimiter } from '../../engine/api/limit';
+import { setBotAvatar } from '../../drizzle/bots';
 import { listOpenGamesOfMember } from '../../drizzle/feed';
 import { currentPhase } from '../../drizzle/game-phases';
 import { getGame } from '../../drizzle/games';
@@ -10,6 +11,7 @@ import { standingOfParticipant } from '../../drizzle/seat-heads';
 import { listSeating } from '../../drizzle/seating';
 import { listVotes } from '../../drizzle/votes';
 import { getWhisper, listWhisperMembers, type WhisperRow } from '../../drizzle/whispers';
+import { emojiOf } from '../discord/games/feed/emoji';
 import { feedHead, readFeed } from '../discord/games/feed/read';
 import { channelsOf, readerOf, type Reader } from '../discord/games/feed/reader';
 import { feedWaiters } from '../discord/games/feed/record';
@@ -27,6 +29,7 @@ import { whisperChanged } from '../discord/views/whispers/events';
 import { botOf } from './auth';
 import {
   answerBody,
+  avatarBody,
   feedQuery,
   isUuid,
   nominationBody,
@@ -188,6 +191,23 @@ const channelOf = async (whisper: WhisperRow): Promise<string | null> => {
 export const routes: Route<ApiContext>[] = [
   {
     method: 'GET',
+    pattern: '/v1/bot',
+    handler: async (request) => {
+      const bot = await enter(request);
+      return json({ name: bot.name, avatar: bot.avatar });
+    },
+  },
+  {
+    method: 'PUT',
+    pattern: '/v1/bot/avatar',
+    handler: async (request) => {
+      const bot = await enter(request);
+      const row = await setBotAvatar(bot.id, await avatarBody(request));
+      return json({ name: bot.name, avatar: row?.avatar ?? null });
+    },
+  },
+  {
+    method: 'GET',
     pattern: '/v1/games',
     handler: async (request) => {
       const bot = await enter(request);
@@ -213,6 +233,15 @@ export const routes: Route<ApiContext>[] = [
     handler: async (request, params, { client }) => {
       const reader = await readerIn(await enter(request), params['game']!);
       return json(await snapshotOf(client, reader, await feedHead(reader)));
+    },
+  },
+  {
+    method: 'GET',
+    pattern: '/v1/games/:game/emoji',
+    handler: async (request, params, { client }) => {
+      const reader = await readerIn(await enter(request), params['game']!);
+      const emoji = await emojiOf(client as Client<true>, reader.game.guild);
+      return json({ emoji: emoji.map(({ name, animated, url, from }) => ({ name, animated, url, from })) });
     },
   },
   {

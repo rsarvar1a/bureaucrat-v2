@@ -17,8 +17,7 @@ import { displayNames } from '../queue/members';
 import { publishedLine } from './seating/published-line';
 import { characterChoices } from './seating/roles';
 import { getScriptSummary } from '../../../../drizzle/scripts';
-import { showFor } from '../../games/hydra/rules';
-import { masker } from './hydra/mask';
+import { maskFor } from './hydra/mask';
 import { S } from '../../../../strings';
 
 type TownSquareState = Record<string, never>;
@@ -56,7 +55,7 @@ export default createView<TownSquareState>()({
       getOrCreateGameSettings(game.id),
       getScriptSummary(game.id),
     ]);
-    const hide = masker(showFor(settings.hydraSplits, false));
+    const hide = maskFor(settings);
     const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive)?.map(hide) ?? null;
     const name = await namer(client, game.guild, view.channel, seatMembers(rows ?? []));
     const look = roleLook(client, game.guild, characterChoices(script?.json));
@@ -111,7 +110,7 @@ export default createView<TownSquareState>()({
         getOrCreateGameSettings(game.id),
         getScriptSummary(game.id),
       ]);
-      const hide = masker(showFor(settings.hydraSplits, false));
+      const hide = maskFor(settings);
       const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive)?.map(hide) ?? null;
       if (!rows) {
         await interaction.editReply(S.errors.seatingUnpublished);

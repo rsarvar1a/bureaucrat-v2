@@ -1,5 +1,5 @@
 import type { Client } from 'discord.js';
-import type { SpawnTarget } from '../../../../engine/discord/views/lifecycle';
+import type { CardTarget } from './post';
 import { writable } from '../../../../engine/discord/views/threads';
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { getManagedThread, listManagedThreads } from '../../../../drizzle/managed-threads';
@@ -252,7 +252,7 @@ export type Asked =
  */
 export const askPromotion = async (
   client: Client,
-  target: SpawnTarget,
+  target: CardTarget,
   game: GameRow,
   whisper: WhisperRow,
   asker: ParticipantRow,

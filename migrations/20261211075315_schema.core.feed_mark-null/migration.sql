@@ -1,0 +1,1 @@
+ALTER TABLE "core"."FeedMark" ALTER COLUMN "value" DROP NOT NULL;

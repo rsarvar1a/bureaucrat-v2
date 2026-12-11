@@ -46,6 +46,11 @@ services:
       - OFFSITE_READERS=${OFFSITE_READERS:-}
       - OFFSITE_WRITERS=${OFFSITE_WRITERS:-}
       - DATABASE_POOL_SIZE=${DATABASE_POOL_SIZE:-}
+      # The bot interface (ADR-008). Blank is off. Never published on the host: a bot on this box
+      # reaches `bureaucrat:<port>` over the compose network, and the world comes in through the
+      # tunnel below.
+      - API_PORT=${API_PORT:-}
+    ports: !reset []
 
     # A bot that restarts always is a bot that can fill a disk with logs.
     logging: &logging
@@ -65,6 +70,24 @@ services:
     # `bureaucratctl psql` execs into the container and needs none of this.
     ports: !override
       - '127.0.0.1:15432:5432'
+    logging: *logging
+
+  # The bot interface's way out to the internet (`api.bureaucrat.app`), and the only one. The
+  # tunnel dials out to Cloudflare, so no port is opened on the host and the firewall is not
+  # involved; Cloudflare ends TLS and sends each request down it to `http://bureaucrat:<API_PORT>`,
+  # a mapping kept on the tunnel in Cloudflare's dashboard (Public Hostname), not here.
+  #
+  # Behind a profile, so the stack is the same two containers until `.env` holds a TUNNEL_TOKEN:
+  # `bureaucratctl` turns the profile on when it does.
+  cloudflared:
+    profiles: ['tunnel']
+    image: cloudflare/cloudflared:latest
+    command: ['tunnel', '--no-autoupdate', 'run']
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
+    depends_on:
+      - bureaucrat
+    restart: always
     logging: *logging
 
 volumes:

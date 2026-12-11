@@ -64,8 +64,12 @@ export default createView<PromoteCardState>()({
     if (outcome === 'promoted' || whisper.async) {
       return v2(linear(text(`${everyone}'s whisper is now async.`)).setAccentColor(accent.success));
     }
-    if (outcome !== null) {
-      return v2(linear(text(`${called(outcome.declined)} kept the whisper sync.`)).setAccentColor(accent.neutral));
+    // The card remembers who said no; an answer that came from a bot seat is found in the record instead.
+    const refuser =
+      outcome?.declined ??
+      (whisper.promoting ? undefined : members.find((m) => m.part.promote === false)?.participant.id);
+    if (refuser !== undefined) {
+      return v2(linear(text(`${called(refuser)} kept the whisper sync.`)).setAccentColor(accent.neutral));
     }
     if (whisper.state !== 'accepted' || !whisper.promoting) {
       return v2(

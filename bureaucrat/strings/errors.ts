@@ -262,7 +262,17 @@ export const recruitFailed = 'The recruitment could not be posted in the game ch
 export const gameSignupsClosed = (role: string) => `This game is not taking ${role} signups.`;
 export const gameTakesNoSignups = 'This game is not taking signups.';
 /** `/kibitz` and `/player`, the Storytellers' shortcuts into a game's membership. */
-export const cannotAddBot = 'A bot cannot join a game.';
+export const cannotAddBot =
+  'A Discord bot account cannot join a game. A bot that plays is registered in `/admin config` (Bots) and added from Signups → Members.';
+export const botNameRefused = (reason: 'empty' | 'too-long' | 'reserved' | 'markup') =>
+  ({
+    empty: 'A bot needs a name.',
+    'too-long': 'That name is too long.',
+    reserved: 'Discord will not let anything speak under a name with "discord" or "clyde" in it.',
+    markup: "A bot's name cannot contain `@ # : * _ ~ | < >`, a backtick or a line break.",
+  })[reason];
+export const botNameTaken = (name: string) => `This server already has a bot called **${name}**.`;
+export const botGone = 'That bot is no longer registered here.';
 export const memberAlreadyInGame = (who: string, role: string) => `${who} is already in the game as a ${role}.`;
 export const notRoleInGame = (who: string, role: string) => `${who} is not a ${role} in this game.`;
 

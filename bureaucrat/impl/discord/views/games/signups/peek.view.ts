@@ -11,6 +11,7 @@ import { inGuild } from '../../../guards';
 import { GameEvents } from '../events';
 import { ROLES } from './roles';
 import { getOrCreateGameSettings } from '../../../../../drizzle/game-settings';
+import { mentions } from '../../naming';
 import { S } from '../../../../../strings';
 
 type Empty = Record<string, never>;
@@ -47,16 +48,17 @@ export default createView<Empty>()({
       listFollows(game.id),
       getOrCreateGameSettings(game.id),
     ]);
+    const called = await mentions([...members, ...pending].map((x) => x.member));
     // Backpackers sit under the Player they follow or have asked to; one with no such Player keeps a line of their own.
     const hostOf = new Map(
       follows.map((f) => [f.follower, members.find((m) => m.id === f.target)?.member ?? null] as const),
     );
     const listed = new Set([...members, ...pending].filter((x) => x.role === 'Player').map((x) => x.member));
     const backpackersOf = (member: bigint) => [
-      ...members.filter((m) => m.role === 'Backpacker' && hostOf.get(m.id) === member).map((m) => `<@${m.member}>`),
+      ...members.filter((m) => m.role === 'Backpacker' && hostOf.get(m.id) === member).map((m) => called(m.member)),
       ...pending
         .filter((s) => s.role === 'Backpacker' && s.follows === member)
-        .map((s) => S.proxies.backpackPending(`<@${s.member}>`)),
+        .map((s) => S.proxies.backpackPending(called(s.member))),
     ];
     const under = (member: bigint) => {
       const backpackers = backpackersOf(member);
@@ -79,13 +81,13 @@ export default createView<Empty>()({
         .sort((a, b) => (seatOf.get(a.id) ?? Infinity) - (seatOf.get(b.id) ?? Infinity)),
       pending: pending
         .filter((s) => s.role === role && (role !== 'Backpacker' || s.follows === null || !listed.has(s.follows)))
-        .map((s) => `<@${s.member}>` + (role === 'Player' ? S.proxies.backpackedBy(backpackersOf(s.member)) : '')),
+        .map((s) => called(s.member) + (role === 'Player' ? S.proxies.backpackedBy(backpackersOf(s.member)) : '')),
     })).filter(({ members, pending }) => members.length > 0 || pending.length > 0);
 
     const sections = byRole.map(({ role, members, pending }) =>
       [
         `**${role}s**`,
-        ...members.flatMap((m, i) => [`${i + 1}. <@${m.member}>`, ...(role === 'Player' ? under(m.member) : [])]),
+        ...members.flatMap((m, i) => [`${i + 1}. ${called(m.member)}`, ...(role === 'Player' ? under(m.member) : [])]),
         ...(pending.length > 0 ? [S.games.pendingLine(pending)] : []),
       ].join('\n'),
     );

@@ -16,6 +16,7 @@ import {
   v2,
 } from '../../../../../engine/discord/elements';
 import { toast } from '../../../../../engine/discord/reply';
+import { getBot, listBots } from '../../../../../drizzle/bots';
 import { getGame } from '../../../../../drizzle/games';
 import { listFollows } from '../../../../../drizzle/follows';
 import { listParticipants } from '../../../../../drizzle/participants';
@@ -69,16 +70,19 @@ export default createView<MembersState>()({
     if (!game) return v2(linear(text('Game not found.')).setAccentColor(accent.danger));
 
     const role = roleOf(view);
-    const [members, seating, pending, follows] = await Promise.all([
+    const [members, seating, pending, follows, bots] = await Promise.all([
       listParticipants(game.id),
       listSeating(game.id),
       listSignups(game.id),
       listFollows(game.id),
+      listBots(game.guild),
     ]);
     // A hydra's other heads sit where its lead does.
     const seatOf = new Map(
       seating.flatMap((row) => [row.seat.player, ...row.heads.map((head) => head.id)].map((id) => [id, row.seat.seat])),
     );
+    // A bot does not ask to play: it is added here, and may leave again until it is seated.
+    const addable = bots.filter((bot) => !members.some((m) => m.member === bot.member)).slice(0, 25);
     const headIds = new Set(seating.flatMap((row) => row.heads.map((head) => head.id)));
     const hostOf = (m: (typeof members)[number]) => {
       const target = follows.find((f) => f.follower === m.id)?.target;
@@ -141,6 +145,15 @@ export default createView<MembersState>()({
         role === 'Backpacker'
           ? text(S.proxies.backpackAddNote)
           : userSelectRow(userSelect(view.customId('add'), `Add a ${role}`)),
+        ...(role === 'Player' && addable.length > 0
+          ? [
+              selectRow(
+                select(view.customId('add-bot'), S.bots.addPick).addOptions(
+                  addable.map((bot) => ({ label: bot.name, description: S.bots.addDescription, value: bot.id })),
+                ),
+              ),
+            ]
+          : []),
         ...(rows.length > 0
           ? [
               selectRow(
@@ -204,6 +217,29 @@ export default createView<MembersState>()({
         );
       }
 
+      return { action: 'render' };
+    },
+
+    'add-bot': async (interaction, ctx) => {
+      if (!interaction.isStringSelectMenu()) return;
+      await interaction.deferUpdate();
+
+      const game = await getGame(ctx.view.entityId!);
+      const bot = interaction.values[0] ? await getBot(interaction.values[0]) : undefined;
+      if (!game || !bot || bot.guild !== game.guild || bot.retiredAt !== null) {
+        await toast.followUp(interaction, S.errors.botGone, { accent: accent.warning });
+        return { action: 'render' };
+      }
+
+      const result = await addMember(interaction.client, game, bot.member, 'Player');
+      if (!result.ok) {
+        await toast.followUp(interaction, S.errors.memberAlreadyInGame(S.bots.named(bot.name), result.role), {
+          accent: accent.warning,
+        });
+        return { action: 'render' };
+      }
+
+      await ctx.notify(GameEvents.Changed);
       return { action: 'render' };
     },
 

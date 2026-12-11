@@ -20,7 +20,9 @@ import type { ManagedThread } from '../../../../schema/core/threads.sql';
 import { displayNames } from '../../views/queue/members';
 import { writable } from '../../../../engine/discord/views/threads';
 import { logger } from '../../../../utilities/logger';
+import { feedTouched } from '../feed/labels';
 import { joinThreads } from '../membership';
+import { publish } from '../publish';
 import { busyWhispering } from './restrict';
 import { hydraMembers, hydrasOf, participantCalledPlain } from '../hydra/names';
 import { ensureBooths, secludedOf } from './booths';
@@ -262,6 +264,7 @@ export const answerInvitation = async (
   if (!accepted) {
     await answerWhisper(whisper.id, participant.id, false);
     const declined = (await updateWhisper(whisper.id, { state: 'declined' })) ?? whisper;
+    await publish(client, [feedTouched(game.id)]);
     return { ok: true, outcome: 'declined', whisper: declined };
   }
 
@@ -280,9 +283,9 @@ export const answerInvitation = async (
   }
 
   await answerWhisper(whisper.id, participant.id, true);
-  if (!everyone) return { ok: true, outcome: 'waiting', whisper };
-
-  return { ok: true, outcome: 'opened', whisper: await openWhisper(client, game, whisper) };
+  const opened = everyone ? await openWhisper(client, game, whisper) : null;
+  await publish(client, [feedTouched(game.id)]);
+  return opened ? { ok: true, outcome: 'opened', whisper: opened } : { ok: true, outcome: 'waiting', whisper };
 };
 
 export const threadUrl = (guild: bigint, thread: bigint): string => `https://discord.com/channels/${guild}/${thread}`;

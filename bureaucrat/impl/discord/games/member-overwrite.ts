@@ -5,6 +5,7 @@ import { listParticipants } from '../../../drizzle/participants';
 import { standingOf } from '../../../drizzle/seat-heads';
 import type { Game } from '../../../schema/core/games.sql';
 import { logger } from '../../../utilities/logger';
+import { isVirtual } from '../../../utilities/virtual';
 import { recuses } from '../../acl/archetypes';
 import { actorOfMember, archetypesFor } from '../access';
 import { hydraModes, mutedInTown, speaksAsSeat } from './hydra/rules';
@@ -30,7 +31,7 @@ export const syncMemberOverwrite = async (client: Client, game: GameRow, member:
 
 /** `syncMemberOverwrite` for a caller that retries and reports: a refusal is thrown. */
 export const applyMemberOverwrite = async (client: Client, game: GameRow, member: bigint): Promise<void> => {
-  if (game.channel === 0n) return;
+  if (game.channel === 0n || isVirtual(member)) return;
 
   const channel = await client.channels.fetch(String(game.channel));
   if (!channel || channel.isDMBased() || channel.isThread()) return;

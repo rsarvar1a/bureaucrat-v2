@@ -44,7 +44,7 @@ export const nominate = async (
   actorMember: bigint,
   target: string,
   accusation: string,
-  interaction: Interaction,
+  interaction: Interaction | null,
 ): Promise<NominateResult> => {
   if (await barredHead(game.id, actorMember)) return { ok: false, reason: 'notLead' };
   const participant = await getPrincipalByMember(game.id, actorMember);
@@ -58,6 +58,7 @@ export const nominate = async (
  * its whole ballot, and given a card beside the day card. The database has
  * the last word on the once-a-day rules, so two at once cannot both land.
  * The seat is a parameter so a Storyteller may nominate on a player's behalf.
+ * With no interaction (a bot seat's nomination) the card is posted by the client.
  */
 export const nominateFor = async (
   client: Client,
@@ -66,7 +67,7 @@ export const nominateFor = async (
   plaintiffSeat: string,
   target: string,
   accusation: string,
-  interaction: Interaction,
+  interaction: Interaction | null,
 ): Promise<NominateResult> => {
   if (!isOpen(phase)) return { ok: false, reason: 'closed' };
 
@@ -124,11 +125,10 @@ export const nominateFor = async (
   const channel = fromCard && 'send' in fromCard ? fromCard : (await nominationChannel(client, game))?.channel;
   if (!channel) return { ok: false, reason: 'noChannel' };
 
-  await spawnByRoute(
-    NOMINATION_CARD,
-    { interaction, channel },
-    { entityId: nomination.id, ids: { gnomination: nomination.id, gnomday: phase.id, gconfig: game.id } },
-  );
+  await spawnByRoute(NOMINATION_CARD, interaction ? { interaction, channel } : { client, channel }, {
+    entityId: nomination.id,
+    ids: { gnomination: nomination.id, gnomday: phase.id, gconfig: game.id },
+  });
   await publish(client, [dayChanged(phase.id)]);
   if (defendant?.seat.player) {
     await tellHydras(client, game, [defendant.seat.player], S.proxies.hydraNominated);

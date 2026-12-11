@@ -76,7 +76,9 @@ interpolated from the host's `.env` at `up` time (`.env` never enters the image)
 at `/root/bureaucrat-v2`; `ctl/bureaucratctl` is the only way the stack is invoked (`up`/`down`
 from the systemd unit it installs from `ctl/bureaucrat.service`, `deploy` for a release, which
 waits for the bot's "Logged in as" line). A barebones `.env` is `ctl/env.example`: the token, the
-client id and the Postgres credentials.
+client id and the Postgres credentials. With `API_PORT` and a `TUNNEL_TOKEN` there too, the stack also
+runs `cloudflared` (the overlay's `tunnel` profile, which `bureaucratctl` turns on), and the bot
+interface is served at `api.bureaucrat.app` through a Cloudflare Tunnel; no port is published.
 
 The offsite archive (`/game offsite`) copies an ended game into another server the bot is also in.
 `/archives offsite manage` maps each on-server archive family (a category chain: `Archives 1…N`, a
@@ -246,6 +248,26 @@ a win rate over fewer games is padded up to, half of the missing games won and h
   at least one (`speaksAsSeat`), so ask that, or `hydraOf`, never `heads.length`. `!12` and `!st` in
   relayed text are pings (`withPings`, `tellPinged`). Hydra settings live in Configuration → Hydras
   (`ghydraconfig`).
+- **Bot seats**: a seat may be played by a program with no Discord account (ADR-008; the protocol,
+  and which of it is built, is `docs/interactions/bot-interface.md`). A Manager registers a `Bot`
+  in `/admin config` (Bots), whose token is shown once and stored as a hash
+  (`impl/bots/tokens.ts`); a Storyteller adds it as a Player from Signups → Members, and a bot never
+  applies. It is an ordinary `Participant` whose `member` is a synthetic id below 2^22: ask
+  `isVirtual` (`utilities/virtual.ts`) before a member id goes to Discord (a fetch, a thread add, a
+  role, an overwrite, a ping), keep the row, and write the bot by name (`namer`, `mentions`,
+  `displayNames`), never as `<@id>`. A game with a bot in it has a feed (`games/feed/`, `FeedEvent`):
+  what is typed is recorded by the message handlers after the relay has run, and game events are
+  derived by `reconcile`, which compares the record with what the bots were last told (`FeedMark`)
+  whenever a label of the game is raised (`tapContexts`). So a change a bot should hear of must
+  raise a label and be something `marks.ts` watches; nothing calls the feed directly. Who reads a
+  row is decided at read time (`reader.ts`: the game channel, public threads, the seat's own thread
+  rows, never a booth), and the author of relayed text is its seat, never `ProxiedMessage.author`
+  (`present.ts`). The interface is `Bun.serve` in the bot's process (`impl/api/`, router and
+  long-poll waiters in `engine/api/`), on only when `API_PORT` is set and published nowhere; a
+  route is a function from `Request` to `Response`, so tests call the router and open no socket.
+  A bot acts through the functions a person's press reaches (`feed/speak.ts` over `speakAs`,
+  `nominate`, `castVote` and `argue` in `nominations/ballot.ts`, the whisper functions), so a rule
+  added for one binds the other; a route only checks shape and turns a typed refusal into a code.
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
   more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to
   `addMember`/`removeMember`. Every thread join or leave goes through `games/membership.ts`, which does the

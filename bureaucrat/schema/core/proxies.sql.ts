@@ -25,9 +25,11 @@ export const ProxiedMessage = core.table(
     /** Where it was said, and the message that says it. */
     channel: snowflake().notNull(),
     message: snowflake(),
+    /** A bot's own key for the request (`via` `api`), so one sent twice is said once. */
+    key: text(),
     ...timestamps(),
   },
-  (table) => [unique().on(table.source), unique().on(table.message)],
+  (table) => [unique().on(table.source), unique().on(table.message), unique().on(table.author, table.key)],
 );
 
 /**

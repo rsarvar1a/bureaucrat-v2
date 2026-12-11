@@ -3,6 +3,7 @@ import type { Message, PartialMessage } from 'discord.js';
 import { db } from '../../../utilities/db';
 import { View } from '../../../schema/abc/views.sql';
 import { logger } from '../../../utilities/logger';
+import { recordDeleted } from '../games/feed/text';
 import { onDeleted } from '../games/hydra/listen';
 
 /**
@@ -35,4 +36,5 @@ export default async function onMessageDelete(message: Message | PartialMessage)
   await onDeleted(message.client, message).catch((error: unknown) =>
     logger.warn({ message: `Could not follow the deletion of message ${message.id}.`, error }),
   );
+  await recordDeleted(message);
 }

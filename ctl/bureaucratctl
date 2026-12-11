@@ -47,8 +47,6 @@ say() { printf '==> %s\n' "$*"; }
 
 cd "$ROOT"
 
-compose() { docker compose -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
-
 # Reads one value out of `.env` the way compose interpolates it: the last
 # assignment wins and one layer of surrounding quotes comes off.
 #
@@ -69,6 +67,15 @@ env_value() {
   printf '%s' "$line"
 }
 
+# The tunnel that publishes the bot interface runs only when `.env` holds its
+# token (the `tunnel` profile of the prod overlay). Decided here, on every
+# call, so `down` and `ps` see the same stack `up` started.
+compose() {
+  local profiles=()
+  [[ -z "$(env_value TUNNEL_TOKEN 2>/dev/null || true)" ]] || profiles=(--profile tunnel)
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml "${profiles[@]}" "$@"
+}
+
 check_env() {
   [[ -f .env ]] || die "no .env in $ROOT; copy ctl/env.example to .env and fill it in"
 
@@ -78,6 +85,11 @@ check_env() {
   done
 
   (( ${#missing[@]} == 0 )) || die ".env is missing ${missing[*]} (see ctl/env.example)"
+
+  # A tunnel with nothing listening behind it answers every request with a 502.
+  if [[ -n "$(env_value TUNNEL_TOKEN || true)" && -z "$(env_value API_PORT || true)" ]]; then
+    die '.env sets TUNNEL_TOKEN but not API_PORT: the tunnel would have nothing to reach'
+  fi
 }
 
 need_root() { [[ "$(id -u)" == 0 ]] || die "$1 needs root (it writes $UNIT_FILE)"; }
@@ -238,7 +250,7 @@ cmd_logs() { compose logs -f --tail "${1:-100}" bureaucrat; }
 cmd_env() {
   [[ -f .env ]] || die "no .env in $ROOT; copy ctl/env.example to .env and fill it in"
   local key
-  for key in "${REQUIRED[@]}" POSTGRES_HOST POSTGRES_PORT DISCORD_GUILD_ID LOG_LEVEL TEMPORARY_VIEW_TIMEOUT_MS OFFSITE_READERS OFFSITE_WRITERS OFFSITE_CONCURRENCY DATABASE_POOL_SIZE; do
+  for key in "${REQUIRED[@]}" POSTGRES_HOST POSTGRES_PORT DISCORD_GUILD_ID LOG_LEVEL TEMPORARY_VIEW_TIMEOUT_MS OFFSITE_READERS OFFSITE_WRITERS OFFSITE_CONCURRENCY DATABASE_POOL_SIZE API_PORT TUNNEL_TOKEN; do
     if [[ -n "$(env_value "$key" || true)" ]]; then printf '  %-28s set\n' "$key"; else printf '  %-28s -\n' "$key"; fi
   done
   check_env

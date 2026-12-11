@@ -11,6 +11,8 @@ declare global {
       OFFSITE_READERS?: string;
       OFFSITE_WRITERS?: string;
       LOG_LEVEL?: string;
+      /** The bot interface (ADR-008) listens here; unset, it is off. */
+      API_PORT?: string;
     }
   }
 }

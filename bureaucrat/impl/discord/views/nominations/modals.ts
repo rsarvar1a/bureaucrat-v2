@@ -5,15 +5,15 @@ import type { ModalSubmitInteraction } from 'discord.js';
 import type { ViewContext, ViewInteraction } from '../../../../engine/discord/views/types';
 import { getPhase } from '../../../../drizzle/game-phases';
 import { getGame } from '../../../../drizzle/games';
-import { getNomination, updateNomination, type NominationRow } from '../../../../drizzle/nominations';
+import { updateNomination, type NominationRow } from '../../../../drizzle/nominations';
 import { getPrincipalByMember } from '../../../../drizzle/seat-heads';
-import { listVotes, setVoteText, type BallotEntry } from '../../../../drizzle/votes';
+import { listVotes, type BallotEntry } from '../../../../drizzle/votes';
 import { actorOf } from '../../access';
 import { nominate, nominateFor } from '../../games/nominations/nominate';
 import { isStorytellerOf } from '../../guards/game';
 import { votingLive } from '../../games/nominations/open';
 import { publish } from '../../games/nominations/publish';
-import { mayVote } from '../../games/nominations/rules';
+import { argue, castVote, loadNomination, type Found } from '../../games/nominations/ballot';
 import { nominationChanged } from './events';
 import { barredHead } from '../../games/hydra/principal';
 import { S } from '../../../../strings';
@@ -31,14 +31,7 @@ export type ConsoleState = {
   'confirming:close'?: boolean;
 };
 
-/** The nomination with its game and day, or nothing when any of them is gone. */
-export const loadNomination = async (nominationId: string | null | undefined) => {
-  const nomination = nominationId ? await getNomination(nominationId) : undefined;
-  const [game, phase] = nomination
-    ? await Promise.all([getGame(nomination.game), getPhase(nomination.phase)])
-    : [undefined, undefined];
-  return nomination && game && phase ? { nomination, game, phase } : null;
-};
+export { loadNomination };
 
 /** The actor's ballot line in a nomination, if they hold a seat in its game. */
 export const seatOf = async (interaction: ViewInteraction, nomination: NominationRow) => {
@@ -68,25 +61,21 @@ export const recordVote = async (
   return writeVote(values, interaction, found, mine);
 };
 
-/** Writes a ballot line, whoever is holding the pen: the rules are the seat's, not the writer's. */
+const VOTE_REFUSED = {
+  closed: S.errors.votingClosed,
+  locked: S.errors.voteLocked,
+  spent: S.errors.noGhostVote,
+} as const;
+
+/** Writes a ballot line for whoever is holding the pen, and says why not in their words. */
 export const writeVote = async (
   values: { public: string; private: string },
   interaction: ViewInteraction,
-  found: NonNullable<Awaited<ReturnType<typeof loadNomination>>>,
+  found: Found,
   line: BallotEntry,
 ): Promise<string | null> => {
-  if (!(await votingLive(found.game, found.phase))) return S.errors.votingClosed;
-  if (line.vote.locked) return S.errors.voteLocked;
-  if (!mayVote(found.nomination.kind, line.vote.state)) return S.errors.noGhostVote;
-
-  const row = await setVoteText(line.vote.id, {
-    public: values.public.trim() || null,
-    private: values.private.trim() || null,
-  });
-  if (!row) return S.errors.voteLocked;
-
-  await publish(interaction.client, [nominationChanged(found.nomination.id)]);
-  return null;
+  const refusal = await castVote(interaction.client, found, line, values);
+  return refusal ? VOTE_REFUSED[refusal] : null;
 };
 
 const PUBLIC = field.paragraph('Public vote', { required: false, maxLength: 150 });
@@ -217,19 +206,8 @@ const submitVote = async (
   if (!mine) return noSeatReason(interaction, found.nomination);
   if (!(await votingLive(found.game, found.phase))) return S.errors.votingClosed;
 
-  const patch: { accusation?: string | null; defense?: string | null } = {};
-  if (values.accusation !== undefined && mine.seat.id === found.nomination.plaintiff) {
-    const locked = (await listVotes(found.nomination.id)).some((v) => v.vote.locked);
-    if (!locked) patch.accusation = values.accusation.trim() || null;
-  }
-  if (values.defense !== undefined && mine.seat.id === found.nomination.defendant) {
-    patch.defense = values.defense.trim() || null;
-  }
-  if (Object.keys(patch).length > 0) {
-    await updateNomination(found.nomination.id, patch);
-    await publish(interaction.client, [nominationChanged(found.nomination.id)]);
-  }
-
+  // The texts are saved whatever becomes of the vote, and one that is not this seat's to write is passed over.
+  await argue(interaction.client, found, mine.seat.id, { accusation: values.accusation, defense: values.defense });
   return writeVote(values, interaction, found, mine);
 };
 

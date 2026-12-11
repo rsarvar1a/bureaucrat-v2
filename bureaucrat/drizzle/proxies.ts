@@ -6,7 +6,7 @@ import { Seating } from '../schema/core/seating.sql';
 export type ProxiedRow = typeof ProxiedMessage.$inferSelect;
 export type MouthpieceRow = typeof Mouthpiece.$inferSelect;
 
-/** Undefined when `source` has a row already: that message is being, or has been, said. */
+/** Undefined when `source`, or the author's `key`, has a row already: that message is being, or has been, said. */
 export const insertProxied = async (row: typeof ProxiedMessage.$inferInsert): Promise<ProxiedRow | undefined> => {
   const [inserted] = await db.insert(ProxiedMessage).values(row).onConflictDoNothing().returning();
   return inserted;
@@ -22,6 +22,14 @@ export const deleteProxied = async (id: string) => {
 
 export const getProxiedBySource = async (source: bigint) => {
   const [row] = await db.select().from(ProxiedMessage).where(eq(ProxiedMessage.source, source));
+  return row;
+};
+
+export const getProxiedByKey = async (author: bigint, key: string) => {
+  const [row] = await db
+    .select()
+    .from(ProxiedMessage)
+    .where(and(eq(ProxiedMessage.author, author), eq(ProxiedMessage.key, key)));
   return row;
 };
 

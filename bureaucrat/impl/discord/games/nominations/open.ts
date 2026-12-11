@@ -93,6 +93,8 @@ export const openNominations = async (
   }
 
   await announceOpen(client, game, where.channel.id);
+  // Nothing was subscribed to the day before its card: said for whatever follows the game without one.
+  await publish(client, [dayChanged(phase.id)]);
   return { outcome: 'opened', fellBack: where.fellBack };
 };
 

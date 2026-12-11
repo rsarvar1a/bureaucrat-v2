@@ -10,6 +10,7 @@ import {
 import { listFollowersOf } from '../../../drizzle/follows';
 import { listHeadsLedBy } from '../../../drizzle/seat-heads';
 import { logger } from '../../../utilities/logger';
+import { isVirtual } from '../../../utilities/virtual';
 import type { Participant } from '../../../schema/core/people.sql';
 import type { ManagedThread } from '../../../schema/core/threads.sql';
 
@@ -74,7 +75,8 @@ const joinAlone = async (
 ): Promise<JoinOutcome> => {
   const outcome: JoinOutcome = { joined: 0, failed: [] };
 
-  for (const row of threads) {
+  // A bot is in a thread by its row alone: the row is what its feed reads.
+  for (const row of isVirtual(participant.member) ? [] : threads) {
     try {
       const thread = await threadOf(client, row);
       if (!thread) throw new Error('thread not found');
@@ -99,6 +101,7 @@ const joinAlone = async (
  * for; the thread's own membership is the record.
  */
 export const admitGuest = async (client: Client, row: ManagedThreadRow, member: bigint): Promise<boolean> => {
+  if (isVirtual(member)) return true;
   try {
     const thread = await threadOf(client, row);
     if (!thread) return false;
@@ -112,6 +115,7 @@ export const admitGuest = async (client: Client, row: ManagedThreadRow, member: 
 
 /** The counterpart of `admitGuest`: Discord only, no row to delete. */
 export const expelGuest = async (client: Client, row: ManagedThreadRow, member: bigint): Promise<boolean> => {
+  if (isVirtual(member)) return true;
   try {
     const thread = await threadOf(client, row);
     if (!thread) return false;
@@ -154,7 +158,7 @@ export const leaveThreads = async (
 };
 
 const leaveAlone = async (client: Client, participant: ParticipantRow, threads: ManagedThreadRow[]): Promise<void> => {
-  for (const row of threads) {
+  for (const row of isVirtual(participant.member) ? [] : threads) {
     try {
       const thread = await threadOf(client, row);
       await thread?.members.remove(String(participant.member));

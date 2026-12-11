@@ -8,6 +8,7 @@ import { getSeat } from '../../../../drizzle/seating';
 import { isStorytellerOf } from '../../guards/game';
 import { HYDRA } from '../../games/hydra/rules';
 import { gameHere } from '../signups/here';
+import { mentions } from '../../views/naming';
 import { S } from '../../../../strings';
 
 /** `/hydra who`: which head wrote something a hydra said. The Storytellers' and Kibitzers' to ask; the town's never. */
@@ -34,7 +35,8 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
     }
 
     const seat = row.seat ? await getSeat(row.seat) : undefined;
-    await toast.ephemeral(interaction, S.proxies.hydraWho(`<@${row.author}>`, `**${seat?.nickname ?? HYDRA}**`), {
+    const author = (await mentions([row.author]))(row.author);
+    await toast.ephemeral(interaction, S.proxies.hydraWho(author, `**${seat?.nickname ?? HYDRA}**`), {
       accent: accent.neutral,
     });
   });

@@ -6,6 +6,8 @@ import { startOffsiteEngine } from '../games/offsite/engine';
 import { restoreChannelOverwrites } from '../games/roles';
 import { settleRunningGames } from '../games/phase-move/move';
 import { catchUpHydras } from '../games/hydra/catch-up';
+import { startFeed } from '../games/feed/reconcile';
+import { startApi } from '../../api/server';
 
 export default async function onClientReady(client: Client) {
   logger.info({ message: `Logged in as ${client.user?.tag}!` });
@@ -26,6 +28,10 @@ export default async function onClientReady(client: Client) {
   // Exports with work left are rows too; an archive interrupted by a restart carries on.
   startOffsiteEngine(client);
   logger.info({ message: 'Offsite engine started.' });
+
+  // What bot seats read, and the interface they read it through (off unless API_PORT is set).
+  startFeed(client);
+  startApi(client);
 
   // In the background: a running game's roles get whatever channel grants were added since it began.
   // Then a phase change a restart cut short is finished from the record.

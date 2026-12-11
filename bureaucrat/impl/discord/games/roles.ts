@@ -3,6 +3,7 @@ import { deleteGameRole, insertGameRole, listGameRoles } from '../../../drizzle/
 import { listParticipants } from '../../../drizzle/participants';
 import { listRunningGames } from '../../../drizzle/games';
 import { logger } from '../../../utilities/logger';
+import { isVirtual } from '../../../utilities/virtual';
 import type { Game } from '../../../schema/core/games.sql';
 import type { ParticipantRow } from './membership';
 import { syncPlayerOverwrites } from './member-overwrite';
@@ -90,6 +91,7 @@ const setRole = async (
   holds: boolean,
   roles?: TrackedRoles,
 ): Promise<void> => {
+  if (isVirtual(participant.member)) return;
   const roleId = (roles ?? (await trackedRoles(game.id)))[participant.role];
   if (!roleId) return;
 

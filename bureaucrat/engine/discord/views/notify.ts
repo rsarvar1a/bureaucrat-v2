@@ -19,6 +19,19 @@ export const resolveEventTemplate = (template: string, ids: Record<string, strin
   });
 };
 
+type Tap = (contextLabels: string[]) => void;
+const taps: Tap[] = [];
+
+/**
+ * Hears every label raised, whoever raises it and whether or not any view is
+ * subscribed. For what follows a game without being a message in Discord: a
+ * view is told through its subscription, and this is the only other way in.
+ * A tap must not throw or wait; it starts its own work.
+ */
+export const tapContexts = (tap: Tap): void => {
+  taps.push(tap);
+};
+
 type NotifyOptions = {
   excludeViewId?: string;
 };
@@ -36,6 +49,7 @@ export const notifyContexts = async (
   options: NotifyOptions = {},
 ): Promise<void> => {
   if (contextLabels.length === 0) return;
+  for (const tap of taps) tap(contextLabels);
 
   logger.debug({ message: `Processing ${contextLabels.length} context event(s).`, contextLabels });
 

@@ -26,7 +26,7 @@ export const HydraVoice = core.enum('HydraVoice', ['separable', 'conjoined']);
 export const HydraRelay = core.enum('HydraRelay', ['in-place', 'den']);
 
 /** `booth` is a hydra's side of a whisper whose two sides may not see each other's members (`whispers/booths.ts`). */
-export const ProxyVia = core.enum('ProxyVia', ['say', 'in-place', 'den', 'booth']);
+export const ProxyVia = core.enum('ProxyVia', ['say', 'in-place', 'den', 'booth', 'api']);
 
 /** Who may act for a hydra's seat (nominate, vote, whisper): any of its heads, or its lead alone. */
 export const HydraAuthority = core.enum('HydraAuthority', ['any', 'lead']);

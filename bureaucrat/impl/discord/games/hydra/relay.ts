@@ -24,6 +24,7 @@ import {
 } from '../../../../drizzle/proxies';
 import { standingOf, type Standing } from '../../../../drizzle/seat-heads';
 import { listSeating } from '../../../../drizzle/seating';
+import { isVirtual } from '../../../../utilities/virtual';
 import { S } from '../../../../strings';
 import { displayNames } from '../../views/queue/members';
 import { denOf } from './speak';
@@ -159,7 +160,9 @@ export const withPings = async (
     if (speaksAsSeat(row.heads.length > 0, settings.hydraSplits)) {
       return `**${row.seat.nickname ?? seatPersona(row.seat.seat)}**`;
     }
-    return mention ? `<@${row.member}>` : `**${names[String(row.member)] ?? seatPersona(row.seat.seat)}**`;
+    return mention && !isVirtual(row.member)
+      ? `<@${row.member}>`
+      : `**${names[String(row.member)] ?? seatPersona(row.seat.seat)}**`;
   };
 
   // The Storytellers are in every thread a seat speaks in, so their mention brings nobody new there.
@@ -205,7 +208,9 @@ export const tellPinged = async (
         booth && copy
           ? messageLink(game.guild, booth.thread, copy.message)
           : messageLink(game.guild, destination, message);
-      const heads = [row.member!, ...row.heads.map((head) => head.member)];
+      // A bot head hears of it through its feed, not a mention.
+      const heads = [row.member!, ...row.heads.map((head) => head.member)].filter((member) => !isVirtual(member));
+      if (heads.length === 0) continue;
       const den = await denOf(client, row.seat.player!);
       if (!den?.isSendable()) continue;
       await den.send({
@@ -237,7 +242,8 @@ export type SpeakResult = { ok: true; message: Message } | { ok: false; reason: 
  * Says something as a hydra in the game channel or one of its threads. The
  * record comes first, keyed on the head's own message when there is one, so
  * the same message is never said twice; a file Discord will not take again is
- * left out with a note rather than lose the words.
+ * left out with a note rather than lose the words. A bot seat gives a `key`
+ * of its own for the same purpose, and may give the name to speak under.
  */
 export const speakAs = async (
   client: Client,
@@ -248,6 +254,7 @@ export const speakAs = async (
   spoken: Spoken,
   via: Via,
   source?: { message: bigint; channel: bigint },
+  options: { key?: string; username?: string } = {},
 ): Promise<SpeakResult> => {
   const files = spoken.files ?? [];
   if (spoken.content.trim() === '' && files.length === 0) return { ok: false, reason: 'empty' };
@@ -260,6 +267,7 @@ export const speakAs = async (
     source: source?.message ?? null,
     sourceChannel: source?.channel ?? null,
     channel: destination,
+    key: options.key ?? null,
   });
   if (!row) return { ok: false, reason: 'duplicate' };
 
@@ -270,7 +278,7 @@ export const speakAs = async (
     const pinging = await withPings(client, game, spoken.content, destination);
     const chunks = relayChunks(pinging.content, quote);
     const avatar = await avatarOf(client, seat);
-    const username = seat.nickname ?? HYDRA;
+    const username = options.username ?? seat.nickname ?? HYDRA;
 
     let last: Message | null = null;
     for (const [i, content] of chunks.entries()) {

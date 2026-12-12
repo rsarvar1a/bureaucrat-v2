@@ -1,4 +1,4 @@
-import { REST, Routes, SlashCommandBuilder } from 'discord.js';
+import { REST, Routes, type ContextMenuCommandBuilder, type SlashCommandBuilder } from 'discord.js';
 import { logger } from '../../../../utilities/logger';
 
 /**
@@ -22,7 +22,10 @@ export const commandScope = (): string | undefined => process.env.DISCORD_GUILD_
  * When `guildId` is `true`, the `DISCORD_GUILD_ID` env var is used.
  * When omitted, commands are synced globally.
  */
-export const syncCommands = async (commands: SlashCommandBuilder[], guildId?: string | true) => {
+export const syncCommands = async (
+  commands: (SlashCommandBuilder | ContextMenuCommandBuilder)[],
+  guildId?: string | true,
+) => {
   const resolvedGuild = typeof guildId === 'string' ? guildId : guildId ? process.env.DISCORD_GUILD_ID : undefined;
 
   if (guildId === true && !resolvedGuild) {

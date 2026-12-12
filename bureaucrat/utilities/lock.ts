@@ -18,3 +18,14 @@ export const withLock = async <T>(key: string, fn: () => Promise<T>): Promise<T>
     if (tails.get(key) === tail) tails.delete(key);
   }
 };
+
+/**
+ * Runs `fn` holding every key at once. The keys are taken in one fixed order,
+ * so two callers wanting overlapping sets can never each hold what the other
+ * waits for.
+ */
+export const withLocks = async <T>(keys: string[], fn: () => Promise<T>): Promise<T> => {
+  const [first, ...rest] = [...new Set(keys)].sort();
+  if (first === undefined) return fn();
+  return withLock(first, () => withLocks(rest, fn));
+};

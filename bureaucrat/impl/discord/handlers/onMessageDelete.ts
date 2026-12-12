@@ -5,6 +5,7 @@ import { View } from '../../../schema/abc/views.sql';
 import { logger } from '../../../utilities/logger';
 import { recordDeleted } from '../games/feed/text';
 import { onDeleted } from '../games/hydra/listen';
+import { onAnnotationDeleted } from '../games/topics/annotate';
 
 /**
  * Drops view rows whose message was deleted.
@@ -37,4 +38,5 @@ export default async function onMessageDelete(message: Message | PartialMessage)
     logger.warn({ message: `Could not follow the deletion of message ${message.id}.`, error }),
   );
   await recordDeleted(message);
+  await onAnnotationDeleted(message);
 }

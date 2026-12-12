@@ -276,6 +276,23 @@ both (`games/stats/kinds.ts`, by `isVirtual`).
   a foreign custom emoji seen in a game with a feed into the application's set through
   `hydra/borrowed-emoji.ts` (`BorrowedEmoji.name` is what a bot writes it by), so a rule
   added for one binds the other; a route only checks shape and turns a typed refusal into a code.
+- **Topics**: commentary on a game that has ended (`games/topics/`, `Topic`, `Annotation`,
+  `AnnotationCitation`). `/topics new brief:` works in an ended game's channel, in a copy of one
+  off-server, or in a thread of either (`archivedGameAt`); it opens a public thread there with the
+  topic's card (`topic` view) as its first message, where anyone sets the scope (kind, when, what
+  it covers; left null where unsaid, for whoever reads the record to fill in). Talk in the thread
+  is not kept. An annotation is a message there that begins `@Bureaucrat annotate` (`annotationOf`
+  in `rules.ts`, pure): it cites the forward it replies to, the forwards its author sent in just
+  before it, and any message links in it; a reply to another annotation is a part of that one
+  (`partOf`). Add to Topic, the bot's one message context menu (`menus/`, `registry/menus.ts`,
+  published with the slash commands), does the same from any message of the game. A citation
+  keeps both the message pointed at and the message of the game it stands for (`originalOf`: in a
+  copy, through `ExportMessage.copiedTo`). Edits and deletions follow through the message
+  handlers; a deleted annotation keeps its row. A topic's thread is not part of its game: the
+  offsite reader leaves it out (`listTopicThreads`). The bot only records; `librarian/` reads the
+  tables from a pull. `/topics manage` (a Manager's, `topicsconfig`) keeps opening a topic, setting its
+  scope and annotating to `GuildSettings.annotatorRoles`, per server, so the archive server has its
+  own list; none set, anyone who can see the archive may (`annotates`, `mayAnnotate`).
 - **Membership**: game members are `Participant` rows and signups are pending requests, nothing
   more (ADR-005). `/kibitz add|remove` and `/player add|remove` are a Storyteller's shortcuts to
   `addMember`/`removeMember`. Every thread join or leave goes through `games/membership.ts`, which does the

@@ -53,3 +53,9 @@ export const ThreadType = core.enum('ThreadType', [
   'den',
   'town',
 ]);
+
+/** How an annotation was made: a message in the topic's thread, or Add to Topic on a message of the game. */
+export const AnnotationVia = core.enum('AnnotationVia', ['message', 'menu']);
+
+/** How an annotation points at a message of the game. */
+export const CitationHow = core.enum('CitationHow', ['forward', 'link', 'reply', 'menu']);

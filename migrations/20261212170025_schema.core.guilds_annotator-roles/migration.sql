@@ -1,0 +1,1 @@
+ALTER TABLE "core"."GuildSettings" ADD COLUMN "annotatorRoles" bigint[] DEFAULT '{}'::bigint[] NOT NULL;

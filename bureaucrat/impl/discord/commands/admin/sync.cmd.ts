@@ -24,7 +24,8 @@ export default new Superbuilder(new SlashCommandSubcommandBuilder())
 
     try {
       const { commands } = await registry();
-      await syncCommands(commands, guildId);
+      const { menus } = await import('../../registry/menus');
+      await syncCommands([...commands, ...menus], guildId);
       await interaction.editReply(`Synced ${commands.length} command(s) to guild \`${guildId}\`.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

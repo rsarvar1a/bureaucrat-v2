@@ -45,6 +45,7 @@ import * as queues from './queues';
 import * as rating from './rating';
 import * as reveal from './reveal';
 import * as stats from './stats';
+import * as topics from './topics';
 import * as whispers from './whispers';
 
 /**
@@ -68,5 +69,6 @@ export const S = {
   rating,
   reveal,
   stats,
+  topics,
   whispers,
 } as const;

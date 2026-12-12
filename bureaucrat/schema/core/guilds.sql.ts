@@ -23,6 +23,8 @@ export const GuildSettings = core.table(
     storytellerRoles: snowflake().array().notNull().default([]),
     /** When any is set, one is needed to sign up as a Player or Kibitzer. */
     playerRoles: snowflake().array().notNull().default([]),
+    /** When any is set, one is needed to open a topic on an ended game, set its scope or annotate in it. */
+    annotatorRoles: snowflake().array().notNull().default([]),
     /** What `/recruit` pings for a game still taking signups; none set, recruitment is off. */
     recruitRoles: snowflake().array().notNull().default([]),
     /** Hours a game waits between recruitments. */

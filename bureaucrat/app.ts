@@ -1,4 +1,5 @@
 import { commands } from './impl/discord/registry/commands';
+import { menus } from './impl/discord/registry/menus';
 import { viewDefinitions } from './impl/discord/registry/views';
 import { commandScope, syncCommands } from './engine/discord/commands/loader/sync';
 import { startSweepInterval } from './engine/discord/views/lifecycle';
@@ -8,9 +9,12 @@ const initializeSlashCommands = async () => {
   const scope = commandScope();
   if (scope) await syncCommands([]);
 
-  await syncCommands(commands, scope);
+  // The message menus are published with the slash commands: a scope is replaced whole.
+  await syncCommands([...commands, ...menus], scope);
 
-  logger.info({ message: `Published ${commands.length} command(s) ${scope ? `to guild ${scope}` : 'globally'}.` });
+  logger.info({
+    message: `Published ${commands.length} command(s) and ${menus.length} message menu(s) ${scope ? `to guild ${scope}` : 'globally'}.`,
+  });
 };
 
 const initializeViewSweep = () => {

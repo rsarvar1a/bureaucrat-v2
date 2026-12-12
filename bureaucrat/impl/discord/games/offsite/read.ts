@@ -1,3 +1,4 @@
+import { listTopicThreads } from '../../../../drizzle/topics';
 import {
   ChannelType,
   EmbedType,
@@ -168,6 +169,8 @@ const threadsOf = async (
       .catch(swallow('read.threads.tracked', 'degraded', null, { channel: row.thread }));
     if (thread?.isThread()) found.set(thread.id, thread);
   }
+  // A topic's thread hangs under the channel but is commentary on the game, not part of it.
+  for (const thread of await listTopicThreads(game.id)) found.delete(String(thread));
   return { found, complete };
 };
 

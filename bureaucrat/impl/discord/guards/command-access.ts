@@ -46,6 +46,8 @@ const RULES: Record<string, CommandAccess> = {
   'archives::offsite::reflow': Permissions.Server.Manage,
   'archives::offsite::sync': Permissions.Server.Manage,
   'stats::config': Permissions.Server.Manage,
+  // Who may annotate is the server's to say; opening a topic is open here and decided in the handler.
+  'topics::manage': Permissions.Server.Manage,
 };
 
 /**

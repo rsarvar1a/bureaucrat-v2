@@ -11,6 +11,7 @@ import {
   remainingAfter,
   travelerRuleApplies,
   renamedWhisperThread,
+  repeats,
   restricts,
   setTag,
   whisperThreadName,
@@ -168,4 +169,41 @@ test('who remains after a leave: the second-last out leaves nobody worth keeping
   expect(remainingAfter([open('a'), open('b'), open('c')], 'c')).toEqual(['a', 'b']);
   expect(remainingAfter([open('a'), open('b'), gone('c')], 'b')).toEqual(['a']);
   expect(remainingAfter([open('a'), gone('b')], 'a')).toEqual([]);
+});
+
+test('asking twice makes one whisper', () => {
+  const earlier = (over: Partial<Parameters<typeof repeats>[0][number]> = {}) => ({
+    initiator: 'a',
+    async: false,
+    free: false,
+    state: 'pending',
+    open: true,
+    ...over,
+  });
+  const ask = (over: Partial<Parameters<typeof repeats>[1]> = {}) => ({
+    initiator: 'a',
+    async: false,
+    free: false,
+    ...over,
+  });
+
+  expect(repeats([], ask())).toBeNull();
+  // A retry of an invitation still waiting is that invitation.
+  expect(repeats([earlier()], ask())).toEqual({ same: 0 });
+  // The other seat inviting back, or a different kind asked for, is one too many.
+  expect(repeats([earlier()], ask({ initiator: 'b' }))).toBe('duplicate');
+  expect(repeats([earlier()], ask({ async: true }))).toBe('duplicate');
+  expect(repeats([earlier({ state: 'accepted' })], ask())).toBe('duplicate');
+  // One that was declined, or that everyone has left, stands in nobody's way.
+  expect(repeats([earlier({ state: 'declined' })], ask())).toBeNull();
+  expect(repeats([earlier({ state: 'accepted', open: false })], ask())).toBeNull();
+
+  // Neighbours share one free thread a day, whichever of them asks.
+  const free = earlier({ free: true, state: 'accepted' });
+  expect(repeats([free], ask({ free: true }))).toEqual({ same: 0 });
+  expect(repeats([free], ask({ free: true, initiator: 'b' }))).toEqual({ same: 0 });
+  // A free thread and a paid whisper between the same two are different things.
+  expect(repeats([free], ask())).toBeNull();
+  expect(repeats([earlier()], ask({ free: true }))).toBeNull();
+  expect(repeats([earlier(), free], ask({ free: true }))).toEqual({ same: 1 });
 });

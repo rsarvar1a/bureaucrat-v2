@@ -3,12 +3,17 @@ import type {
   CacheType,
   ChatInputCommandInteraction,
   MessageComponentInteraction,
+  MessageContextMenuCommandInteraction,
   ModalSubmitInteraction,
 } from 'discord.js';
 import { logger } from '../../utilities/logger';
 import { accent, linear, text } from './elements';
 
-type Replyable = ChatInputCommandInteraction | MessageComponentInteraction | ModalSubmitInteraction<CacheType>;
+type Replyable =
+  | ChatInputCommandInteraction
+  | MessageContextMenuCommandInteraction
+  | MessageComponentInteraction
+  | ModalSubmitInteraction<CacheType>;
 type ReplyablePayload = Parameters<Replyable['reply']>[0];
 type EditReplyPayload = Parameters<Replyable['editReply']>[0];
 

@@ -128,6 +128,53 @@ export const spentOn = async (
   return row ?? { total: 0, async: 0 };
 };
 
+/** The whispers of a day, waiting or open, between exactly these participants, oldest first. */
+export const listWhispersAmong = async (
+  gameId: string,
+  day: number,
+  participantIds: string[],
+): Promise<{ whisper: WhisperRow; members: WhisperMember[] }[]> => {
+  const [first] = participantIds;
+  if (first === undefined) return [];
+  const rows = await db
+    .select({ whisper: Whisper })
+    .from(Whisper)
+    .innerJoin(WhisperParticipant, eq(WhisperParticipant.whisper, Whisper.id))
+    .where(
+      and(
+        eq(Whisper.game, gameId),
+        eq(Whisper.day, day),
+        inArray(Whisper.state, ['pending', 'accepted']),
+        eq(WhisperParticipant.participant, first),
+      ),
+    )
+    .orderBy(asc(Whisper.createdAt));
+  if (rows.length === 0) return [];
+
+  const members = await db
+    .select({ part: WhisperParticipant, participant: Participant })
+    .from(WhisperParticipant)
+    .innerJoin(Participant, eq(WhisperParticipant.participant, Participant.id))
+    .where(
+      inArray(
+        WhisperParticipant.whisper,
+        rows.map((r) => r.whisper.id),
+      ),
+    )
+    .orderBy(asc(WhisperParticipant.createdAt));
+
+  const wanted = [...participantIds].sort().join(',');
+  return rows
+    .map((r) => ({ whisper: r.whisper, members: members.filter((m) => m.part.whisper === r.whisper.id) }))
+    .filter(
+      (r) =>
+        r.members
+          .map((m) => m.participant.id)
+          .sort()
+          .join(',') === wanted,
+    );
+};
+
 export type OpenWhisper = { whisper: WhisperRow; thread: typeof ManagedThread.$inferSelect; members: WhisperMember[] };
 
 /** The open whispers a participant is in, oldest first, each with its thread and everyone in it. */

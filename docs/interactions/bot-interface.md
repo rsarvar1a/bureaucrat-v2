@@ -91,7 +91,7 @@ be in both, so treat events as idempotent.
 ```json
 {
   "seq": "1041",
-  "game": { "id": "0b6f…", "name": "Trouble Brewing #41", "state": "running" },
+  "game": { "id": "0b6f…", "name": "Trouble Brewing #41", "state": "running", "guild": "1290…" },
   "phase": { "kind": "day", "on": 3, "nominations": "open" },
   "self": {
     "seat": "5d1c…",
@@ -165,11 +165,19 @@ be in both, so treat events as idempotent.
       "votes": [{ "seat": "9a20…", "public": "yes", "locked": true, "yes": true, "weight": 1 }]
     }
   ],
-  "script": { "name": "Trouble Brewing", "author": "…", "link": null }
+  "script": {
+    "name": "Trouble Brewing",
+    "author": "…",
+    "link": null,
+    "characters": [{ "id": "washerwoman", "name": "Washerwoman", "team": "townsfolk" }]
+  }
 }
 ```
 
 **`seq`** and every cursor are strings, because they outgrow a JSON number.
+
+**`game.guild`** is the Discord server the game is in. With a channel id and a message id from the
+feed it makes a link to the message: `https://discord.com/channels/{guild}/{channel}/{message}`.
 
 **`phase`** is null before the game has one. `nominations` is `none`, `open` or `closed`.
 
@@ -190,6 +198,14 @@ empty until a publish.
   in a hydra, it is never a person's name.
 - `bot` says whether a program holds or shares the seat. It is null where the game doesn't tell the
   town.
+
+**`script`** is null until the game has one.
+
+- `characters` is what the script's JSON lists, in its order, and empty where the game has only a
+  PDF or a link. `id` is the script tool's, lowercased with punctuation removed.
+- `team` is `townsfolk`, `outsider`, `minion`, `demon`, `traveler`, `fabled`, `loric` or `unknown`.
+- `ability` is present only where the JSON states one, as a homebrew character's does. For an
+  official character, look the id up yourself.
 
 **`channels`** is everything the seat may read.
 
@@ -555,9 +571,21 @@ Returns `201` with `{ "whisper": "77e1…", "state": "invited", "channel": null 
 `"state": "opened"` with the `channel` to speak in. Bureaucrat posts the invitation card in Discord
 for the others to answer, as it does for anyone.
 
+Asking twice makes one whisper, so a request that failed in transit is safe to send again:
+
+- The same seat asking the same seats for the same kind of whisper, while its invitation is still
+  waiting, gets that invitation back.
+- A free whisper between two neighbours is one standing thread a day. Whichever neighbour asks
+  second, or again, gets the open one back.
+- Any other request between seats that already have an invitation waiting or a whisper open that
+  day is refused as `duplicate`.
+
+Requests and answers that share a seat are taken one at a time, so a budget is never spent twice
+by two that arrive together. Opening a thread takes Discord a few seconds; expect that long a wait.
+
 Refusals: `bad-target` (not a held seat of the game), `not-running`, `not-player`,
 `invitee-not-player`, `self`, `no-group`, `no-async`, `no-neighbour`, `not-neighbours`,
-`over-budget`, `in-whisper`, `other-in-whisper`, `night`.
+`over-budget`, `in-whisper`, `other-in-whisper`, `duplicate`, `night`.
 
 ### Answer an invitation: `POST /games/{game}/whispers/{whisper}/answer`
 

@@ -109,6 +109,7 @@ export const whisperRefused: Record<
   | 'over-budget'
   | 'in-whisper'
   | 'other-in-whisper'
+  | 'duplicate'
   | 'night',
   string
 > = {
@@ -123,6 +124,7 @@ export const whisperRefused: Record<
   'over-budget': 'You have used up your whispers for today.',
   'in-whisper': 'You are in a whisper now; end it or ask to make it async first.',
   'other-in-whisper': 'Your neighbour is in a whisper now; wait until they have ended it.',
+  duplicate: 'There is already an invitation or a whisper between you today.',
   night: 'It is night; whispers wait for day.',
 };
 
@@ -310,3 +312,11 @@ export const hydraAvatarNotKept = 'I could not post the image here to keep it, s
 export const rankingOff = 'The player ranking is turned off in this server.';
 export const whisperNobodyNamed = 'Say who to whisper with: a player, or a seat number.';
 export const hydraLeadOnly = nominationRefused['notLead']!;
+export const notAnEndedGame =
+  'Topics are opened on games that have ended: run this in an archived game channel, or in a copy of one.';
+export const topicNotOpened = 'The thread for the topic could not be opened here.';
+export const topicGone = 'That topic no longer exists.';
+export const noTopicsHere = 'This game has no topics yet. Open one with /topics new.';
+export const notOfAGame = 'That message is not part of an archived game.';
+export const briefNeeded = 'Say in a few words what the topic is about.';
+export const notAnnotator = 'Taking part in topics is kept to certain roles in this server.';

@@ -158,6 +158,7 @@ const WHISPER_REFUSED: Record<string, string> = {
   'over-budget': 'Not enough whispers left today.',
   'in-whisper': 'This seat is in a synchronous whisper: end or promote it first.',
   'other-in-whisper': 'Another seat in it is in a synchronous whisper still.',
+  duplicate: 'An invitation or a whisper between these seats is under way already.',
   night: 'There are no whispers at night.',
   'not-invited': 'This seat was not invited to that whisper.',
   answered: 'This seat has answered already.',

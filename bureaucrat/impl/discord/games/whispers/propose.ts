@@ -19,6 +19,7 @@ import type { Participant } from '../../../../schema/core/people.sql';
 import type { ManagedThread } from '../../../../schema/core/threads.sql';
 import { displayNames } from '../../views/queue/members';
 import { writable } from '../../../../engine/discord/views/threads';
+import { withLocks } from '../../../../utilities/lock';
 import { logger } from '../../../../utilities/logger';
 import { feedTouched } from '../feed/labels';
 import { joinThreads } from '../membership';
@@ -55,7 +56,16 @@ export type Refusal =
   | 'over-budget'
   | 'in-whisper'
   | 'other-in-whisper'
+  | 'duplicate'
   | 'night';
+
+/**
+ * The lock a participant's whispering is done under. Asking, answering and
+ * opening all hold the lock of everyone in the whisper, so two requests that
+ * share a seat go one after the other: the second sees what the first did,
+ * and neither a budget nor a thread is decided on a stale reading.
+ */
+export const whisperLock = (participantId: string): string => `whisper:${participantId}`;
 
 export type Proposal = {
   game: GameRow;
@@ -247,6 +257,20 @@ export type Answer =
  * the last yes when someone else in it is, since the yes would open it.
  */
 export const answerInvitation = async (
+  client: Client,
+  game: GameRow,
+  whisperId: string,
+  participant: ParticipantRow,
+  accepted: boolean,
+): Promise<Answer> => {
+  // Who is in a whisper never changes, so the locks can be named before it is read under them.
+  const members = await listWhisperMembers(whisperId);
+  return withLocks([participant.id, ...members.map((m) => m.participant.id)].map(whisperLock), () =>
+    answerUnderLock(client, game, whisperId, participant, accepted),
+  );
+};
+
+const answerUnderLock = async (
   client: Client,
   game: GameRow,
   whisperId: string,

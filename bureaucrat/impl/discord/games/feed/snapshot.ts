@@ -10,6 +10,7 @@ import { isVirtual } from '../../../../utilities/virtual';
 import { displayNames } from '../../views/queue/members';
 import { barredFromActing, seatPersona, speaksAsSeat } from '../hydra/rules';
 import { nominationShown } from './ballots';
+import { scriptShown } from './script';
 import { ownSeat } from '../published';
 import { allowanceOf } from '../whispers/allowance';
 import { busyWhispering } from '../whispers/restrict';
@@ -138,7 +139,7 @@ export const snapshotOf = async (client: Client, reader: Reader, head: bigint) =
 
   return {
     seq: String(head),
-    game: { id: game.id, name: game.name, state: game.state },
+    game: { id: game.id, name: game.name, state: game.state, guild: String(game.guild) },
     phase: phase.shown,
     self: await selfOf(client, reader, live),
     seats: await townSeats(client, game.guild, settings, standing.seat?.id ?? null),
@@ -165,6 +166,6 @@ export const snapshotOf = async (client: Client, reader: Reader, head: bigint) =
       hiddenSplits: settings.hydraSplits === 'hidden',
     },
     nominations: phase.row?.phase === 'day' ? await nominationsOf(phase.row.id) : [],
-    script: script ? { name: script.name, author: script.author, link: script.link } : null,
+    script: scriptShown(script),
   };
 };

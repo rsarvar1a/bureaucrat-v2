@@ -2,10 +2,16 @@ import type { Interaction } from 'discord.js';
 import onChatInputCommand from './onInteractionCreate/onChatInputCommand';
 import onComponentInteraction from './onInteractionCreate/onComponentInteraction';
 import onAutocomplete from './onInteractionCreate/onAutocomplete';
+import onMessageMenu from './onInteractionCreate/onMessageMenu';
 
 export default async function onInteractionCreate(interaction: Interaction) {
   if (interaction.isChatInputCommand()) {
     await onChatInputCommand(interaction);
+  }
+
+  // Right-click on a message → Apps. Open to anyone; each menu decides by where it is used.
+  if (interaction.isMessageContextMenuCommand()) {
+    await onMessageMenu(interaction);
   }
 
   // Its own branch rather than a fall-through: an autocomplete carries a

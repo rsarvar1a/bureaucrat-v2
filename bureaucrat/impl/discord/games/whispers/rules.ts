@@ -150,5 +150,43 @@ export const boothsOf = <T extends { tag: string | null }>(booths: T[], mainThre
 export const boothThreadName = (hydra: string, whisper: string): string =>
   `${hydra.trim()} · ${whisper}`.slice(0, NAME_LIMIT).trimEnd();
 
+/** An earlier whisper between exactly the people a new request names, on the same day. */
+export type Earlier = {
+  initiator: string;
+  async: boolean;
+  free: boolean;
+  state: string;
+  /** Someone in it has not ended their part. */
+  open: boolean;
+};
+
+/**
+ * What the whispers already standing between these people make of a new
+ * request. `same` is the one to hand back, so that asking twice (a retry, a
+ * double press, both neighbours at once) makes one whisper; `duplicate` is a
+ * refusal, where another invitation or whisper between them is under way;
+ * `null` is a request for something new.
+ */
+export const repeats = (
+  earlier: Earlier[],
+  asked: { initiator: string; async: boolean; free: boolean },
+): { same: number } | 'duplicate' | null => {
+  const live = earlier
+    .map((whisper, index) => ({ whisper, index }))
+    .filter(({ whisper }) => whisper.state === 'pending' || (whisper.state === 'accepted' && whisper.open));
+  // Neighbours share one standing thread: whoever asks second is given what the first opened.
+  if (asked.free) {
+    const standing = live.find(({ whisper }) => whisper.free && whisper.state === 'accepted');
+    return standing ? { same: standing.index } : null;
+  }
+  const paid = live.filter(({ whisper }) => !whisper.free);
+  const mine = paid.find(
+    ({ whisper }) =>
+      whisper.state === 'pending' && whisper.initiator === asked.initiator && whisper.async === asked.async,
+  );
+  if (mine) return { same: mine.index };
+  return paid.length > 0 ? 'duplicate' : null;
+};
+
 /** The tag a whisper thread carries: its participant set, so the next whisper between the same people reuses it. */
 export const setTag = (participantIds: string[]): string => [...participantIds].sort().join(',');

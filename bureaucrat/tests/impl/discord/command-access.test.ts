@@ -31,6 +31,8 @@ test('reading commands are open', () => {
 
 test('stats are open to read and need server.manage to configure', () => {
   expect(commandAccess('stats::config')).toBe(Permissions.Server.Manage);
+  expect(commandAccess('topics::manage')).toBe(Permissions.Server.Manage);
+  expect(commandAccess('topics::new')).toBe('open');
   for (const path of ['stats', 'stats::ranking', 'stats::messages']) {
     expect(commandAccess(path), path).toBe('open');
   }

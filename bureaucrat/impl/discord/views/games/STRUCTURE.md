@@ -73,8 +73,18 @@ With splits hidden, a member who plays alone is treated as a hydra of one throug
 the bot says for a seat, `!12` pings seat 12 (its heads are told in their den) and `!st` the
 Storytellers.
 
-The Configuration strip holds six tabs, alphabetical, wrapped to two rows of three (`wrap` on the
+The Configuration strip holds seven tabs, alphabetical, wrapped to two rows of four and three (`wrap` on the
 strip; a header that is only its strip has the room).
+
+### `gcaps` (window C)
+
+Post caps: the most public messages (the town square and the public threads together) one seat may
+send in a phase. A mode cycle (off, soft, hard) and a Cap button whose modal takes the number, as
+Auto-open does on Nominations: one number, which every day and every night is held to on its own,
+and blank is no cap (counting only). Soft warns the seat in its thread with the Storytellers
+(`gcapwarning`, a card with a Snooze that asks for a number of messages); hard removes what is over.
+A change takes effect on the next message. `/caps` reads the counts: a seat its own, a Storyteller
+or Kibitzer the whole table (`gcapcounts`, ephemeral, with a Refresh). See `games/caps/`.
 
 ### `gseatingconfig` (window C)
 

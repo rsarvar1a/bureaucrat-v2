@@ -33,6 +33,9 @@ import { townChannelOf } from './town';
 type GameRow = typeof Game.$inferSelect;
 type Place = { game: string; thread: { id: string; kind: string; tag: string | null } | null };
 
+/** The mark on something a head wrote that was not said because its seat is at a hard cap (`caps/`). */
+const CAPPED = '🚫';
+
 const FORGET_AFTER = 60_000;
 /** Past this many, the stale ones are dropped before another is kept. */
 const PLACES_KEPT = 2000;
@@ -158,7 +161,7 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
           source,
         )
       : null;
-    if (!said?.ok) await message.react('⚠️').catch(() => null);
+    if (!said?.ok) await message.react(said?.reason === 'capped' ? CAPPED : '⚠️').catch(() => null);
     return;
   }
 
@@ -173,8 +176,9 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
       'in-place',
       source,
     );
-    // The original goes only once the hydra has said it; a refusal leaves it for a Storyteller to see.
-    if (said.ok) {
+    // The original goes only once the hydra has said it; a refusal leaves it for a Storyteller to see. One over a
+    // hard cap goes all the same, as it would have typed by anyone else.
+    if (said.ok || said.reason === 'capped') {
       await message
         .delete()
         .catch((error: unknown) =>
@@ -214,7 +218,7 @@ const relayTyped = async (client: Client, message: Message, game: GameRow, place
     await message.delete().catch(swallow('hydra.relay.consume', 'ignored', null, { game: game.id }));
     return;
   }
-  await message.react(silenced ? '🔇' : '⚠️').catch(() => null);
+  await message.react(silenced ? '🔇' : said?.reason === 'capped' ? CAPPED : '⚠️').catch(() => null);
 };
 
 /** Every message anyone types: only a head's, in a running conjoined game, goes any further. */

@@ -16,6 +16,7 @@ export type SpeakRefusal =
   | 'not-readable'
   | 'not-writable'
   | 'silenced'
+  | 'capped'
   | 'empty'
   | 'too-long'
   | 'bad-reply'

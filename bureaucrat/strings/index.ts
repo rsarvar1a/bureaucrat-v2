@@ -27,12 +27,13 @@
  * and anything assembled from live data alone, where the only fixed text is
  * the separator.
  *
- * `bots`, `common` (what the framework itself says), `errors` (every refusal), `games`,
+ * `bots`, `caps`, `common` (what the framework itself says), `errors` (every refusal), `games`,
  * `help`, `my`, `offsite`, `presets`, `proxies`, `queues`, `rating`, `reveal`, `stats` and `whispers` live here so far. View and command text is still inline and migrates
  * opportunistically.
  */
 
 import * as bots from './bots';
+import * as caps from './caps';
 import * as common from './common';
 import * as errors from './errors';
 import * as games from './games';
@@ -57,6 +58,7 @@ import * as whispers from './whispers';
  */
 export const S = {
   bots,
+  caps,
   common,
   errors,
   games,

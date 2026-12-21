@@ -34,6 +34,9 @@ export const HydraAuthority = core.enum('HydraAuthority', ['any', 'lead']);
 /** Whether the town is shown which members make up each hydra. Hidden, the bot never says. */
 export const HydraSplits = core.enum('HydraSplits', ['known', 'hidden']);
 
+/** Whether a seat's public messages are capped per phase: counted and warned about, or removed past the cap. */
+export const PostCapMode = core.enum('PostCapMode', ['off', 'soft', 'hard']);
+
 export const NominationKind = core.enum('NominationKind', ['execution', 'exile', 'storyteller']);
 
 export const ExportState = core.enum('ExportState', ['reading', 'read', 'copying', 'copied', 'failed']);

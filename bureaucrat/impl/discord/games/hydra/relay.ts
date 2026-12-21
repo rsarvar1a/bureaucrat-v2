@@ -31,6 +31,8 @@ import { denOf } from './speak';
 import type { Game } from '../../../../schema/core/games.sql';
 import type { Seating } from '../../../../schema/core/seating.sql';
 import { fault } from '../../errors/record';
+import { claimPost, placeIn, releasePost } from '../caps/count';
+import { tellSeat } from '../caps/notices';
 import { ensureWebhook } from '../../rest/webhook';
 import { trackedRoles } from '../roles';
 import { boothsOf, parseBoothTag } from '../whispers/rules';
@@ -241,7 +243,9 @@ export type Spoken = {
   reply?: { author: string; excerpt: string; url: string | null; message?: bigint | null } | null;
 };
 
-export type SpeakResult = { ok: true; message: Message } | { ok: false; reason: 'duplicate' | 'empty' | 'failed' };
+export type SpeakResult =
+  | { ok: true; message: Message }
+  | { ok: false; reason: 'duplicate' | 'empty' | 'failed' | 'capped' };
 
 /**
  * Says something as a hydra in the game channel or one of its threads. The
@@ -249,6 +253,10 @@ export type SpeakResult = { ok: true; message: Message } | { ok: false; reason: 
  * the same message is never said twice; a file Discord will not take again is
  * left out with a note rather than lose the words. A bot seat gives a `key`
  * of its own for the same purpose, and may give the name and picture to speak under.
+ *
+ * Said where the town reads, it is one of the seat's public messages
+ * (`caps/count.ts`): past a hard cap it is not said (`capped`), and the seat
+ * is told in its thread with the Storytellers.
  */
 export const speakAs = async (
   client: Client,
@@ -275,6 +283,17 @@ export const speakAs = async (
     key: options.key ?? null,
   });
   if (!row) return { ok: false, reason: 'duplicate' };
+
+  const claim = await claimPost(game, seat.id, () => placeIn(client, game, destination)).catch((error: unknown) => {
+    // The count is not worth the message: said uncounted.
+    fault('caps.claim', 'ignored', error, { area: 'caps', game: game.id, channel: destination });
+    return { counted: false as const };
+  });
+  if (claim.counted && !claim.allowed) {
+    await deleteProxied(row.id);
+    await tellSeat(client, game, seat, claim);
+    return { ok: false, reason: 'capped' };
+  }
 
   try {
     const { webhook } = await webhookOf(client, game);
@@ -321,10 +340,12 @@ export const speakAs = async (
       );
     }
     await tellPinged(client, game, pinging.pinged, seat.id, destination, BigInt(last!.id));
+    await tellSeat(client, game, seat, claim);
     return { ok: true, message: last! };
   } catch (error) {
     // Nothing was said: without the row, the same message may be tried again.
     await deleteProxied(row.id);
+    await releasePost(claim).catch(() => undefined);
     fault('hydra.relay', 'failed', error, { game: game.id, channel: destination });
     return { ok: false, reason: 'failed' };
   }

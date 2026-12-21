@@ -250,6 +250,20 @@ both (`games/stats/kinds.ts`, by `isVirtual`).
   relayed text are pings (`withPings`, `tellPinged`). The feed reads a bare `!12` as a ping too, and a relayed
   one from `ProxiedMessage.pings`, so either addresses a bot seat (`feed/tidy.ts`, `present.ts`). Hydra settings live in Configuration → Hydras
   (`ghydraconfig`).
+- **Post caps**: a game may cap each seat's public messages per phase (`games/caps/`, Configuration →
+  Caps, `gcaps`): `GameSettings.postCapMode` (`off`, `soft`, `hard`) and `postCap`, one number that a day
+  and a night are each held to, null for none. The count is `SeatPosts`, per seat and `GamePhase`, never per member, so a
+  hydra shares one and stepping a phase back drops its counts. Only two places count, and both go
+  through `claimPost`: `capTyped` for what a seated member types (after the relay, which it defers to
+  by asking `relayDecision`), and `speakAs` for everything the bot says for a seat (hydras, booths,
+  `/say`, bot seats), so a new way of holding or voicing a seat is capped by speaking through one of
+  them, not by a rule of its own. What counts as public is `countedPlace` (`caps/rules.ts`, pure: the
+  game channel, `public` and `town` threads, an unmanaged public thread). A hard cap is the counting
+  statement's own predicate (`countPost`), so two messages cannot share the last place; `speakAs`
+  answers `capped` and gives the place back if the send fails. A seat is told in its ST thread
+  (`caps/notices.ts`, one notice at a time, the new replacing the last): soft posts `gcapwarning`,
+  whose Snooze sets `SeatPosts.quietUntil`. `/caps` reads it back (`caps/read.ts`). A message taken
+  back is not uncounted.
 - **Bot seats**: a seat may be played by a program with no Discord account (ADR-008; the protocol,
   and which of it is built, is `docs/interactions/bot-interface.md`). A Manager registers a `Bot`
   in `/admin config` (Bots), whose token is shown once and stored as a hash

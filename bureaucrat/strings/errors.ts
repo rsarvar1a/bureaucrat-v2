@@ -293,6 +293,7 @@ export const notSeatedPlayer = (who: string) => `${who} is not seated in this ga
 export const notMaskedHead = 'Only a head of a hydra can do that.';
 export const hydraSilenced = 'Your hydra is in a whisper and cannot speak in the town square until it ends.';
 export const hydraNotSaid = 'Failed to send this message. Please try again or tell a Storyteller.';
+export const capped = 'Not said: your seat has sent every public message its cap allows this phase.';
 export const hydraNoDen = 'Your hydra has no ST thread yet.';
 export const hydraPermissions = (missing: string[]) =>
   `To speak for a hydra I need ${missing.join(', ')} on the game channel.`;

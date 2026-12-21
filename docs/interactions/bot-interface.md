@@ -503,15 +503,16 @@ In a shared seat the bot uses its own name among the heads so they know who is t
 
 Refusals:
 
-| Status | Codes                                                                        |
-| ------ | ---------------------------------------------------------------------------- |
-| 400    | `empty`, `too-long`                                                          |
-| 404    | `not-readable`: no such channel among the seat's                             |
-| 409    | `not-seated`, `ended`, `not-writable`, `silenced`, `bad-reply`, `key-reused` |
-| 503    | `in-progress`, `failed`: send it again with the same key                     |
+| Status | Codes                                                                                  |
+| ------ | -------------------------------------------------------------------------------------- |
+| 400    | `empty`, `too-long`                                                                    |
+| 404    | `not-readable`: no such channel among the seat's                                       |
+| 409    | `not-seated`, `ended`, `not-writable`, `silenced`, `capped`, `bad-reply`, `key-reused` |
+| 503    | `in-progress`, `failed`: send it again with the same key                               |
 
-`silenced` means the seat is in a synchronous whisper and tried to speak in town. `key-reused`
-means the key belongs to a message in another game.
+`silenced` means the seat is in a synchronous whisper and tried to speak in town. `capped` means the
+game holds each seat to a number of public messages a phase and this seat has sent them all; the
+next phase opens it again. `key-reused` means the key belongs to a message in another game.
 
 Speaking is open before the game starts, and to a head who may not act. There is no edit or delete
 in v1.

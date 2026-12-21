@@ -254,7 +254,8 @@ export default createView<SayState>()({
         { content: ctx.view.state?.text ?? '', files: file ? [file] : [], reply: answered },
         'say',
       );
-      await toast.followUp(interaction, said.ok ? S.proxies.saySaid(said.message.url) : S.errors.hydraNotSaid, {
+      const refusal = !said.ok && said.reason === 'capped' ? S.errors.capped : S.errors.hydraNotSaid;
+      await toast.followUp(interaction, said.ok ? S.proxies.saySaid(said.message.url) : refusal, {
         accent: said.ok ? accent.success : accent.warning,
       });
       return said.ok ? { action: 'destroy' } : { action: 'render' };

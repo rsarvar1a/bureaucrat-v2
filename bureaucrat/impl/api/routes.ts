@@ -79,6 +79,7 @@ const SPEAK_STATUS: Record<SpeakRefusal, [number, string]> = {
   'not-readable': [404, 'No such channel among those this seat reads.'],
   'not-writable': [409, 'This seat may read that channel but not speak in it.'],
   silenced: [409, 'This seat is in a synchronous whisper and is silent in the town until it ends.'],
+  capped: [409, 'This seat has sent every public message its cap allows this phase.'],
   empty: [400, 'There is nothing to say.'],
   'too-long': [400, 'A message is at most 2000 characters.'],
   'bad-reply': [409, 'The message to reply to is not in that channel.'],

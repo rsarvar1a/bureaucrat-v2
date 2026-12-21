@@ -1,11 +1,12 @@
 import type { Leaf, StackTab, Strip } from '../../../../engine/discord/components/stack';
 
 export type ConfigTab = 'setup' | 'seating' | 'messaging' | 'phases' | 'signups';
-export type SetupTab = 'hydras' | 'nominations' | 'script' | 'seating' | 'threads' | 'whispers';
+export type SetupTab = 'caps' | 'hydras' | 'nominations' | 'script' | 'seating' | 'threads' | 'whispers';
 export type SignupsTab = 'applications' | 'members' | 'substitute';
 
-/** Alphabetical. Six, so the strip wraps to two rows of three. */
+/** Alphabetical. Seven, so the strip wraps to two rows, four and three. */
 export const SETUP_TABS: Leaf<SetupTab>[] = [
+  { key: 'caps', label: 'Caps', window: 'gcaps' },
   { key: 'hydras', label: 'Hydras', window: 'ghydraconfig' },
   { key: 'nominations', label: 'Nominations', window: 'gnominations' },
   { key: 'script', label: 'Script', window: 'gscript' },
@@ -112,6 +113,9 @@ export const ACTIONS: Record<string, readonly string[]> = {
   gseatlive: ['pick:0', 'pick:19', 'prev', 'page', 'next', 'apply', 'dismiss'],
   gnominations: ['toggle:st', 'thread', 'after', 'after-submit'],
   gseatingconfig: ['thread', 'expose', 'live'],
+  gcaps: ['mode', 'cap', 'cap-submit'],
+  gcapwarning: ['snooze', 'snooze-submit'],
+  gcapcounts: ['refresh', 'dismiss'],
   ghydraconfig: ['voice', 'relay', 'splits', 'authority', 'town'],
   ghydrasay: ['kind', 'thread', 'send', 'write', 'write-submit', 'dismiss'],
   ghydraden: ['kind', 'thread', 'reply', 'reply-submit'],

@@ -1,0 +1,230 @@
+import { describe, expect, test } from 'bun:test';
+import { setupCounts } from '@clocktower/setup';
+import {
+  addReminder,
+  addSeat,
+  addSeats,
+  bagCounts,
+  bagSize,
+  clearTable,
+  cycleLife,
+  deal,
+  lifeOf,
+  MAX_SEATS,
+  moveSeat,
+  newGame,
+  playerSeats,
+  randomBag,
+  removeReminder,
+  removeSeat,
+  reviveGame,
+  setBagCount,
+  setBluff,
+  setCharacter,
+  setScript,
+  swapSeats,
+  tally,
+  toggleBag,
+  toggleNpc,
+} from '../src/game/reduce';
+import { lookupFor, scriptOf } from '../src/game/script';
+import type { Game } from '../src/game/types';
+
+const table = (...names: string[]): Game => addSeats(newGame('Test'), names);
+const names = (game: Game) => game.seats.map((seat) => seat.name).join('');
+const id = (game: Game, name: string) => game.seats.find((seat) => seat.name === name)!.id;
+
+/** A repeatable stand-in for Math.random. */
+const seeded = (seed: number) => () => {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+};
+
+const tb = scriptOf({ kind: 'edition', edition: 'tb' });
+const lookup = lookupFor(tb);
+
+describe('seats', () => {
+  test('a seat moves to an index and the rest close up', () => {
+    const game = table('A', 'B', 'C', 'D', 'E');
+    expect(names(moveSeat(game, id(game, 'B'), 3))).toBe('ACDBE');
+    expect(names(moveSeat(game, id(game, 'D'), 0))).toBe('DABCE');
+    expect(names(moveSeat(game, id(game, 'A'), 99))).toBe('BCDEA');
+  });
+
+  test('a move to where the seat already is changes nothing', () => {
+    const game = table('A', 'B', 'C');
+    expect(moveSeat(game, id(game, 'B'), 1)).toBe(game);
+    expect(moveSeat(game, 'nobody', 1)).toBe(game);
+  });
+
+  test('two seats swap and carry what is on them', () => {
+    let game = table('A', 'B', 'C');
+    game = setCharacter(game, id(game, 'A'), 'imp');
+    const swapped = swapSeats(game, id(game, 'A'), id(game, 'C'));
+    expect(names(swapped)).toBe('CBA');
+    expect(swapped.seats[2]!.character).toBe('imp');
+    expect(swapSeats(game, id(game, 'A'), id(game, 'A'))).toBe(game);
+  });
+
+  test('the table stops at its largest size', () => {
+    const game = addSeats(
+      newGame('Big'),
+      Array.from({ length: MAX_SEATS + 5 }, () => ''),
+    );
+    expect(game.seats).toHaveLength(MAX_SEATS);
+    expect(addSeat(game).seats).toHaveLength(MAX_SEATS);
+  });
+
+  test('a removed seat takes its reminders with it', () => {
+    let game = table('A', 'B');
+    game = addReminder(game, id(game, 'A'), { character: 'poisoner', text: 'Poisoned' });
+    expect(removeSeat(game, id(game, 'A')).seats.map((seat) => seat.name)).toEqual(['B']);
+  });
+});
+
+describe('life', () => {
+  test('a tap goes alive, dead, vote spent, alive', () => {
+    let game = table('A');
+    const seat = () => game.seats[0]!;
+    expect(lifeOf(seat())).toBe('alive');
+    game = cycleLife(game, seat().id);
+    expect(lifeOf(seat())).toBe('dead');
+    game = cycleLife(game, seat().id);
+    expect(lifeOf(seat())).toBe('spent');
+    game = cycleLife(game, seat().id);
+    expect(lifeOf(seat())).toBe('alive');
+    expect(seat().voteUsed).toBe(false);
+  });
+
+  test('the tally counts the living, the votes left and the majority', () => {
+    let game = table('A', 'B', 'C', 'D', 'E', 'F');
+    game = cycleLife(game, id(game, 'A'));
+    game = cycleLife(cycleLife(game, id(game, 'B')), id(game, 'B'));
+    game = setCharacter(game, id(game, 'F'), 'beggar');
+    expect(tally(game, lookup)).toEqual({ players: 5, travellers: 1, alive: 4, votes: 5, majority: 2 });
+  });
+});
+
+describe('reminders, bluffs and non-players', () => {
+  test('a reminder is added and taken off by its id', () => {
+    let game = table('A');
+    game = addReminder(game, id(game, 'A'), { character: null, text: 'Mad' });
+    const reminder = game.seats[0]!.reminders[0]!;
+    expect(reminder.text).toBe('Mad');
+    expect(removeReminder(game, id(game, 'A'), reminder.id).seats[0]!.reminders).toEqual([]);
+  });
+
+  test('a bluff slot outside the three is refused', () => {
+    const game = table();
+    expect(setBluff(game, 1, 'chef').bluffs).toEqual([null, 'chef', null]);
+    expect(setBluff(game, 3, 'chef')).toBe(game);
+  });
+
+  test('a Fabled toggles in and out', () => {
+    const game = toggleNpc(table(), 'doomsayer');
+    expect(game.npcs).toEqual(['doomsayer']);
+    expect(toggleNpc(game, 'doomsayer').npcs).toEqual([]);
+  });
+
+  test('a new script empties the bag and the bluffs', () => {
+    let game = toggleBag(setBluff(table('A'), 0, 'chef'), 'imp');
+    game = setScript(game, { kind: 'edition', edition: 'bmr' });
+    expect(game.bag).toEqual({});
+    expect(game.bluffs).toEqual([null, null, null]);
+  });
+});
+
+describe('the bag', () => {
+  test('a count of nought takes a character out', () => {
+    let game = setBagCount(table(), 'imp', 2);
+    expect(bagSize(game)).toBe(2);
+    game = setBagCount(game, 'imp', 0);
+    expect(game.bag).toEqual({});
+  });
+
+  test('a random bag holds the standard counts for every table from five to fifteen', () => {
+    for (let players = 5; players <= 15; players++) {
+      const game = addSeats(
+        newGame('T'),
+        Array.from({ length: players }, () => ''),
+      );
+      const drawn = randomBag(game, tb, lookup, seeded(players));
+      expect(drawn).not.toBeNull();
+      expect(bagCounts(drawn!, lookup)).toEqual(setupCounts(players)!);
+      expect(bagSize(drawn!)).toBe(players);
+    }
+  });
+
+  test('past fifteen the bag stays at fifteen, and under five there is none', () => {
+    const big = addSeats(
+      newGame('T'),
+      Array.from({ length: 18 }, () => ''),
+    );
+    expect(bagSize(randomBag(big, tb, lookup, seeded(1))!)).toBe(15);
+    expect(randomBag(table('A', 'B', 'C', 'D'), tb, lookup)).toBeNull();
+  });
+
+  test('a seat holding a Traveller is not a player seat', () => {
+    let game = addSeats(newGame('T'), ['A', 'B', 'C', 'D', 'E', 'F']);
+    game = setCharacter(game, id(game, 'F'), 'scapegoat');
+    expect(playerSeats(game, lookup)).toHaveLength(5);
+    expect(bagSize(randomBag(game, tb, lookup, seeded(3))!)).toBe(5);
+  });
+
+  test('a script short of a team cannot fill a bag', () => {
+    const thin = scriptOf({ kind: 'custom', raw: ['chef', 'imp', 'poisoner'], source: 'test' });
+    const game = addSeats(newGame('T'), ['A', 'B', 'C', 'D', 'E']);
+    expect(randomBag(game, thin, lookupFor(thin))).toBeNull();
+  });
+});
+
+describe('dealing', () => {
+  test('every token in the bag lands on exactly one player seat', () => {
+    let game = addSeats(newGame('T'), ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+    game = setCharacter(game, id(game, 'G'), 'gunslinger');
+    game = randomBag(game, tb, lookup, seeded(7))!;
+    const dealt = deal(game, lookup, seeded(8));
+    const held = dealt.seats.filter((seat) => seat.name !== 'G').map((seat) => seat.character);
+    expect([...held].sort()).toEqual(Object.keys(game.bag).sort());
+    expect(dealt.seats.find((seat) => seat.name === 'G')!.character).toBe('gunslinger');
+  });
+
+  test('a short bag leaves seats empty rather than repeating a token', () => {
+    let game = table('A', 'B', 'C');
+    game = toggleBag(game, 'imp');
+    const dealt = deal(game, lookup, seeded(2));
+    expect(dealt.seats.map((seat) => seat.character).filter(Boolean)).toEqual(['imp']);
+  });
+
+  test('duplicates in the bag are dealt as many times as they are there', () => {
+    const game = setBagCount(table('A', 'B', 'C'), 'villageidiot', 3);
+    expect(deal(game, lookup).seats.map((seat) => seat.character)).toEqual(Array(3).fill('villageidiot'));
+  });
+
+  test('clearing the table keeps the seats and nothing else', () => {
+    let game = table('A', 'B');
+    game = cycleLife(setCharacter(game, id(game, 'A'), 'imp'), id(game, 'A'));
+    game = addReminder(game, id(game, 'B'), { character: null, text: 'Drunk' });
+    const cleared = clearTable(game);
+    expect(names(cleared)).toBe('AB');
+    expect(cleared.seats.every((s) => !s.character && !s.dead && s.reminders.length === 0)).toBe(true);
+  });
+});
+
+describe('reading a game back', () => {
+  test('a game survives a round trip through JSON', () => {
+    let game = table('A', 'B');
+    game = addReminder(setCharacter(game, id(game, 'A'), 'imp'), id(game, 'A'), { character: 'imp', text: 'Dead' });
+    expect(reviveGame(JSON.parse(JSON.stringify(game)))).toEqual(game);
+  });
+
+  test('what is missing is filled in and what is not a game is refused', () => {
+    const revived = reviveGame({ id: 'x', seats: [{ name: 'A' }, null, { name: 'B', alignment: 'chaotic' }] });
+    expect(revived!.seats.map((seat) => seat.name)).toEqual(['A', 'B']);
+    expect(revived!.seats[1]!.alignment).toBeNull();
+    expect(revived!.script).toEqual({ kind: 'edition', edition: 'tb' });
+    expect(reviveGame(null)).toBeNull();
+    expect(reviveGame({ seats: [] })).toBeNull();
+    expect(reviveGame([])).toBeNull();
+  });
+});

@@ -1,0 +1,23 @@
+{
+  "name": "grimoire",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "icons": "bun scripts/sync-icons.ts",
+    "dev": "bun scripts/sync-icons.ts && vite",
+    "build": "bun scripts/sync-icons.ts && vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.5"
+  }
+}

@@ -3,3 +3,4 @@ migrations
 dist
 out
 bun.lock
+grimoire/public

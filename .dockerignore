@@ -9,3 +9,6 @@ node_modules/
 .env.*
 logs/
 backups/
+# The bot's image needs the grimoire's manifest (see the Dockerfile) and nothing else of it.
+grimoire/*
+!grimoire/package.json

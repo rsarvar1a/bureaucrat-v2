@@ -1,18 +1,19 @@
 import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
-import type { Linter } from 'eslint';
+import type { ESLint, Linter } from 'eslint';
 
 const forbid = (groups: string[], message: string): Linter.RulesRecord => ({
   'no-restricted-imports': ['error', { patterns: [{ group: groups, message }] }],
 });
 
 export default defineConfig([
-  globalIgnores(['docs/']),
+  globalIgnores(['docs/', 'grimoire/dist/', 'grimoire/public/']),
 
   {
-    files: ['**/*.{js,mjs,cjs,ts,mts,cts}'],
+    files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
     plugins: { js },
     extends: ['js/recommended'],
     languageOptions: { globals: globals.browser },
@@ -34,5 +35,22 @@ export default defineConfig([
       ['**/engine/**', '**/impl/**'],
       'this tier is the bottom of the stack; nothing above it may be used.',
     ),
+  },
+  {
+    files: ['clocktower/**/*.ts'],
+    rules: forbid(
+      ['**/bureaucrat/**', '**/grimoire/**'],
+      'clocktower is shared by the bot and the grimoire; it may depend on neither.',
+    ),
+  },
+  {
+    files: ['grimoire/**/*.{ts,tsx}'],
+    // The plugin's own typings describe its configs more loosely than ESLint's do.
+    plugins: { 'react-hooks': reactHooks as unknown as ESLint.Plugin },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+      ...forbid(['**/bureaucrat/**'], 'the grimoire shares clocktower/ with the bot and nothing else.'),
+    },
   },
 ]);

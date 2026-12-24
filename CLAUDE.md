@@ -1,6 +1,7 @@
 # Bureaucrat v2
 
-Discord bot built with Bun, TypeScript, discord.js, Drizzle ORM, and Postgres.
+Discord bot built with Bun, TypeScript, discord.js, Drizzle ORM, and Postgres. The same repository
+holds the grimoire, a static site (see Grimoire below), as a Bun workspace.
 
 ## Runtime
 
@@ -15,8 +16,9 @@ Default to using Bun instead of Node.js.
 ## Project Structure
 
 The tree is layer-first. `engine/` is reusable machinery, `impl/` is this bot, and
-`schema`/`drizzle`/`utilities`/`strings` sit beneath both. The arrows only point downwards, and
-ESLint enforces it (`eslint.config.ts`).
+`schema`/`drizzle`/`utilities`/`strings` sit beneath both. `clocktower/` is beneath everything:
+the rules and official data of the game itself, shared with the grimoire. The arrows only point
+downwards, and ESLint enforces it (`eslint.config.ts`).
 
 ```
 index.ts                         # Entrypoint (initialize, then log in)
@@ -35,6 +37,9 @@ bureaucrat/
   strings/                       # Every word the bot says, under `S.<area>` (imports nothing)
   utilities/                     # db, logger, env typings
   tests/                         # Mirrors the source tree
+clocktower/                      # The game's own rules, pure: script parsing, night order, jinxes, setup
+  data/                          # Official characters, night sheet, jinxes, icon manifest (see its README)
+grimoire/                        # The grimoire: a React + Vite workspace (see grimoire/README.md)
 migrations/                      # Generated SQL (committed to git)
 docs/interactions/               # ADRs for the view framework
 queries/                         # Hand-run SQL for watching prod (offsite throughput, errors)
@@ -132,6 +137,21 @@ keeps the same 2-day stretch of play by hand. `GuildSettings.statsNormalization`
 a win rate over fewer games is padded up to, half of the missing games won and half lost. `GuildSettings.statsRanking`
 (`/admin config`, Stats) turns `/stats ranking` off for a whole server. Both lists narrow to humans, bots or
 both (`games/stats/kinds.ts`, by `isVirtual`).
+
+## Grimoire
+
+`grimoire/` is a local-play digital grimoire served statically at `bureaucrat.app` (Cloudflare
+Pages, built with `bun run grimoire:build` into `grimoire/dist`; the bot's box is not involved).
+It has no server: games live in the browser's `localStorage`. It is a workspace with its own
+`package.json` and `tsconfig.json` (DOM libs; the root config excludes it), and it may import
+`clocktower/` and nothing of `bureaucrat/`. The bot's image copies only its manifest, which the
+lockfile needs. Its state is pure functions over a `Game` (`src/game/reduce.ts`) applied through
+one store call that keeps undo; a hotkey is a row in `src/hotkeys/actions.ts`; with the grimoire
+hidden nothing secret is rendered. Structure and conventions are in `grimoire/README.md`.
+
+Anything both the bot and the grimoire need to know about the game goes in `clocktower/`, which
+imports nothing and touches no network: `parseScript`, `nightOrder`, `jinxesFor`, `setupCounts`,
+`describe` (a character's ability and reminders, the script's own words before the official ones).
 
 ## Implementation Guidelines
 

@@ -1,0 +1,142 @@
+import { describe, expect, test } from 'bun:test';
+import { describe as describeCharacter } from '@clocktower/characters';
+import { jinxesFor } from '@clocktower/jinxes';
+import { parseScript } from '@clocktower/parse';
+import { setupCounts } from '@clocktower/setup';
+import {
+  alignmentOf,
+  groupByTeam,
+  iconsOf,
+  lookupFor,
+  npcChoices,
+  scriptOf,
+  travellerChoices,
+} from '../src/game/script';
+
+const tb = scriptOf({ kind: 'edition', edition: 'tb' });
+
+describe('a base edition', () => {
+  test('Trouble Brewing has its twenty-two characters and five Travellers', () => {
+    const teams = Object.fromEntries(groupByTeam(tb.characters).map((g) => [g.team, g.characters.length]));
+    expect(teams).toEqual({ townsfolk: 13, outsider: 4, minion: 4, demon: 1, traveler: 5 });
+  });
+
+  test('the same choice is parsed once', () => {
+    expect(scriptOf({ kind: 'edition', edition: 'tb' })).toBe(tb);
+    const raw = ['chef', 'imp'];
+    expect(scriptOf({ kind: 'custom', raw, source: 'a' })).toBe(scriptOf({ kind: 'custom', raw, source: 'b' }));
+  });
+
+  test('a stored script that is not one reads as empty', () => {
+    expect(scriptOf({ kind: 'custom', raw: [42], source: '' }).characters).toEqual([]);
+  });
+});
+
+describe('looking a character up', () => {
+  test('one not on the script falls back to the official data', () => {
+    const lookup = lookupFor(tb);
+    expect(lookup('imp')!.team).toBe('demon');
+    expect(lookup('doomsayer')!.team).toBe('fabled');
+    expect(lookup('nosuchthing')).toBeNull();
+    expect(lookup(null)).toBeNull();
+  });
+
+  test('every official Fabled, Loric and Traveller can be brought in', () => {
+    expect(npcChoices(tb).some((c) => c.team === 'fabled')).toBe(true);
+    expect(npcChoices(tb).some((c) => c.team === 'loric')).toBe(true);
+    const travellers = travellerChoices(tb);
+    expect(
+      travellers
+        .slice(0, 5)
+        .map((c) => c.id)
+        .sort(),
+    ).toEqual(['beggar', 'bureaucrat', 'gunslinger', 'scapegoat', 'thief']);
+    expect(travellers.length).toBeGreaterThan(5);
+  });
+});
+
+describe('icons', () => {
+  const lookup = lookupFor(tb);
+
+  test('an aligned character shows the icon of its alignment', () => {
+    expect(iconsOf(lookup('chef')!, alignmentOf(lookup('chef'), null))[0]).toBe('chef_g');
+    expect(iconsOf(lookup('imp')!, alignmentOf(lookup('imp'), null))[0]).toBe('imp_e');
+    expect(iconsOf(lookup('chef')!, 'evil')[0]).toBe('chef_e');
+  });
+
+  test('a Traveller is unaligned until told otherwise, and a Fabled always is', () => {
+    expect(iconsOf(lookup('beggar')!, null)[0]).toBe('beggar');
+    expect(iconsOf(lookup('beggar')!, 'evil')[0]).toBe('beggar_e');
+    expect(iconsOf(lookup('doomsayer')!, null)).toEqual(['doomsayer', 'fabled']);
+  });
+
+  test('a homebrew character brings its own, flipped when its alignment is', () => {
+    const brew = {
+      id: 'brew',
+      name: 'Brew',
+      team: 'townsfolk' as const,
+      image: ['https://x/a.png', 'https://x/b.png'],
+    };
+    expect(iconsOf(brew, 'good')[0]).toBe('https://x/a.png');
+    expect(iconsOf(brew, 'evil')[0]).toBe('https://x/b.png');
+    expect(iconsOf({ ...brew, image: ['https://x/a.png'] }, 'evil')[0]).toBe('https://x/a.png');
+  });
+
+  test("the last resort is the team's own glyph", () => {
+    expect(iconsOf({ id: 'brew', name: 'Brew', team: 'minion' }, 'evil').at(-1)).toBe('minion');
+    expect(iconsOf({ id: 'odd', name: 'Odd', team: 'unknown' }, null).at(-1)).toBe('custom');
+  });
+});
+
+describe('the shared rules the grimoire leans on', () => {
+  test('setup counts for the smallest and largest tables', () => {
+    expect(setupCounts(5)).toEqual({ townsfolk: 3, outsider: 0, minion: 1, demon: 1 });
+    expect(setupCounts(15)).toEqual({ townsfolk: 9, outsider: 2, minion: 3, demon: 1 });
+    expect(setupCounts(20)).toEqual(setupCounts(15));
+    expect(setupCounts(4)).toBeNull();
+    for (let n = 5; n <= 15; n++) {
+      const c = setupCounts(n)!;
+      expect(c.townsfolk + c.outsider + c.minion + c.demon).toBe(n);
+    }
+  });
+
+  test('an official character is described from the official data', () => {
+    const teller = describeCharacter({ id: 'fortuneteller', name: 'Fortune Teller', team: 'townsfolk' });
+    expect(teller.reminders).toEqual(['Red Herring']);
+    expect(teller.ability).toContain('Demon');
+    expect(describeCharacter({ id: 'baron', name: 'Baron', team: 'minion' }).setup).toBe(true);
+  });
+
+  test('a homebrew entry describes itself', () => {
+    const parsed = parseScript([
+      {
+        id: 'brewer',
+        name: 'Brewer',
+        team: 'townsfolk',
+        ability: 'You brew.',
+        reminders: ['Brewed'],
+        image: 'https://x/a.png',
+      },
+      { id: 'chef', jinxes: [{ id: 'brewer', reason: 'The soup is beer.' }] },
+    ]);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const [brewer, chef] = parsed.script.characters;
+    expect(describeCharacter(brewer!)).toEqual({
+      ability: 'You brew.',
+      reminders: ['Brewed'],
+      remindersGlobal: [],
+      setup: false,
+    });
+    expect(brewer!.image).toEqual(['https://x/a.png']);
+    expect(describeCharacter(chef!).ability).toContain('evil');
+    expect(jinxesFor(parsed.script.characters)).toEqual([{ a: 'chef', b: 'brewer', reason: 'The soup is beer.' }]);
+  });
+
+  test('an official jinx shows only when both characters are on the script', () => {
+    const both = parseScript(['alchemist', 'spy', 'chef']);
+    const one = parseScript(['alchemist', 'chef']);
+    if (!both.ok || !one.ok) throw new Error('unparsed');
+    expect(jinxesFor(both.script.characters).map((j) => [j.a, j.b])).toEqual([['alchemist', 'spy']]);
+    expect(jinxesFor(one.script.characters)).toEqual([]);
+  });
+});

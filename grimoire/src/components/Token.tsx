@@ -1,0 +1,54 @@
+import type { CSSProperties, ReactNode } from 'react';
+import type { Character } from '@clocktower/characters';
+import { alignmentOf, iconsOf } from '../game/script';
+import type { Alignment } from '../game/types';
+import { Icon } from './Icon';
+
+/** The arc every token writes its name along; drawn once, at the root, and referred to by id. */
+export const TokenDefs = () => (
+  <svg className="token-defs" aria-hidden="true">
+    <defs>
+      <path id="token-arc" d="M 13 50 A 37 37 0 0 0 87 50" />
+    </defs>
+  </svg>
+);
+
+type Props = {
+  character: Character | null;
+  /** The seat's override; the character's own alignment when null. */
+  alignment?: Alignment | null;
+  size?: number;
+  /** A number in the corner: a place in the night order, or how many are in the bag. */
+  badge?: ReactNode;
+  /** A marker for a character that changes the setup. */
+  setup?: boolean;
+  empty?: ReactNode;
+  children?: ReactNode;
+};
+
+/** A character token: a disc, the character's picture and its name round the bottom edge. */
+export const Token = ({ character, alignment = null, size, badge, setup, empty, children }: Props) => {
+  const shown = alignmentOf(character, alignment);
+  const style = size ? ({ '--token': `${size}px` } as CSSProperties) : undefined;
+  return (
+    <span className="token" style={style} data-empty={!character || undefined} data-alignment={shown ?? undefined}>
+      {character ? (
+        <>
+          <Icon sources={iconsOf(character, shown)} />
+          <svg className="token-name" viewBox="0 0 100 100" aria-hidden="true">
+            <text style={{ fontSize: character.name.length > 15 ? 8.5 : character.name.length > 11 ? 10 : 11.5 }}>
+              <textPath href="#token-arc" startOffset="50%" textAnchor="middle">
+                {character.name}
+              </textPath>
+            </text>
+          </svg>
+        </>
+      ) : (
+        <span className="token-empty">{empty}</span>
+      )}
+      {setup && <span className="token-setup" title="Changes the setup" />}
+      {badge !== undefined && badge !== null && <span className="token-badge">{badge}</span>}
+      {children}
+    </span>
+  );
+};

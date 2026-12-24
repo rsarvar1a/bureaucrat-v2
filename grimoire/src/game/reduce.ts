@@ -1,8 +1,9 @@
-import { MAX_PLAYERS, setupCounts } from '@clocktower/setup';
-import type { ParsedScript } from '@clocktower/parse';
+import { hasRole, reviveAlignment, setupCounts } from '../pack/rules';
+import type { ParsedScript } from '../pack/script';
+import type { Rulepack } from '../pack/types';
 import { newId } from './ids';
 import { reviveReveal } from './reveal';
-import { CORE_TEAMS, isCore, npcChoices, scriptOf, type Lookup } from './script';
+import { dealtTypes, npcChoices, scriptOf, type Lookup } from './script';
 import type { Alignment, Bluffs, Game, Night, Reminder, ScriptChoice, Seat, Note, Background } from './types';
 
 /**
@@ -22,15 +23,23 @@ export const newSeat = (name = ''): Seat => ({
   reminders: [],
 });
 
-export const newGame = (name: string, now = Date.now()): Game => ({
+/** The pack a game with none named is a game of: every game made before there were packs. */
+export const LEGACY_PACK = 'clocktower';
+
+/** As much of a rulepack as a game is made from: a pack itself, or its line in the list of them. */
+export type PackRef = { id: string; scripts: readonly { id: string }[] };
+
+/** A new game of a rulepack, on the first of its scripts. */
+export const newGame = (name: string, pack: PackRef, now = Date.now()): Game => ({
   id: newId(),
   name,
   createdAt: now,
   updatedAt: now,
-  script: { kind: 'edition', edition: 'tb' },
+  pack: pack.id,
+  script: { kind: 'edition', edition: pack.scripts[0]?.id ?? '' },
   seats: [],
   npcs: [],
-  bluffs: [null, null, null],
+  bluffs: [],
   bag: {},
   notes: [],
   background: null,
@@ -151,14 +160,14 @@ export const moveReminder = (game: Game, fromSeat: string, reminderId: string, t
  * from the old one and may not be on the new one at all. The seats stay, as do the notes. The
  * same script chosen again changes nothing.
  *
- * A Fabled or Loric that the old script brought with it goes with it; so does any the new one
- * could not offer, since one the box does not show could never be put back. One the Storyteller
- * chose from the official ones stays.
+ * An extra that the old script brought with it goes with it; so does any the new one could not
+ * offer, since one the box does not show could never be put back. One the Storyteller chose from
+ * the pack's own stays.
  */
-export const setScript = (game: Game, script: ScriptChoice): Game => {
+export const setScript = (game: Game, script: ScriptChoice, pack: Rulepack): Game => {
   if (JSON.stringify(script) === JSON.stringify(game.script)) return game;
-  const brought = new Set(scriptOf(game.script).characters.map((character) => character.id));
-  const offered = new Set(npcChoices(scriptOf(script)).map((character) => character.id));
+  const brought = new Set(scriptOf(pack, game.script).characters.map((character) => character.id));
+  const offered = new Set(npcChoices(pack, scriptOf(pack, script)).map((character) => character.id));
   return {
     ...clearTable(game),
     script,
@@ -166,32 +175,56 @@ export const setScript = (game: Game, script: ScriptChoice): Game => {
   };
 };
 
+/**
+ * Another rulepack is another game: the table is cleared, the extras go, and the script is the
+ * new pack's first. The seats and their names stay, as do the notes and the background. The
+ * same pack chosen again changes nothing.
+ */
+export const setPack = (game: Game, pack: PackRef): Game =>
+  pack.id === game.pack
+    ? game
+    : {
+        ...clearTable(game),
+        pack: pack.id,
+        script: { kind: 'edition', edition: pack.scripts[0]?.id ?? '' },
+        npcs: [],
+      };
+
 export const toggleNpc = (game: Game, id: string): Game => ({
   ...game,
   npcs: game.npcs.includes(id) ? game.npcs.filter((npc) => npc !== id) : [...game.npcs, id],
 });
 
+/** The most places a bluff tray may have. */
+export const MAX_BLUFFS = 12;
+
+/** The bluff tray as `count` places, the empty ones null. */
+export const bluffsOf = (game: Game, count: number): Bluffs =>
+  Array.from({ length: count }, (_, index) => game.bluffs[index] ?? null);
+
 export const setBluff = (game: Game, index: number, character: string | null): Game => {
-  if (index < 0 || index > 2) return game;
-  const bluffs = [...game.bluffs] as Bluffs;
+  if (index < 0 || index >= MAX_BLUFFS) return game;
+  const bluffs = bluffsOf(game, Math.max(game.bluffs.length, index + 1));
   bluffs[index] = character;
   return { ...game, bluffs };
 };
 
 /**
- * A press on a character in the bluff box. One that is a bluff stops being one. Another takes the
- * place the box was opened on if that is free, else the first free place, else that place anyway.
+ * A press on a character in the bluff box of `count` places. One that is a bluff stops being one.
+ * Another takes the place the box was opened on if that is free, else the first free place, else
+ * that place anyway.
  */
-export const toggleBluff = (game: Game, character: string, opened: number): Game => {
-  const held = game.bluffs.indexOf(character);
+export const toggleBluff = (game: Game, character: string, opened: number, count: number): Game => {
+  const bluffs = bluffsOf(game, count);
+  const held = bluffs.indexOf(character);
   if (held >= 0) return setBluff(game, held, null);
-  const free = game.bluffs[opened] === null ? opened : game.bluffs.indexOf(null);
+  const free = bluffs[opened] === null ? opened : bluffs.indexOf(null);
   return setBluff(game, free >= 0 ? free : opened, character);
 };
 
 /**
  * The table taken down: every seat gone, and with them all that `clearTable` takes. The script, the
- * Fabled, the notes and the background stay, since they are the evening's and not the table's.
+ * extras, the notes and the background stay, since they are the evening's and not the table's.
  */
 export const clearSeats = (game: Game): Game => ({ ...clearTable(game), seats: [] });
 
@@ -243,15 +276,15 @@ export const setNight = (game: Game, night: Night): Game => ({ ...game, night })
 export const setGrimShown = (game: Game, grimShown: boolean): Game => ({ ...game, grimShown });
 
 /**
- * What a token in the bag is filed under: its character, and `@good` or `@evil` after it when it
- * is to be dealt as other than the character's own alignment.
+ * What a token in the bag is filed under: its character, and `@` and an alignment after it when
+ * it is to be dealt as other than the character's own.
  */
 export const bagKey = (character: string, alignment: Alignment | null = null): string =>
   alignment ? `${character}@${alignment}` : character;
 
 export const fromBagKey = (key: string): { character: string; alignment: Alignment | null } => {
   const [character = key, alignment] = key.split('@');
-  return { character, alignment: alignment === 'good' || alignment === 'evil' ? alignment : null };
+  return { character, alignment: reviveAlignment(alignment) };
 };
 
 /** How many of one token (see `bagKey`) are in the bag; nought takes it out. */
@@ -278,9 +311,9 @@ export const clearBag = (game: Game): Game => ({ ...game, bag: {} });
 
 export const bagSize = (game: Game): number => Object.values(game.bag).reduce((sum, n) => sum + n, 0);
 
-/** The seats a character is dealt to: every one that is not holding a Traveller. */
-export const playerSeats = (game: Game, lookup: Lookup): Seat[] =>
-  game.seats.filter((seat) => lookup(seat.character)?.team !== 'traveler');
+/** The seats a character is dealt to: every one that is not holding a character of a `seated` type. */
+export const playerSeats = (game: Game, pack: Rulepack, lookup: Lookup): Seat[] =>
+  game.seats.filter((seat) => !hasRole(pack, lookup(seat.character)?.team, 'seated'));
 
 export const shuffled = <T>(items: readonly T[], rng: Rng = Math.random): T[] => {
   const out = [...items];
@@ -292,45 +325,52 @@ export const shuffled = <T>(items: readonly T[], rng: Rng = Math.random): T[] =>
 };
 
 /**
- * A bag drawn at random for the table as it stands: the standard count of each team for the
- * number of players, from this script. It does not read abilities, so a character that changes
- * the setup (a Baron) is left for the Storyteller to account for. Null when the table is too
- * small to set up or the script has too few of a team.
+ * A bag drawn at random for the table as it stands: the pack's count of each type for the number
+ * of players, from this script. It does not read abilities, so a character that changes the
+ * setup is left for the Storyteller to account for. Null when the pack has no setup table, the
+ * table is too small to set up or the script has too few of a type.
  */
-export const randomBag = (game: Game, script: ParsedScript, lookup: Lookup, rng: Rng = Math.random): Game | null => {
-  const counts = setupCounts(Math.min(playerSeats(game, lookup).length, MAX_PLAYERS));
+export const randomBag = (
+  game: Game,
+  pack: Rulepack,
+  script: ParsedScript,
+  lookup: Lookup,
+  rng: Rng = Math.random,
+): Game | null => {
+  const counts = setupCounts(pack, playerSeats(game, pack, lookup).length);
   if (!counts) return null;
   const bag: Record<string, number> = {};
-  for (const team of CORE_TEAMS) {
+  for (const team of dealtTypes(pack)) {
+    const wanted = counts[team] ?? 0;
     const pool = script.characters.filter((c) => c.team === team);
-    if (pool.length < counts[team]) return null;
-    for (const character of shuffled(pool, rng).slice(0, counts[team])) bag[character.id] = 1;
+    if (pool.length < wanted) return null;
+    for (const character of shuffled(pool, rng).slice(0, wanted)) bag[character.id] = 1;
   }
   return { ...game, bag };
 };
 
-/** How many of each team the bag holds. */
-export const bagCounts = (game: Game, lookup: Lookup): Record<(typeof CORE_TEAMS)[number], number> => {
-  const counts = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
+/** How many of each dealt type the bag holds. */
+export const bagCounts = (game: Game, pack: Rulepack, lookup: Lookup): Record<string, number> => {
+  const counts: Record<string, number> = Object.fromEntries(dealtTypes(pack).map((team) => [team, 0]));
   for (const [key, n] of Object.entries(game.bag)) {
     const team = lookup(fromBagKey(key).character)?.team;
-    if (team && isCore(team)) counts[team] += n;
+    if (team !== undefined && team in counts) counts[team] = (counts[team] ?? 0) + n;
   }
   return counts;
 };
 
 /**
- * Deals the bag onto the player seats at random, one token each. A seat holding a Traveller is
- * passed over. With fewer tokens than seats the last seats dealt to are left empty, and spare
+ * Deals the bag onto the player seats at random, one token each. A seat holding a character of a
+ * `seated` type is passed over. With fewer tokens than seats the last seats dealt to are left empty, and spare
  * tokens stay in the bag undealt. A dealt seat takes the alignment its token was put in the bag
  * with, which for most is none: the character's own.
  */
-export const deal = (game: Game, lookup: Lookup, rng: Rng = Math.random): Game => {
+export const deal = (game: Game, pack: Rulepack, lookup: Lookup, rng: Rng = Math.random): Game => {
   const tokens = shuffled(
     Object.entries(game.bag).flatMap(([key, n]) => Array.from({ length: n }, () => fromBagKey(key))),
     rng,
   );
-  const players = new Set(playerSeats(game, lookup).map((seat) => seat.id));
+  const players = new Set(playerSeats(game, pack, lookup).map((seat) => seat.id));
   let next = 0;
   return {
     ...game,
@@ -346,7 +386,7 @@ export const deal = (game: Game, lookup: Lookup, rng: Rng = Math.random): Game =
 
 /**
  * Back to an undealt table: the seats and their names stay, and everything a game put on them
- * goes, with the bluffs and the bag. The script, the Fabled and the notes are not the table's.
+ * goes, with the bluffs and the bag. The script, the extras and the notes are not the table's.
  */
 export function clearTable(game: Game): Game {
   return clearedTable(game);
@@ -362,7 +402,7 @@ const clearedTable = (game: Game): Game => ({
     voteUsed: false,
     reminders: [],
   })),
-  bluffs: [null, null, null],
+  bluffs: [],
   bag: {},
   night: 'first',
   reveal: null,
@@ -371,8 +411,8 @@ const clearedTable = (game: Game): Game => ({
 export type Tally = { players: number; travellers: number; alive: number; votes: number; majority: number };
 
 /** The numbers in the middle of the town square. A dead player votes once more; half the living, rounded up, executes. */
-export const tally = (game: Game, lookup: Lookup): Tally => {
-  const travellers = game.seats.filter((seat) => lookup(seat.character)?.team === 'traveler').length;
+export const tally = (game: Game, pack: Rulepack, lookup: Lookup): Tally => {
+  const travellers = game.seats.filter((seat) => hasRole(pack, lookup(seat.character)?.team, 'seated')).length;
   const alive = game.seats.filter((seat) => !seat.dead).length;
   return {
     players: game.seats.length - travellers,
@@ -388,14 +428,20 @@ export const reviveGame = (raw: unknown): Game | null => {
   if (!raw || typeof raw !== 'object') return null;
   const record = raw as Partial<Game>;
   if (typeof record.id !== 'string' || !Array.isArray(record.seats)) return null;
-  const base = newGame(typeof record.name === 'string' ? record.name : 'Imported game');
+  // A game from before there were rulepacks names none, and is a game of the one there was.
+  // One made before any pack was chosen says so with an empty id, and still has none.
+  const pack =
+    typeof record.pack === 'string' && (record.pack === '' || /^[a-z0-9][a-z0-9_-]{0,31}$/.test(record.pack))
+      ? record.pack
+      : LEGACY_PACK;
+  const base = newGame(typeof record.name === 'string' ? record.name : 'Imported game', { id: pack, scripts: [] });
   const script: ScriptChoice =
     record.script?.kind === 'custom' && Array.isArray(record.script.raw)
       ? { kind: 'custom', raw: record.script.raw, source: String(record.script.source ?? '') }
-      : record.script?.kind === 'edition' && ['tb', 'bmr', 'snv'].includes(record.script.edition)
+      : record.script?.kind === 'edition' && typeof record.script.edition === 'string'
         ? { kind: 'edition', edition: record.script.edition }
         : base.script;
-  const bluffs = Array.isArray(record.bluffs) ? record.bluffs : [];
+  const bluffs: unknown[] = Array.isArray(record.bluffs) ? record.bluffs.slice(0, MAX_BLUFFS) : [];
   return {
     ...base,
     id: record.id,
@@ -410,7 +456,7 @@ export const reviveGame = (raw: unknown): Game | null => {
         name: typeof seat.name === 'string' ? seat.name : '',
         pronouns: typeof seat.pronouns === 'string' ? seat.pronouns : '',
         character: typeof seat.character === 'string' ? seat.character : null,
-        alignment: seat.alignment === 'good' || seat.alignment === 'evil' ? seat.alignment : null,
+        alignment: reviveAlignment(seat.alignment),
         dead: seat.dead === true,
         voteUsed: seat.voteUsed === true,
         reminders: Array.isArray(seat.reminders)
@@ -424,7 +470,7 @@ export const reviveGame = (raw: unknown): Game | null => {
           : [],
       })),
     npcs: Array.isArray(record.npcs) ? record.npcs.filter((id): id is string => typeof id === 'string') : [],
-    bluffs: [0, 1, 2].map((i) => (typeof bluffs[i] === 'string' ? bluffs[i] : null)) as Bluffs,
+    bluffs: bluffs.map((bluff): string | null => (typeof bluff === 'string' ? bluff : null)),
     bag:
       record.bag && typeof record.bag === 'object'
         ? Object.fromEntries(Object.entries(record.bag).filter(([, n]) => typeof n === 'number' && n > 0))

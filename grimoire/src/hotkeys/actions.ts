@@ -7,16 +7,16 @@ import type { Binding } from './bindings';
 export const ACTIONS = [
   { id: 'pane.seats', group: 'Panes', label: 'Seats', default: { code: 'Digit1' } },
   { id: 'pane.script', group: 'Panes', label: 'Script', default: { code: 'Digit2' } },
-  { id: 'pane.npcs', group: 'Panes', label: 'Fabled & Loric', default: { code: 'Digit3' } },
+  { id: 'pane.npcs', group: 'Panes', label: 'Extras', default: { code: 'Digit3' } },
   { id: 'pane.selection', group: 'Panes', label: 'Character selection', default: { code: 'Digit4' } },
   { id: 'pane.grimoire', group: 'Panes', label: 'Grimoire (close everything)', default: { code: 'Digit5' } },
   { id: 'pane.reveal', group: 'Panes', label: 'Reveal', default: { code: 'Digit6' } },
   { id: 'sheet.characters', group: 'Panels', label: 'Sheet: characters', default: { code: 'KeyS' } },
   { id: 'sheet.first', group: 'Panels', label: 'Sheet: first night', default: { code: 'KeyF' } },
   { id: 'sheet.other', group: 'Panels', label: 'Sheet: other nights', default: { code: 'KeyO' } },
-  { id: 'panel.left', group: 'Panels', label: 'Bluffs, Fabled & Loric panel', default: { code: 'KeyL' } },
+  { id: 'panel.left', group: 'Panels', label: 'Tokens panel', default: { code: 'KeyL' } },
   { id: 'panel.notes', group: 'Panels', label: 'Notes panel', default: { code: 'KeyN' } },
-  { id: 'pane.bluffs', group: 'Panes', label: 'Demon bluffs', default: { code: 'KeyB' } },
+  { id: 'pane.bluffs', group: 'Panes', label: 'Bluffs', default: { code: 'KeyB' } },
   { id: 'pane.games', group: 'Panes', label: 'Games', default: { code: 'KeyM' } },
   { id: 'pane.state', group: 'Panes', label: 'Gamestate: copy or load', default: { code: 'KeyE' } },
   { id: 'pane.settings', group: 'Panes', label: 'Settings', default: { code: 'Comma' } },
@@ -54,6 +54,42 @@ const REVEAL_KEEPS: ReadonlySet<ActionId> = new Set([
 /** Whether an action's key does anything: in the reveal only its own keys and the few it keeps, outside it all the rest. */
 export const usable = (id: ActionId, reveal: boolean): boolean =>
   reveal ? REVEAL_ONLY.has(id) || REVEAL_KEEPS.has(id) : !REVEAL_ONLY.has(id);
+
+/**
+ * What of the page the rulepack in use has, that some actions are about: its bluff tray and its
+ * extras tray, by what it calls them, a night order, and a setup table.
+ */
+export type Has = { bluffs: string | null; extras: string | null; night: boolean; setup: boolean };
+
+const NEEDS: Partial<Record<ActionId, (has: Has) => boolean>> = {
+  'pane.npcs': (has) => has.extras !== null,
+  'pane.bluffs': (has) => has.bluffs !== null,
+  'panel.left': (has) => has.bluffs !== null || has.extras !== null,
+  'sheet.first': (has) => has.night,
+  'sheet.other': (has) => has.night,
+  'night.badges': (has) => has.night,
+  'selection.shuffle': (has) => has.setup,
+};
+
+/** Whether the rulepack in use has what an action is about. One it has not is not offered and its key does nothing. */
+export const offered = (id: ActionId, has: Has): boolean => NEEDS[id]?.(has) ?? true;
+
+const LABELS = Object.fromEntries(ACTIONS.map((action) => [action.id, action.label])) as Record<ActionId, string>;
+
+/** What an action is called: the trays by the rulepack's own names for them. */
+export const labelOf = (id: ActionId, has: Has): string => {
+  if (id === 'pane.npcs' && has.extras) return has.extras;
+  if (id === 'pane.bluffs' && has.bluffs) return has.bluffs;
+  if (id === 'panel.left' && (has.bluffs || has.extras)) {
+    return `${[has.bluffs, has.extras].filter(Boolean).join(' & ')} panel`;
+  }
+  return LABELS[id];
+};
+
+/** The keys that still work while a game's rulepack is not in this browser: enough to fetch it or go elsewhere. */
+const GATE_KEEPS: ReadonlySet<ActionId> = new Set(['pane.games', 'pane.settings', 'pane.close']);
+
+export const keptAtGate = (id: ActionId): boolean => GATE_KEEPS.has(id);
 
 /** Whether two actions are ever live at once, and so whether sharing a key is a clash. */
 export const together = (a: ActionId, b: ActionId): boolean =>

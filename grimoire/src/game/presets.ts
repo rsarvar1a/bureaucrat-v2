@@ -16,7 +16,7 @@ type Palette = {
   accent: string;
   onAccent: string;
   title: string;
-  /** The five teams: Townsfolk, Outsiders, Minions, Demons, Travellers. */
+  /** The five colours a rulepack's types wear, in the theme's order (see `ELEMENTS`). */
   teams: [string, string, string, string, string];
 };
 

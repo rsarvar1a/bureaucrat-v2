@@ -3,16 +3,58 @@ import { useTouch } from '../store/screen';
 import { Field, Segmented } from '../components/Controls';
 import { REMINDER_GAP } from '../game/layout';
 import { Modal } from '../components/Modal';
-import { ACTIONS, together, type ActionId } from '../hotkeys/actions';
+import { ACTIONS, labelOf, offered, together, type ActionId } from '../hotkeys/actions';
 import { bindingOf, conflicts, formatBinding } from '../hotkeys/bindings';
-import { isMac, useBindings } from '../store/hooks';
+import { isMac, useBindings, useHas, usePack } from '../store/hooks';
 import { customFrom, touched } from '../game/theme';
 import { useSettings } from '../store/settings';
 import { ThemeEditor } from './ThemeEditor';
 import { useUi } from '../store/ui';
 
 const GROUPS = [...new Set(ACTIONS.map((action) => action.group))];
-const LABEL = Object.fromEntries(ACTIONS.map((action) => [action.id, action.label])) as Record<ActionId, string>;
+
+const COFFEE = 'https://www.buymeacoffee.com/rsarvaria';
+
+/**
+ * The last of the pane: what this is, whose game the rulepack in use is, and a cup of coffee. The
+ * button is drawn here in the text face of the theme, so showing it asks nothing of anyone else's
+ * server; only a press goes there.
+ */
+const About = () => {
+  const pack = usePack();
+  return (
+    <div className="about">
+      <p className="muted small">
+        This is an unofficial tool for running hidden-role games at your own table. It knows no game of its own: each
+        comes from a rulepack, and a game's names, rules and art belong to whoever made it.
+      </p>
+      {pack.notice && (
+        <p className="muted small">
+          <strong>{pack.name}.</strong> {pack.notice}
+        </p>
+      )}
+      <a className="coffee" href={COFFEE} target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M5 9h12l-1.2 9.2A2 2 0 0 1 13.8 20H8.2a2 2 0 0 1-2-1.8z"
+            fill="#FFDD00"
+            stroke="#fff"
+            strokeWidth="1.4"
+          />
+          <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H16.4" fill="none" stroke="#fff" strokeWidth="1.4" />
+          <path
+            d="M8.5 6.5c0-1.2 1-1.3 1-2.5M12 6.5c0-1.2 1-1.3 1-2.5"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </svg>
+        Buy me a coffee
+      </a>
+    </div>
+  );
+};
 
 /** Settings: the keys, first of all. Click a key and press another to rebind it. */
 type Sized = 'tokenScale' | 'reminderScale' | 'tokenSpacing' | 'reminderGap';
@@ -72,6 +114,7 @@ export const SettingsPane = () => {
   const setCapturing = useUi((state) => state.setCapturing);
   const bindings = useBindings();
   const clashes = useMemo(() => conflicts(bindings, together), [bindings]);
+  const has = useHas();
   const [capturing, setCapture] = useState<ActionId | null>(null);
 
   // While a row waits for its key, every key press is that row's: Escape gives up, Backspace
@@ -100,17 +143,7 @@ export const SettingsPane = () => {
   }, [capturing, bind, setCapturing]);
 
   return (
-    <Modal
-      title="Settings"
-      size="broad"
-      footer={
-        <p className="muted small">
-          This is an unofficial tool. Blood on the Clocktower, its characters and their artwork are trademarks and
-          property of The Pandemonium Institute, used under its Community Created Content Policy; this site is not
-          affiliated with or endorsed by it.
-        </p>
-      }
-    >
+    <Modal title="Settings" size="broad" footer={<About />}>
       <h3>Grimoire</h3>
       <Field label="Theme">
         <Segmented
@@ -171,11 +204,11 @@ export const SettingsPane = () => {
               <h4>{group}</h4>
               <table className="keys">
                 <tbody>
-                  {ACTIONS.filter((action) => action.group === group).map((action) => {
+                  {ACTIONS.filter((action) => action.group === group && offered(action.id, has)).map((action) => {
                     const clash = clashes[action.id];
                     return (
                       <tr key={action.id}>
-                        <td>{action.label}</td>
+                        <td>{labelOf(action.id, has)}</td>
                         <td>
                           <button
                             className="key"
@@ -187,7 +220,9 @@ export const SettingsPane = () => {
                           </button>
                         </td>
                         <td className="small">
-                          {clash && <span className="error">Also {clash.map((id) => LABEL[id]).join(', ')}</span>}
+                          {clash && (
+                            <span className="error">Also {clash.map((id) => labelOf(id, has)).join(', ')}</span>
+                          )}
                         </td>
                         <td>
                           <button

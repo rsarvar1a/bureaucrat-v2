@@ -1,125 +1,106 @@
-import { defaultAlignment } from '@clocktower/alignment';
-import {
-  editionCharacters,
-  normalizeId,
-  OFFICIAL,
-  officialCharacter,
-  TEAM_ORDER,
-  type Character,
-  type Team,
-} from '@clocktower/characters';
-import { parseScript, type ParsedScript } from '@clocktower/parse';
-import type { Alignment, EditionId, ScriptChoice } from './types';
-
-export const EDITION_NAME: Record<EditionId, string> = {
-  tb: 'Trouble Brewing',
-  bmr: 'Bad Moon Rising',
-  snv: 'Sects & Violets',
-};
-
-const editions = new Map<EditionId, ParsedScript>();
-const customs = new WeakMap<unknown[], ParsedScript>();
+import { hasRole, packCharacter, scriptCharacters, typeOrder, typesOf } from '../pack/rules';
+import { parseScript, type ParsedScript } from '../pack/script';
+import type { Character, Rulepack } from '../pack/types';
+import type { ScriptChoice } from './types';
 
 const EMPTY: ParsedScript = { name: null, author: null, characters: [], nights: null };
 
-/** The script a game plays, parsed once per choice. A stored script that no longer parses reads as empty. */
-export const scriptOf = (choice: ScriptChoice): ParsedScript => {
+const editions = new WeakMap<Rulepack, Map<string, ParsedScript>>();
+const customs = new WeakMap<Rulepack, WeakMap<unknown[], ParsedScript>>();
+
+/**
+ * The script a game plays, parsed once per pack and choice. One of the pack's own by id (one it
+ * does not have reads as its first); a stored script that no longer parses reads as empty.
+ */
+export const scriptOf = (pack: Rulepack, choice: ScriptChoice): ParsedScript => {
   if (choice.kind === 'edition') {
-    let script = editions.get(choice.edition);
+    let known = editions.get(pack);
+    if (!known) editions.set(pack, (known = new Map()));
+    const own = pack.scripts.find((script) => script.id === choice.edition) ?? pack.scripts[0];
+    if (!own) return EMPTY;
+    let script = known.get(own.id);
     if (!script) {
       script = {
-        name: EDITION_NAME[choice.edition],
-        author: null,
-        characters: editionCharacters(choice.edition),
+        name: own.name,
+        author: own.author ?? null,
+        characters: scriptCharacters(pack, own.id),
         nights: null,
       };
-      editions.set(choice.edition, script);
+      known.set(own.id, script);
     }
     return script;
   }
-  let script = customs.get(choice.raw);
+  let known = customs.get(pack);
+  if (!known) customs.set(pack, (known = new WeakMap()));
+  let script = known.get(choice.raw);
   if (!script) {
-    const parsed = parseScript(choice.raw);
+    const parsed = parseScript(choice.raw, pack);
     script = parsed.ok ? parsed.script : EMPTY;
-    customs.set(choice.raw, script);
+    known.set(choice.raw, script);
   }
   return script;
 };
 
-export const scriptName = (choice: ScriptChoice): string => scriptOf(choice).name ?? 'Custom script';
+export const scriptName = (pack: Rulepack, choice: ScriptChoice): string =>
+  scriptOf(pack, choice).name ?? 'Custom script';
 
 /**
- * A character by id: the script's own entry first, then the official one, so a Traveller or a
- * Fabled brought in from outside the script still has a name and a team.
+ * What a game's script is called, without its rulepack at hand: a loaded script by the name it
+ * gives itself, one of the pack's own by the name in `scripts` (what a list of packs keeps).
+ */
+export const scriptTitle = (choice: ScriptChoice, scripts: readonly { id: string; name: string }[] = []): string => {
+  if (choice.kind === 'edition') {
+    return (scripts.find((script) => script.id === choice.edition) ?? scripts[0])?.name ?? choice.edition;
+  }
+  const meta = choice.raw.find(
+    (entry) => !!entry && typeof entry === 'object' && (entry as { id?: unknown }).id === '_meta',
+  ) as { name?: unknown } | undefined;
+  return typeof meta?.name === 'string' && meta.name.trim() ? meta.name.trim() : 'Custom script';
+};
+
+/**
+ * A character by id: the script's own entry first, then the pack's, so one brought in from
+ * outside the script still has a name and a type.
  */
 export type Lookup = (id: string | null | undefined) => Character | null;
 
-export const lookupFor = (script: ParsedScript): Lookup => {
+export const lookupFor = (pack: Rulepack, script: ParsedScript): Lookup => {
   const onScript = new Map(script.characters.map((c) => [c.id, c]));
-  return (id) => (id ? (onScript.get(id) ?? officialCharacter(id)) : null);
+  return (id) => (id ? (onScript.get(id) ?? packCharacter(pack, id)) : null);
 };
 
-export type TeamGroup = { team: Team | 'unknown'; characters: Character[] };
+export type TeamGroup = { team: string; characters: Character[] };
 
-/** Characters grouped by team in the usual order, empty teams left out. */
-export const groupByTeam = (characters: Character[], teams: readonly (Team | 'unknown')[] = TEAM_ORDER): TeamGroup[] =>
+/** Characters grouped by type in the pack's order, empty groups left out. */
+export const groupByTeam = (
+  pack: Rulepack,
+  characters: Character[],
+  teams: readonly string[] = typeOrder(pack),
+): TeamGroup[] =>
   teams
     .map((team) => ({ team, characters: characters.filter((c) => c.team === team) }))
     .filter((group) => group.characters.length > 0);
 
-/** The teams a player's token is dealt from. */
-export const CORE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon'] as const satisfies readonly Team[];
-export type CoreTeam = (typeof CORE_TEAMS)[number];
+/** The types a player's token is dealt from. */
+export const dealtTypes = (pack: Rulepack): string[] => typesOf(pack, 'dealt').map((type) => type.id);
 
-export const isCore = (team: Team | 'unknown'): team is CoreTeam => (CORE_TEAMS as readonly string[]).includes(team);
+/** Whether a character holds a seat: anything but one of an `extra` type. */
+export const holdsSeat = (pack: Rulepack, character: Character): boolean => !hasRole(pack, character.team, 'extra');
 
-/** Every Fabled and Loric there is to choose from: the script's own first, then the official ones. */
-export const npcChoices = (script: ParsedScript): Character[] => {
-  const own = script.characters.filter((c) => c.team === 'fabled' || c.team === 'loric');
+/** Every character of an `extra` type there is to choose from: the script's own first, then the pack's. */
+export const npcChoices = (pack: Rulepack, script: ParsedScript): Character[] => {
+  const own = script.characters.filter((c) => hasRole(pack, c.team, 'extra'));
   const seen = new Set(own.map((c) => c.id));
-  const official = [...editionCharacters('fabled'), ...editionCharacters('loric')].filter((c) => !seen.has(c.id));
-  return [...own, ...official];
+  const rest = pack.characters
+    .filter((c) => hasRole(pack, c.type, 'extra') && !seen.has(c.id))
+    .map((c) => ({ id: c.id, name: c.name, team: c.type }));
+  return [...own, ...rest];
 };
 
-/** The official Travellers the script does not list: any of them may still arrive at the table. */
-export const otherTravellers = (script: ParsedScript): Character[] => {
+/** The pack's characters of `seated` types that the script does not list: any of them may still arrive at the table. */
+export const otherSeated = (pack: Rulepack, script: ParsedScript): Character[] => {
   const seen = new Set(script.characters.map((c) => c.id));
-  return Object.entries(OFFICIAL)
-    .filter(([id, role]) => role.team === 'traveler' && !seen.has(id))
-    .map(([id, role]) => ({ id, name: role.name, team: role.team }));
-};
-
-/** What a seat is: its override, else what its character's team starts as. */
-export const alignmentOf = (character: Character | null, override: Alignment | null): Alignment | null =>
-  override ?? defaultAlignment(character?.team);
-
-/**
- * Where a character's picture is, best first. The release icons are `<id>_g` and `<id>_e` for a
- * character that has an alignment and plain `<id>` for one that has none; a homebrew entry
- * brings its own, the usual one then the flipped one (for a Traveller: unaligned, good, evil).
- * A bare name is one of the bundled icons; anything with a scheme is used as it is.
- */
-export const iconsOf = (character: Character, alignment: Alignment | null): string[] => {
-  const team = character.team;
-  const usual = defaultAlignment(team);
-  const generic = team === 'unknown' ? 'custom' : team === 'traveler' ? 'traveller' : team;
-  const suffix = alignment === 'good' ? '_g' : alignment === 'evil' ? '_e' : '';
-  const fallback = team === 'fabled' || team === 'loric' ? [generic] : [`${generic}${suffix}`, generic];
-
-  if (character.image && character.image.length > 0) {
-    const [first, second, third] = character.image;
-    const own =
-      team === 'traveler'
-        ? alignment === 'good'
-          ? (second ?? first)
-          : alignment === 'evil'
-            ? (third ?? first)
-            : first
-        : alignment && usual && alignment !== usual
-          ? (second ?? first)
-          : first;
-    return [own!, ...fallback];
-  }
-  const id = normalizeId(character.id);
-  return [...new Set([`${id}${suffix}`, id, ...fallback])];
+  return pack.characters
+    .filter((c) => hasRole(pack, c.type, 'seated') && !seen.has(c.id))
+    .map((c) => ({ id: c.id, name: c.name, team: c.type }));
 };

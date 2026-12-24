@@ -64,12 +64,12 @@ const Custom = ({
  */
 export const ReminderPane = ({ seatId, reminderId }: { seatId: string; reminderId?: string }) => {
   // In the reveal the seat, its reminders and the characters at the table are the reveal's own.
-  const { game: real, script, lookup } = useTable();
+  const { game: real, pack, script, lookup } = useTable();
   const game = useMemo(() => tableOf(real), [real]);
   const close = useUi((state) => state.close);
   const [box, setBox] = useState<'table' | 'other'>('table');
   const [writing, setWriting] = useState(false);
-  const choices = useMemo(() => reminderChoices(game, script, lookup), [game, script, lookup]);
+  const choices = useMemo(() => reminderChoices(game, pack, script, lookup), [game, pack, script, lookup]);
 
   const seat = game.seats.find((s) => s.id === seatId);
   if (!seat) return null;

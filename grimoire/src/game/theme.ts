@@ -20,11 +20,13 @@ export const ELEMENTS = [
   { key: 'accent', label: 'Accent', group: 'Accent' },
   { key: 'onAccent', label: 'Text on the accent', group: 'Accent' },
   { key: 'held', label: 'In play', group: 'Accent' },
-  { key: 'good', label: 'Townsfolk', group: 'Teams' },
-  { key: 'outsider', label: 'Outsiders', group: 'Teams' },
-  { key: 'minion', label: 'Minions', group: 'Teams' },
-  { key: 'evil', label: 'Demons', group: 'Teams' },
-  { key: 'traveler', label: 'Travellers', group: 'Teams' },
+  // Five colours a rulepack's types and alignments wear (its `tone`s). The editor names each by
+  // whatever of the pack in use wears it; these are what they are called when nothing does.
+  { key: 'good', label: 'First', group: 'Teams' },
+  { key: 'outsider', label: 'Second', group: 'Teams' },
+  { key: 'minion', label: 'Third', group: 'Teams' },
+  { key: 'evil', label: 'Fourth', group: 'Teams' },
+  { key: 'traveler', label: 'Fifth', group: 'Teams' },
   { key: 'token', label: 'Tokens', group: 'Tokens' },
   { key: 'tokenInk', label: 'Token lettering', group: 'Tokens' },
   { key: 'reminder', label: 'Reminders', group: 'Tokens' },

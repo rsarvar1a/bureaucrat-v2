@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { useGame } from '../store/games';
+import { useHas } from '../store/hooks';
 import { useSettings, type PanelId } from '../store/settings';
 
-const PANELS: { id: PanelId; label: string; secret: boolean }[] = [
-  { id: 'left', label: 'Bluffs', secret: true },
+const ALL: { id: PanelId; label: string; secret: boolean }[] = [
+  { id: 'left', label: 'Tokens', secret: true },
   { id: 'right', label: 'Sheet', secret: false },
   { id: 'notes', label: 'Notes', secret: true },
 ];
@@ -16,6 +17,12 @@ export const Dock = () => {
   const panels = useSettings((state) => state.panels);
   const setPanel = useSettings((state) => state.setPanel);
   const shown = useGame().grimShown;
+  const has = useHas();
+  // The left panel is the rulepack's trays, called what it calls them; a pack with none has no such panel.
+  const tray = has.bluffs ?? has.extras;
+  const PANELS = ALL.filter((panel) => panel.id !== 'left' || tray !== null).map((panel) =>
+    panel.id === 'left' && tray ? { ...panel, label: tray } : panel,
+  );
   const up = PANELS.filter((panel) => panels[panel.id].open).map((panel) => panel.id);
 
   const show = (id: PanelId | null) => PANELS.forEach((panel) => setPanel(panel.id, { open: panel.id === id }));

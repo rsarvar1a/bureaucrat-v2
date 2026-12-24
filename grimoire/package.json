@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "icons": "bun scripts/sync-icons.ts",
-    "dev": "bun scripts/sync-icons.ts && vite",
-    "build": "bun scripts/sync-icons.ts && vite build",
+    "packs": "bun scripts/build-packs.ts",
+    "pack:official": "bun scripts/build-official-pack.ts",
+    "pack:example": "bun scripts/build-example-pack.ts",
+    "dev": "bun scripts/build-packs.ts && vite",
+    "build": "bun scripts/build-packs.ts && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit -p ."
   },
@@ -18,6 +20,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "sharp": "^0.35.6",
     "vite": "^8.4.5"
   }
 }

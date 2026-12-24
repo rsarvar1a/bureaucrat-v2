@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react';
-import type { Character } from '@clocktower/characters';
 import { CURVED_UP_TO } from '../game/reminders';
-import { alignmentOf, iconsOf } from '../game/script';
+import { alignmentOf, iconsOf } from '../pack/rules';
+import type { Character } from '../pack/types';
+import { usePack } from '../store/hooks';
 import { Icon } from './Icon';
 
 /** Body type in its own casing runs narrower than the token names' capitals, so it can stand larger. */
@@ -22,6 +23,7 @@ export const ReminderToken = ({
   text: string;
   size?: number;
 }) => {
+  const pack = usePack();
   const curved = character !== null || text.length <= CURVED_UP_TO;
   return (
     <span
@@ -29,7 +31,7 @@ export const ReminderToken = ({
       style={size ? ({ '--rtoken': `${size}px` } as CSSProperties) : undefined}
       data-custom={character === null || undefined}
     >
-      {character && <Icon sources={iconsOf(character, alignmentOf(character, null))} />}
+      {character && <Icon sources={iconsOf(pack, character, alignmentOf(pack, character, null))} />}
       {curved ? (
         <svg className="token-name rtoken-name" viewBox="0 0 100 100" aria-hidden="true">
           <text style={{ fontSize: sizeFor(text.length) }}>

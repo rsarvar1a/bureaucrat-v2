@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Kbd } from '../components/Controls';
-import type { ActionId } from '../hotkeys/actions';
+import { keptAtGate, labelOf, offered, type ActionId } from '../hotkeys/actions';
 import { run } from '../hotkeys/run';
 import { maySteps, restartReveal } from '../game/reveal';
 import { apply, useGame, useGames } from '../store/games';
-import { useKey } from '../store/hooks';
+import { useHas, useKey, usePackState } from '../store/hooks';
 import { useCompact } from '../store/screen';
 import { useSettings } from '../store/settings';
 import { useUi, type Pane } from '../store/ui';
@@ -24,6 +24,9 @@ const Action = ({
   icon?: ReactNode;
 }) => {
   const key = useKey(action);
+  // With the game's rulepack not here there is no table to act on: only what the gate keeps is offered.
+  const gated = usePackState() !== 'ready' && !keptAtGate(action);
+  if (gated) return null;
   if (icon) {
     const label = typeof children === 'string' ? children : undefined;
     return (
@@ -107,7 +110,7 @@ const MenuIcon = () => (
 const MENU = [
   { action: 'pane.seats', label: 'Seats', kind: 'seats' },
   { action: 'pane.script', label: 'Script', kind: 'script' },
-  { action: 'pane.npcs', label: 'Fabled & Loric', kind: 'npcs' },
+  { action: 'pane.npcs', label: null, kind: 'npcs' },
   { action: 'pane.selection', label: 'Characters', kind: 'selection' },
   { action: 'pane.reveal', label: 'Reveal', kind: null },
   { action: 'pane.state', label: 'Gamestate', kind: 'state' },
@@ -117,6 +120,7 @@ const MENU = [
 
 export const Toolbar = () => {
   const game = useGame();
+  const has = useHas();
   const pane = useUi((state) => state.pane);
   const panels = useSettings((state) => state.panels);
   const reveal = game.reveal?.on === true;
@@ -140,6 +144,7 @@ export const Toolbar = () => {
     </button>
   );
   const compact = useCompact();
+  const ready = usePackState() === 'ready';
   const [menu, setMenu] = useState(false);
 
   const eye = (
@@ -194,7 +199,7 @@ export const Toolbar = () => {
           <>
             <div className="menu-scrim" onPointerDown={() => setMenu(false)} />
             <div className="menu" role="menu">
-              {MENU.map((item) => (
+              {MENU.filter((item) => offered(item.action, has) && (ready || keptAtGate(item.action))).map((item) => (
                 <button
                   key={item.action}
                   role="menuitem"
@@ -204,7 +209,7 @@ export const Toolbar = () => {
                     run(item.action);
                   }}
                 >
-                  {item.label}
+                  {item.label ?? labelOf(item.action, has)}
                 </button>
               ))}
               {reveal && (
@@ -239,9 +244,11 @@ export const Toolbar = () => {
         <Action action="pane.script" on={isOpen(pane, 'script')}>
           Script
         </Action>
-        <Action action="pane.npcs" on={isOpen(pane, 'npcs')}>
-          Fabled
-        </Action>
+        {offered('pane.npcs', has) && (
+          <Action action="pane.npcs" on={isOpen(pane, 'npcs')}>
+            {labelOf('pane.npcs', has)}
+          </Action>
+        )}
         <Action action="pane.selection" on={isOpen(pane, 'selection')}>
           Characters
         </Action>
@@ -266,9 +273,11 @@ export const Toolbar = () => {
         </div>
       ) : (
         <div className="tools">
-          <Action action="panel.left" on={panels.left.open}>
-            Bluffs
-          </Action>
+          {offered('panel.left', has) && (
+            <Action action="panel.left" on={panels.left.open}>
+              {has.bluffs ?? has.extras}
+            </Action>
+          )}
           <Action action="panel.notes" on={panels.notes.open}>
             Notes
           </Action>

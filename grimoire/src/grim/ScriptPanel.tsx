@@ -1,15 +1,17 @@
 import { Fragment, useMemo } from 'react';
-import { describe, TEAM_LABEL, type Character } from '@clocktower/characters';
-import { jinxesFor, jinxesOwnedBy } from '@clocktower/jinxes';
 import { Ability } from '../components/Ability';
 import { Kbd, Segmented } from '../components/Controls';
 import { Icon } from '../components/Icon';
-import { heldIds, nightSheet } from '../game/night';
+import { teamStyle } from '../components/paint';
+import { hasNight, heldIds, nightSheet } from '../game/night';
 import { seatLabel, setNight } from '../game/reduce';
-import { alignmentOf, groupByTeam, iconsOf } from '../game/script';
+import { groupByTeam } from '../game/script';
 import type { Night } from '../game/types';
+import { jinxesFor, jinxesOwnedBy } from '../pack/jinxes';
+import { alignmentOf, describe, iconsOf, typeLabel } from '../pack/rules';
+import type { Character } from '../pack/types';
 import { apply } from '../store/games';
-import { useKey, useTable } from '../store/hooks';
+import { useKey, usePack, useTable } from '../store/hooks';
 import { useSettings } from '../store/settings';
 import { FloatingPanel } from './FloatingPanel';
 
@@ -24,29 +26,34 @@ const Emphasised = ({ text }: { text: string }) => (
   </>
 );
 
-const Picture = ({ character }: { character: Character }) => (
-  <Icon sources={iconsOf(character, alignmentOf(character, null))} />
-);
-
-const DJINN = 'djinn';
-const BOOTLEGGER = 'bootlegger';
+const Picture = ({ character }: { character: Character }) => {
+  const pack = usePack();
+  return <Icon sources={iconsOf(pack, character, alignmentOf(pack, character, null))} />;
+};
 
 /**
  * The script as its sheet reads: each character's picture, its name with the pictures of those it
- * owns a jinx with, and its ability, team by team. The two that carry rules of the script itself
- * come last, out of their teams: the Djinn with every jinx, the Bootlegger with every homebrew rule.
+ * owns a jinx with, and its ability, type by type. Two sections close it: every jinx, and the
+ * script's own rules. Where the rulepack names a character that stands for either (`sheet`), that
+ * character heads the section and is left out of its type.
  */
 const Characters = () => {
-  const { game, script, lookup } = useTable();
+  const { game, pack, script, lookup } = useTable();
+  const jinxHead = pack.sheet?.jinxes;
+  const rulesHead = pack.sheet?.rules;
   const groups = useMemo(
-    () => groupByTeam(script.characters.filter((c) => c.id !== DJINN && c.id !== BOOTLEGGER)),
-    [script],
+    () =>
+      groupByTeam(
+        pack,
+        script.characters.filter((c) => c.id !== jinxHead && c.id !== rulesHead),
+      ),
+    [pack, script, jinxHead, rulesHead],
   );
-  const jinxes = useMemo(() => jinxesFor(script.characters), [script]);
-  const rules = script.bootlegger ?? [];
+  const jinxes = useMemo(() => jinxesFor(pack, script.characters), [pack, script]);
+  const rules = script.rules ?? [];
   const has = (id: string) => script.characters.some((c) => c.id === id);
-  const djinn = jinxes.length > 0 || has(DJINN) ? lookup(DJINN) : null;
-  const bootlegger = rules.length > 0 || has(BOOTLEGGER) ? lookup(BOOTLEGGER) : null;
+  const jinxer = jinxHead && (jinxes.length > 0 || has(jinxHead)) ? lookup(jinxHead) : null;
+  const ruler = rulesHead && (rules.length > 0 || has(rulesHead)) ? lookup(rulesHead) : null;
   // Who holds what is the Storyteller's to know: nothing is marked while the grimoire is hidden.
   const held = new Set(game.grimShown ? game.seats.map((seat) => seat.character) : []);
 
@@ -70,7 +77,7 @@ const Characters = () => {
           })}
         </span>
         <p>
-          <Ability text={describe(character).ability ?? '—'} />
+          <Ability text={describe(pack, character).ability ?? '—'} />
         </p>
       </div>
     </li>
@@ -79,16 +86,16 @@ const Characters = () => {
   return (
     <div className="script-sheet">
       {groups.map((group) => (
-        <section key={group.team} className="team" data-team={group.team}>
-          <h3>{TEAM_LABEL[group.team]}</h3>
+        <section key={group.team} className="team" data-team={group.team} style={teamStyle(pack, group.team)}>
+          <h3>{typeLabel(pack, group.team)}</h3>
           <ul className="sheet" style={{ ['--rows' as string]: Math.ceil(group.characters.length / 2) }}>
             {group.characters.map(row)}
           </ul>
         </section>
       ))}
-      {djinn && (
+      {(jinxer || jinxes.length > 0) && (
         <section className="special">
-          <ul className="sheet">{row(djinn)}</ul>
+          {jinxer ? <ul className="sheet">{row(jinxer)}</ul> : <h3>Jinxes</h3>}
           <ul className="sheet jinxes">
             {jinxes.map((jinx) => {
               const first = lookup(jinx.a);
@@ -106,9 +113,9 @@ const Characters = () => {
           </ul>
         </section>
       )}
-      {bootlegger && (
+      {(ruler || rules.length > 0) && (
         <section className="special">
-          <ul className="sheet">{row(bootlegger)}</ul>
+          {ruler ? <ul className="sheet">{row(ruler)}</ul> : <h3>Rules of this script</h3>}
           <ul className="rules">
             {rules.map((rule, index) => (
               <li key={index}>{rule}</li>
@@ -126,11 +133,11 @@ const Characters = () => {
  * whole script's, with the characters nobody holds dimmed.
  */
 const NightSheet = ({ night }: { night: Night }) => {
-  const { game, script, lookup } = useTable();
+  const { game, pack, script, lookup } = useTable();
   // Hidden, nothing is dimmed and nobody is named: which characters are at the table is secret.
   const secret = !game.grimShown;
   const held = useMemo(() => (secret ? [] : heldIds(game)), [game, secret]);
-  const sheet = useMemo(() => nightSheet(script, night, held, lookup), [script, night, held, lookup]);
+  const sheet = useMemo(() => nightSheet(pack, script, night, held, lookup), [pack, script, night, held, lookup]);
 
   return (
     <>
@@ -150,11 +157,7 @@ const NightSheet = ({ night }: { night: Night }) => {
                 data-absent={(!secret && !entry.marker && !held.includes(entry.id)) || undefined}
               >
                 <span className="sheet-icon">
-                  {character ? (
-                    <Icon sources={iconsOf(character, alignmentOf(character, null))} />
-                  ) : entry.emote ? (
-                    <Icon sources={[entry.emote]} />
-                  ) : null}
+                  {character ? <Picture character={character} /> : entry.icon ? <Icon sources={[entry.icon]} /> : null}
                 </span>
                 <div>
                   <strong>{entry.name}</strong>
@@ -188,12 +191,14 @@ const tabLabel = (name: string, key: string) => (
 /**
  * The right panel: the loaded script as three tabs. The two night tabs are one setting and the
  * game's own `night`, so the tab that is open is always the night the tokens are numbered for.
+ * Where there is no night to speak of, it is the characters alone.
  */
 export const ScriptPanel = () => {
-  const { game, script } = useTable();
+  const { game, pack, script } = useTable();
   const scriptTab = useSettings((state) => state.scriptTab);
   const set = useSettings((state) => state.set);
-  const tab: Tab = scriptTab === 'characters' ? 'characters' : game.night;
+  const nights = hasNight(pack, script);
+  const tab: Tab = scriptTab === 'characters' || !nights ? 'characters' : game.night;
 
   const keys = { characters: useKey('sheet.characters'), first: useKey('sheet.first'), other: useKey('sheet.other') };
 
@@ -209,18 +214,20 @@ export const ScriptPanel = () => {
       title={script.name ?? 'Custom script'}
       label="Script"
       bar={
-        <div className="panel-tabs">
-          <Segmented
-            label="Script sheet"
-            value={tab}
-            onChange={choose}
-            options={[
-              { value: 'characters', label: tabLabel('Characters', keys.characters) },
-              { value: 'first', label: tabLabel('First night', keys.first) },
-              { value: 'other', label: tabLabel('Other nights', keys.other) },
-            ]}
-          />
-        </div>
+        nights ? (
+          <div className="panel-tabs">
+            <Segmented
+              label="Script sheet"
+              value={tab}
+              onChange={choose}
+              options={[
+                { value: 'characters', label: tabLabel('Characters', keys.characters) },
+                { value: 'first', label: tabLabel('First night', keys.first) },
+                { value: 'other', label: tabLabel('Other nights', keys.other) },
+              ]}
+            />
+          </div>
+        ) : undefined
       }
     >
       {tab === 'characters' ? <Characters /> : <NightSheet night={tab} />}

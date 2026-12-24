@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { revealing } from '../game/reveal';
 import { currentGame } from '../store/games';
+import { currentTable, packReady } from '../store/hooks';
 import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
-import { ACTIONS, usable } from './actions';
+import { ACTIONS, keptAtGate, offered, usable } from './actions';
+import { hasOf } from './has';
 import { actionFor, bindingOf, effective } from './bindings';
 import { run } from './run';
 
@@ -23,8 +25,13 @@ export const useHotkeys = (): void => {
       const pressed = bindingOf(event);
       if (!pressed) return;
       const reveal = revealing(currentGame());
-      const action = actionFor(effective(ACTIONS, useSettings.getState().bindings), pressed, (id) =>
-        usable(id, reveal),
+      const ready = packReady();
+      const { pack, script } = currentTable();
+      const has = hasOf(pack, script);
+      const action = actionFor(
+        effective(ACTIONS, useSettings.getState().bindings),
+        pressed,
+        (id) => usable(id, reveal) && (ready ? offered(id, has) : keptAtGate(id)),
       );
       if (!action) return;
       if (typing(event.target) && action !== 'pane.close') return;

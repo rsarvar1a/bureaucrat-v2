@@ -7,32 +7,41 @@ import type { Alignment } from './alignment';
  */
 export type StateReminder = { id: string; character: string | null; text: string };
 
-/** `alignment` is an override: null is whatever the character's team says. A dead seat keeps one vote until `voteUsed`. */
+/**
+ * `alignment` is an override, by the id the game gives a side (for Clocktower `good` or `evil`):
+ * null is whatever the character's team says. A dead seat keeps one vote until `voteUsed`.
+ */
 export type StateSeat = {
   id: string;
   name: string;
   pronouns: string;
   character: string | null;
-  alignment: Alignment | null;
+  alignment: string | null;
   dead: boolean;
   voteUsed: boolean;
   reminders: StateReminder[];
 };
 
-/** A base edition by id, or a script as its JSON. */
-export type StateScript =
-  | { kind: 'edition'; edition: 'tb' | 'bmr' | 'snv' }
-  | { kind: 'custom'; raw: unknown[]; source: string };
+/**
+ * One of the game's own scripts by id (for Clocktower a base edition: `tb`, `bmr`, `snv`), or
+ * a script as its JSON.
+ */
+export type StateScript = { kind: 'edition'; edition: string } | { kind: 'custom'; raw: unknown[]; source: string };
 
 export type GrimoireState = {
   format: 'grimoire.state';
   version: 1;
   game: {
     name: string;
+    /**
+     * Which game this is a table of, as the grimoire names its rulepacks. One with none is
+     * Clocktower, which is all the bot makes and all it reads.
+     */
+    pack?: string;
     script: StateScript;
     seats: StateSeat[];
     npcs: string[];
-    bluffs: [string | null, string | null, string | null];
+    bluffs: (string | null)[];
     bag: Record<string, number>;
     notes: { id: string; text: string }[];
     /** Only ever an address: a picture kept in one browser is too large to carry and is left behind. */
@@ -45,7 +54,7 @@ export const isGrimoireState = (raw: unknown): raw is { format: 'grimoire.state'
   !!raw && typeof raw === 'object' && (raw as { format?: unknown }).format === 'grimoire.state';
 
 /** What a seat says of whoever sits in it, read from a state that came from anywhere. */
-export type SeatReading = Pick<StateSeat, 'name' | 'character' | 'alignment' | 'dead' | 'voteUsed'>;
+export type SeatReading = Pick<StateSeat, 'name' | 'character' | 'dead' | 'voteUsed'> & { alignment: Alignment | null };
 
 /** The seats of a state, in order, each read leniently; null if it is not a state or has no list of seats. */
 export const stateSeats = (raw: unknown): SeatReading[] | null => {

@@ -6,8 +6,12 @@ out
 dist
 *.tgz
 
-# the grimoire's icons, downloaded at build time (grimoire/scripts/sync-icons.ts)
-grimoire/public/icons/
+# the rulepacks the grimoire's site carries, written at build time (grimoire/scripts/build-packs.ts)
+grimoire/public/packs/
+# the community icons the bundled rulepack is built from, as downloaded and as drawn down (grimoire/scripts/community-icons.ts)
+grimoire/.cache/
+# the official art and the rulepack built with it, for one's own table only (grimoire/scripts/build-official-pack.ts)
+grimoire/private/
 
 # code coverage
 coverage

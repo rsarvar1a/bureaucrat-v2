@@ -9,9 +9,9 @@ Policy, and is as published:
 - `nightsheet.json`: the first-night and other-night order by id, with `dusk`, `minioninfo`,
   `demoninfo` and `dawn` as markers.
 - `jinxes.json`: the jinxes, each listed once under one of its two characters.
-- `icons.json`: the commit the rest was read at and the path of every character icon in it. The
-  bot reads none of the icons from here; the grimoire downloads them at that commit when it is
-  built (`grimoire/scripts/sync-icons.ts`), so a build never asks GitHub's API for anything.
+- `icons.json`: the commit the rest was read at and the path of every character icon in it. Neither
+  the bot nor the grimoire's site reads an icon. `grimoire/scripts/build-official-pack.ts` downloads
+  them at that commit, on one's own machine, into a rulepack that is never committed or deployed.
 
 Refresh all four from the repository root, then run the tests:
 

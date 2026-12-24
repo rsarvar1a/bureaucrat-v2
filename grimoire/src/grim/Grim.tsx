@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { setupCounts } from '@clocktower/setup';
 import { ReminderToken } from '../components/ReminderToken';
 import { useAbilityTip } from '../components/Ability';
 import { LifeIcon } from '../components/LifeIcon';
+import { sideStyle, teamStyle } from '../components/paint';
 import { Token } from '../components/Token';
 import {
   dropTarget,
@@ -13,7 +13,7 @@ import {
   stackPreview,
   type Point,
 } from '../game/layout';
-import { heldIds, wakeOrder } from '../game/night';
+import { hasNight, heldIds, wakeOrder } from '../game/night';
 import {
   cycleLife,
   lifeOf,
@@ -28,6 +28,7 @@ import {
 } from '../game/reduce';
 import { flip, onTable, surfaceOf, turnUp } from '../game/reveal';
 import { scriptName } from '../game/script';
+import { alignmentLabel, setupCounts, typesOf } from '../pack/rules';
 import { apply } from '../store/games';
 import { useTable } from '../store/hooks';
 import { useCompact } from '../store/screen';
@@ -66,14 +67,14 @@ const useSize = () => {
  * token still down is not drawn as what it is.
  */
 export const Grim = () => {
-  const { game, script, lookup } = useTable();
+  const { game, pack, script, lookup } = useTable();
   const open = useUi((state) => state.open);
   const pane = useUi((state) => state.pane);
   const tokenScale = useSettings((state) => state.tokenScale);
   const reminderScale = useSettings((state) => state.reminderScale);
   const tokenSpacing = useSettings((state) => state.tokenSpacing);
   const reminderGap = useSettings((state) => state.reminderGap);
-  const nightBadges = useSettings((state) => state.nightBadges);
+  const nightBadges = useSettings((state) => state.nightBadges) && hasNight(pack, script);
   const [ref, size] = useSize();
   const compact = useCompact();
   const strips = compact && size.height > size.width;
@@ -103,12 +104,16 @@ export const Grim = () => {
   const order = useMemo(
     () =>
       shown && !reveal && nightBadges
-        ? wakeOrder(script, game.night, heldIds(game), lookup)
+        ? wakeOrder(pack, script, game.night, heldIds(game), lookup)
         : new Map<string, number>(),
-    [shown, reveal, nightBadges, script, game, lookup],
+    [shown, reveal, nightBadges, pack, script, game, lookup],
   );
-  const counts = tally(game, lookup);
-  const setup = setupCounts(playerSeats(game, lookup).length);
+  const counts = tally(game, pack, lookup);
+  const setup = setupCounts(pack, playerSeats(game, pack, lookup).length);
+  const dealt = typesOf(pack, 'dealt');
+  const guests = typesOf(pack, 'seated')
+    .map((type) => type.plural)
+    .join(', ');
   const stacks = table.seats.map((seat) => seat.reminders.length);
   const reminderSize = ring.reminder;
 
@@ -117,18 +122,19 @@ export const Grim = () => {
   const tallyLine = (
     <p className="tally">
       <span title="Players">{counts.players} players</span>
-      {counts.travellers > 0 && <span title="Travellers">+{counts.travellers}</span>}
+      {counts.travellers > 0 && <span title={guests}>+{counts.travellers}</span>}
       <span title="Alive">{counts.alive} alive</span>
       <span title="Votes left">{counts.votes} votes</span>
       <span title="Votes needed to execute">{counts.majority} to execute</span>
     </p>
   );
   const setupLine = setup && (
-    <p className="setup" title="Townsfolk, Outsiders, Minions, Demons for this many players">
-      <span data-team="townsfolk">{setup.townsfolk}</span>
-      <span data-team="outsider">{setup.outsider}</span>
-      <span data-team="minion">{setup.minion}</span>
-      <span data-team="demon">{setup.demon}</span>
+    <p className="setup" title={`${dealt.map((type) => type.plural).join(', ')} for this many players`}>
+      {dealt.map((type) => (
+        <span key={type.id} data-team={type.id} style={teamStyle(pack, type.id)}>
+          {setup[type.id] ?? 0}
+        </span>
+      ))}
     </p>
   );
   const nightButton = shown && !reveal && nightBadges && (
@@ -254,12 +260,13 @@ export const Grim = () => {
             className="verdict"
             data-side={reveal.result}
             style={{
+              ...sideStyle(pack, reveal.result),
               left: ring.cx,
               top: ring.cy,
               fontSize: Math.max(26, (Math.min(ring.rx, ring.ry) - ring.token * 0.5) * 0.46),
             }}
           >
-            <strong>{reveal.result === 'good' ? 'Good' : 'Evil'}</strong>
+            <strong>{alignmentLabel(pack, reveal.result)}</strong>
             <span>has won</span>
           </div>
         )
@@ -267,7 +274,7 @@ export const Grim = () => {
         <>
           <div className="summary">
             <div className="summary-top">
-              <h1>{scriptName(game.script)}</h1>
+              <h1>{scriptName(pack, game.script)}</h1>
               {setupLine}
             </div>
             {tallyLine}
@@ -276,7 +283,7 @@ export const Grim = () => {
         </>
       ) : (
         <div className="centre" style={{ left: ring.cx, top: ring.cy }}>
-          <h1>{scriptName(game.script)}</h1>
+          <h1>{scriptName(pack, game.script)}</h1>
           {script.author && <p className="byline">by {script.author}</p>}
           {game.seats.length === 0 ? (
             <button className="primary" onClick={() => open({ kind: 'seats' })}>

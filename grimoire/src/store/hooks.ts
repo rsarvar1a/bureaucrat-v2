@@ -1,19 +1,58 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ParsedScript } from '@clocktower/parse';
+import type { ParsedScript } from '../pack/script';
+import { BLANK, NO_PACK } from '../pack/blank';
+import type { Rulepack } from '../pack/types';
 import { lookupFor, scriptOf, type Lookup } from '../game/script';
 import type { Background, Game } from '../game/types';
-import { ACTIONS, type ActionId } from '../hotkeys/actions';
+import { ACTIONS, type ActionId, type Has } from '../hotkeys/actions';
+import { hasOf } from '../hotkeys/has';
 import { effective, formatBinding, type Binding } from '../hotkeys/bindings';
 import { assetUrl } from './assets';
-import { useGame } from './games';
+import { currentGame, useGame } from './games';
+import { packOf, usePacks } from './packs';
 import { useSettings } from './settings';
 
-/** The game on the table with its script parsed and a lookup over it. */
-export const useTable = (): { game: Game; script: ParsedScript; lookup: Lookup } => {
+/** The rulepack the game on the table is of; a blank one until it has been read (see `usePackState`). */
+export const usePack = (): Rulepack => {
+  const id = useGame().pack;
+  return usePacks((state) => state.loaded[id]) ?? BLANK;
+};
+
+/** The same, from outside a component. */
+export const currentPack = (): Rulepack => packOf(currentGame().pack);
+
+/** Whether the table's rulepack is at hand, still being read, or not in this browser at all. */
+export const usePackState = (): 'ready' | 'reading' | 'missing' => {
+  const id = useGame().pack;
+  return usePacks((state) =>
+    state.loaded[id] ? 'ready' : id === NO_PACK || state.missing[id] ? 'missing' : 'reading',
+  );
+};
+
+/** The game on the table with its rulepack, its script parsed and a lookup over it. */
+export const useTable = (): { game: Game; pack: Rulepack; script: ParsedScript; lookup: Lookup } => {
   const game = useGame();
-  const script = useMemo(() => scriptOf(game.script), [game.script]);
-  const lookup = useMemo(() => lookupFor(script), [script]);
-  return { game, script, lookup };
+  const pack = usePack();
+  const script = useMemo(() => scriptOf(pack, game.script), [pack, game.script]);
+  const lookup = useMemo(() => lookupFor(pack, script), [pack, script]);
+  return { game, pack, script, lookup };
+};
+
+/** The same, from outside a component. */
+export const currentTable = (): { game: Game; pack: Rulepack; script: ParsedScript; lookup: Lookup } => {
+  const game = currentGame();
+  const pack = currentPack();
+  const script = scriptOf(pack, game.script);
+  return { game, pack, script, lookup: lookupFor(pack, script) };
+};
+
+/** Whether the table's rulepack is at hand, from outside a component. */
+export const packReady = (): boolean => !!usePacks.getState().loaded[currentGame().pack];
+
+/** What the rulepack in use gives the page to offer: which actions there are, and what its trays are called. */
+export const useHas = (): Has => {
+  const { pack, script } = useTable();
+  return useMemo(() => hasOf(pack, script), [pack, script]);
 };
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);

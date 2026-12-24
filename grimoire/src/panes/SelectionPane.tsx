@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { setupCounts } from '@clocktower/setup';
 import { Kbd } from '../components/Controls';
 import { Modal } from '../components/Modal';
+import { teamStyle } from '../components/paint';
 import { AlignmentCycle, FOOTER, TokenBox } from '../components/TokenBox';
 import {
   bagCounts,
@@ -14,30 +14,33 @@ import {
   playerSeats,
   setBagCount,
 } from '../game/reduce';
-import { CORE_TEAMS, groupByTeam } from '../game/script';
+import { dealtTypes, groupByTeam } from '../game/script';
 import type { Alignment } from '../game/types';
 import { run } from '../hotkeys/run';
+import { setupCounts, typeLabel } from '../pack/rules';
 import { apply } from '../store/games';
 import { useKey, useTable } from '../store/hooks';
 
 /**
  * Mode 4: which characters go in the bag. A click puts one in or takes it out; shift-click or
  * right-click adds another. The button in the footer is the alignment a token goes in as. Shuffle
- * draws a bag at random for the table; Assign deals the bag onto the seats.
+ * draws a bag at random for the table, where the rulepack says how many of each type sit down;
+ * Assign deals the bag onto the seats.
  */
 export const SelectionPane = () => {
-  const { game, script, lookup } = useTable();
+  const { game, pack, script, lookup } = useTable();
   const [alignment, setAlignment] = useState<Alignment | null>(null);
-  const groups = useMemo(() => groupByTeam(script.characters, CORE_TEAMS), [script]);
-  const seats = playerSeats(game, lookup).length;
-  const wanted = setupCounts(seats);
-  const chosen = bagCounts(game, lookup);
+  const dealt = useMemo(() => dealtTypes(pack), [pack]);
+  const groups = useMemo(() => groupByTeam(pack, script.characters, dealt), [pack, script, dealt]);
+  const seats = playerSeats(game, pack, lookup).length;
+  const wanted = setupCounts(pack, seats);
+  const chosen = bagCounts(game, pack, lookup);
   const total = bagSize(game);
   const shuffleKey = useKey('selection.shuffle');
   const assignKey = useKey('selection.assign');
   const ready = seats > 0 && total === seats;
   const short =
-    wanted && CORE_TEAMS.some((team) => (groups.find((g) => g.team === team)?.characters.length ?? 0) < wanted[team]);
+    wanted && dealt.some((team) => (groups.find((g) => g.team === team)?.characters.length ?? 0) < (wanted[team] ?? 0));
 
   // A token already in the bag is drawn as it will be dealt; the rest as the button says.
   const dealtAs = (character: string): Alignment | null =>
@@ -50,10 +53,16 @@ export const SelectionPane = () => {
       footer={
         <>
           <span className="counts">
-            {CORE_TEAMS.map((team) => (
-              <span key={team} data-team={team} data-off={(wanted && chosen[team] !== wanted[team]) || undefined}>
-                {chosen[team]}
-                {wanted ? `/${wanted[team]}` : ''}
+            {dealt.map((team) => (
+              <span
+                key={team}
+                data-team={team}
+                style={teamStyle(pack, team)}
+                title={typeLabel(pack, team)}
+                data-off={(wanted && chosen[team] !== wanted[team]) || undefined}
+              >
+                {chosen[team] ?? 0}
+                {wanted ? `/${wanted[team] ?? 0}` : ''}
               </span>
             ))}
             <span className={ready ? 'ok' : 'muted'}>
@@ -65,9 +74,11 @@ export const SelectionPane = () => {
           <button className="ghost" disabled={total === 0} onClick={() => apply(clearBag)}>
             Clear
           </button>
-          <button disabled={!wanted || !!short} onClick={() => run('selection.shuffle')}>
-            Shuffle <Kbd>{shuffleKey}</Kbd>
-          </button>
+          {pack.setup && (
+            <button disabled={!wanted || !!short} onClick={() => run('selection.shuffle')}>
+              Shuffle <Kbd>{shuffleKey}</Kbd>
+            </button>
+          )}
           <button className="primary" disabled={!ready} onClick={() => run('selection.assign')}>
             Assign <Kbd>{assignKey}</Kbd>
           </button>

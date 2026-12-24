@@ -5,6 +5,8 @@
  * when the app starts (`pruneAssets`). An exported file carries the pictures its games use, as
  * data URLs under `assets`, and an import puts them back.
  */
+import { database } from './idb';
+
 const DB = 'grimoire.assets';
 const STORE = 'assets';
 /** The longest side a background is kept at; anything larger is drawn down to it. */
@@ -12,23 +14,7 @@ const MAX_SIDE = 2560;
 /** The most one picture may be, as it is kept. */
 export const MAX_ASSET_BYTES = 8 * 1024 * 1024;
 
-let opened: Promise<IDBDatabase> | null = null;
-const open = (): Promise<IDBDatabase> =>
-  (opened ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('no database'));
-  }));
-
-const run = async <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
-  const db = await open();
-  return new Promise((resolve, reject) => {
-    const request = work(db.transaction(STORE, mode).objectStore(STORE));
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('database error'));
-  });
-};
+const run = database(DB, STORE);
 
 const hashOf = async (blob: Blob): Promise<string> => {
   // No digest off a secure page (a grimoire opened over a LAN address): any unique name will do.

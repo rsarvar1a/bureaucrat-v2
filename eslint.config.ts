@@ -53,4 +53,25 @@ export default defineConfig([
       ...forbid(['**/bureaucrat/**'], 'the grimoire shares clocktower/ with the bot and nothing else.'),
     },
   },
+  {
+    // A game reaches the app as a rulepack and no other way: of clocktower/ its source may read
+    // only the contract it keeps with the bot. The scripts that build the Clocktower packs, and
+    // the tests that check them, read the rest.
+    files: ['grimoire/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/bureaucrat/**'], message: 'the grimoire shares clocktower/ with the bot and nothing else.' },
+            {
+              regex: '(@clocktower|clocktower)/(?!state$|pack$)',
+              message: 'the grimoire knows a game only as a rulepack: of clocktower/ it may import state and pack.',
+            },
+            { group: ['**/scripts/**'], message: 'the app is not built from its build scripts.' },
+          ],
+        },
+      ],
+    },
+  },
 ]);

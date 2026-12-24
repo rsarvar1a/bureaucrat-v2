@@ -713,12 +713,9 @@ button.primary kbd {
   flex: none;
 }
 
-.token[data-alignment='good'] {
-  border-color: #2c5a8f;
-}
-
-.token[data-alignment='evil'] {
-  border-color: #8f2c2c;
+/* An aligned token's rim is its alignment's own colour, darkened: the pack's, set inline as --side. */
+.token[data-alignment] {
+  border-color: color-mix(in srgb, var(--side, #54432a) 55%, #000);
 }
 
 .token[data-empty] {
@@ -925,12 +922,8 @@ button.primary kbd {
   --bloom: rgb(255 236 190 / 0.4);
 }
 
-.token[data-alignment='good'] {
-  --bloom: rgb(77 155 255 / 0.6);
-}
-
-.token[data-alignment='evil'] {
-  --bloom: rgb(255 77 66 / 0.6);
+.token[data-alignment] {
+  --bloom: color-mix(in srgb, var(--side, rgb(255 236 190)) 60%, transparent);
 }
 
 .seat-token[data-face='up'] .token {
@@ -1092,14 +1085,10 @@ button.primary kbd {
   -webkit-text-stroke-width: 0.11em;
 }
 
-.verdict[data-side='good'] strong {
-  color: #6db4ff;
-  text-shadow: 0 0 0.35em rgb(60 140 255 / 0.55);
-}
-
-.verdict[data-side='evil'] strong {
-  color: #ff5a4d;
-  text-shadow: 0 0 0.35em rgb(255 50 40 / 0.55);
+/* The side that won, in its own colour (--side, from the pack) and lit by it. */
+.verdict[data-side] strong {
+  color: color-mix(in srgb, var(--side, #fff) 90%, #fff);
+  text-shadow: 0 0 0.35em color-mix(in srgb, var(--side, #fff) 55%, transparent);
 }
 
 @keyframes verdict-in {
@@ -1144,12 +1133,8 @@ button.primary kbd {
   color: var(--muted);
 }
 
-.result-choice[data-side='good'] strong {
-  color: var(--good);
-}
-
-.result-choice[data-side='evil'] strong {
-  color: var(--evil);
+.result-choice[data-side] strong {
+  color: var(--side-tone, inherit);
 }
 
 .result-choice[data-on] {
@@ -1376,31 +1361,7 @@ button.primary kbd {
   background: rgb(var(--fg) / 0.08);
 }
 
-[data-team='townsfolk'] {
-  --team: var(--good);
-}
-
-[data-team='outsider'] {
-  --team: var(--outsider);
-}
-
-[data-team='minion'] {
-  --team: var(--minion);
-}
-
-[data-team='demon'] {
-  --team: var(--evil);
-}
-
-[data-team='traveler'] {
-  --team: var(--traveler);
-}
-
-[data-team='fabled'],
-[data-team='loric'] {
-  --team: var(--gold);
-}
-
+/* A type's colour is --team, set inline from the rulepack (components/paint.ts): no type is named here. */
 .setup span {
   color: var(--team);
 }
@@ -2242,14 +2203,9 @@ input.wide {
   font-weight: 600;
 }
 
-.cycle[data-alignment='good'] {
-  border-color: var(--good);
-  color: var(--good);
-}
-
-.cycle[data-alignment='evil'] {
-  border-color: var(--evil);
-  color: var(--evil);
+.cycle[data-alignment] {
+  border-color: var(--side-tone, var(--line));
+  color: var(--side-tone, inherit);
 }
 
 .counts {
@@ -2334,17 +2290,144 @@ input.wide {
   font-size: 1.15rem;
 }
 
-/* Each edition in the colour of its own box: red, orange, violet. */
-.edition[data-edition='tb'] {
-  --edition: #9b2218;
+/* Each of a rulepack's scripts in a colour of its own, if the pack gives it one (set inline). */
+.edition {
+  --edition: var(--accent);
 }
 
-.edition[data-edition='bmr'] {
-  --edition: #c9661a;
+.editions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.edition[data-edition='snv'] {
-  --edition: #6a3fa0;
+.editions .edition {
+  flex: 1 1 9rem;
+}
+
+/* The rulepacks: which game this is a game of. */
+.packs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pack-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.4rem 0.25rem 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+
+.pack-row[data-on] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pack-row[data-offered] {
+  border-style: dashed;
+  background: none;
+}
+
+.pack-use {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.pack-use span {
+  font-size: 0.8rem;
+}
+
+.pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* A game whose rulepack is not in this browser: nothing of the table, only how to get it. */
+.gate {
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.gate-card {
+  max-width: 34rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.4rem 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 0.6rem 2rem var(--shadow);
+}
+
+.gate-card h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+
+.gate-card p {
+  margin: 0;
+}
+
+.gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Settings' last word: the notices, and a cup of coffee. Drawn here, so nothing is fetched to show it. */
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.about p {
+  margin: 0;
+}
+
+.coffee {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.95rem 0.45rem 0.75rem;
+  border: 1.5px solid #fff;
+  border-radius: 0.6rem;
+  background: #565f8d;
+  color: #fff;
+  font-family: var(--body);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 1px 3px var(--shadow);
+}
+
+.coffee:hover,
+.coffee:focus-visible {
+  background: #636da1;
+  color: #fff;
+}
+
+.coffee svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
 }
 
 .edition:hover:not([data-on]) {

@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { Character } from '@clocktower/characters';
-import { alignmentOf, iconsOf } from '../game/script';
-import type { Alignment } from '../game/types';
+import { alignmentOf, iconsOf } from '../pack/rules';
+import type { Alignment, Character } from '../pack/types';
+import { usePack } from '../store/hooks';
 import { Icon } from './Icon';
+import { sideStyle } from './paint';
 
 /** The arc every token writes its name along; drawn once, at the root, and referred to by id. */
 export const TokenDefs = () => (
@@ -30,13 +31,20 @@ type Props = {
 
 /** A character token: a disc, the character's picture and its name round the bottom edge. */
 export const Token = ({ character, alignment = null, size, badge, setup, empty, children }: Props) => {
-  const shown = alignmentOf(character, alignment);
-  const style = size ? ({ '--token': `${size}px` } as CSSProperties) : undefined;
+  const pack = usePack();
+  const shown = alignmentOf(pack, character, alignment);
+  const side = sideStyle(pack, shown);
+  const style = { ...side, ...(size ? ({ '--token': `${size}px` } as CSSProperties) : {}) };
   return (
-    <span className="token" style={style} data-empty={!character || undefined} data-alignment={shown ?? undefined}>
+    <span
+      className="token"
+      style={style}
+      data-empty={!character || undefined}
+      data-alignment={side ? (shown ?? undefined) : undefined}
+    >
       {character ? (
         <>
-          <Icon sources={iconsOf(character, shown)} />
+          <Icon sources={iconsOf(pack, character, shown)} />
           <svg className="token-name" viewBox="0 0 100 100" aria-hidden="true">
             <text style={{ fontSize: character.name.length > 15 ? 10 : character.name.length > 11 ? 11.5 : 13.5 }}>
               <textPath href="#token-arc" startOffset="50%" textAnchor="middle">

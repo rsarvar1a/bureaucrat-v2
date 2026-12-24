@@ -21,6 +21,8 @@ import {
   type ImageKey,
   type ThemeKey,
 } from '../game/theme';
+import { wearersOf } from '../pack/rules';
+import { usePack } from '../store/hooks';
 import { useSettings } from '../store/settings';
 
 const GROUPS = [...new Set(ELEMENTS.map((element) => element.group))];
@@ -97,6 +99,18 @@ const LABEL = Object.fromEntries(ELEMENTS.map((element) => [element.key, element
 >;
 
 /**
+ * What a colour is called. The five a rulepack's types wear are called by the types of the pack in
+ * use ("Keepers", "Wreckers"), so the editor speaks of the game on the table and of no other.
+ */
+const useNamed = (): ((key: ThemeKey) => string) => {
+  const pack = usePack();
+  return (key) => {
+    const wearers = LABEL[key].group === 'Teams' ? wearersOf(pack, key) : [];
+    return wearers.length > 0 ? wearers.join(', ') : LABEL[key].label;
+  };
+};
+
+/**
  * The arrow beside a colour: it opens a list of the other parts, and choosing one ties this colour
  * to that one, to follow it from then on. The list opens upward when it is low on the screen.
  */
@@ -104,6 +118,7 @@ const TieMenu = ({ theme, at, onTie }: { theme: CustomTheme; at: ThemeKey; onTie
   const [open, setOpen] = useState<'down' | 'up' | null>(null);
   const root = useRef<HTMLSpanElement>(null);
   const tied = theme.links[at];
+  const named = useNamed();
   useEffect(() => {
     if (!open) return;
     const away = (event: PointerEvent) => {
@@ -121,7 +136,7 @@ const TieMenu = ({ theme, at, onTie }: { theme: CustomTheme; at: ThemeKey; onTie
       window.removeEventListener('keydown', escape, true);
     };
   }, [open]);
-  const label = LABEL[at].label;
+  const label = named(at);
   return (
     <span className="tie" ref={root}>
       <button
@@ -130,7 +145,7 @@ const TieMenu = ({ theme, at, onTie }: { theme: CustomTheme; at: ThemeKey; onTie
         aria-haspopup="listbox"
         aria-expanded={open !== null}
         data-on={tied ? true : undefined}
-        title={tied ? `Follows ${LABEL[tied].group}: ${LABEL[tied].label}` : 'Take this colour from another'}
+        title={tied ? `Follows ${LABEL[tied].group}: ${named(tied)}` : 'Take this colour from another'}
         onClick={(event) =>
           setOpen(
             open ? null : event.currentTarget.getBoundingClientRect().top > window.innerHeight * 0.55 ? 'up' : 'down',
@@ -173,7 +188,7 @@ const TieMenu = ({ theme, at, onTie }: { theme: CustomTheme; at: ThemeKey; onTie
             >
               <i style={{ background: colorOf(theme, key) }} />
               <span>
-                <small>{LABEL[key].group}</small> {LABEL[key].label}
+                <small>{LABEL[key].group}</small> {named(key)}
               </span>
             </li>
           ))}
@@ -308,6 +323,7 @@ const FontField = ({ label, fallback, ideas, value, onChange }: FontFieldProps) 
  * out to a file and comes back from one.
  */
 export const ThemeEditor = () => {
+  const named = useNamed();
   const { custom, themes, themeId, set, addTheme, pickTheme, renameTheme, deleteTheme } = useSettings();
   const name = themes.find((entry) => entry.id === themeId)?.name ?? '';
   const names = themes.map((entry) => entry.name);
@@ -522,19 +538,23 @@ export const ThemeEditor = () => {
             <div key={group} className="theme-group">
               <h4>{group}</h4>
               <div className="swatches">
-                {ELEMENTS.filter((element) => element.group === group).map(({ key, label }) => (
+                {ELEMENTS.filter((element) => element.group === group).map(({ key }) => (
                   <span
                     key={key}
                     className="swatch"
                     data-set={custom.colors[key] || custom.links[key] ? true : undefined}
                     data-tied={custom.links[key] ? true : undefined}
                   >
-                    <ColorPicker label={label} value={colorOf(custom, key)} onChange={(color) => paint(key, color)} />
+                    <ColorPicker
+                      label={named(key)}
+                      value={colorOf(custom, key)}
+                      onChange={(color) => paint(key, color)}
+                    />
                     <span>
-                      {label}
+                      {named(key)}
                       {custom.links[key] && (
                         <small>
-                          {LABEL[custom.links[key]].group}: {LABEL[custom.links[key]].label}
+                          {LABEL[custom.links[key]].group}: {named(custom.links[key])}
                         </small>
                       )}
                     </span>
@@ -542,7 +562,7 @@ export const ThemeEditor = () => {
                     {(custom.colors[key] || custom.links[key]) && (
                       <button
                         className="ghost"
-                        aria-label={`Reset ${label}`}
+                        aria-label={`Reset ${named(key)}`}
                         title="Back to the base's"
                         onClick={() => paint(key, null)}
                       >

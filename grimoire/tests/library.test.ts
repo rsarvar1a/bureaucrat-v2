@@ -21,9 +21,12 @@ import {
   type Library,
 } from '../src/game/library';
 import { addSeats, newGame, reviveGame } from '../src/game/reduce';
+import { scriptTitle } from '../src/game/script';
+import { infoOf } from '../src/pack/revive';
+import { ct } from './packs';
 import type { Game } from '../src/game/types';
 
-const game = (name: string, at = 0): Game => ({ ...newGame(name, at), id: name });
+const game = (name: string, at = 0): Game => ({ ...newGame(name, ct, at), id: name });
 const record = (...games: Game[]) => Object.fromEntries(games.map((g) => [g.id, g]));
 const ids = () => {
   let n = 0;
@@ -125,7 +128,9 @@ describe('the library', () => {
     const seated = { ...games, e: { ...addSeats(game('e', 5), ['Rosalind']), id: 'e' } };
     expect(names(search(library, seated, 'spr').folders)).toEqual(['Spring']);
     expect(names(search(library, seated, 'rosa').games)).toEqual(['e']);
-    expect(names(search(library, seated, 'trouble brewing').games)).toHaveLength(5);
+    expect(
+      names(search(library, seated, 'trouble brewing', (item) => scriptTitle(item.script, infoOf(ct).scripts)).games),
+    ).toHaveLength(5);
     expect(search(library, seated, '  ')).toEqual({ folders: [], games: [] });
   });
 

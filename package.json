@@ -51,6 +51,8 @@
     "start": "bun run docker/entrypoint.ts",
     "psql": "docker exec -it bureaucrat-v2-postgres-1 psql -U postgres -W",
     "grimoire:dev": "bun run --cwd grimoire dev",
-    "grimoire:build": "bun run --cwd grimoire build"
+    "grimoire:build": "bun run --cwd grimoire build",
+    "grimoire:pack:official": "bun run --cwd grimoire pack:official",
+    "grimoire:pack:example": "bun run --cwd grimoire pack:example"
   }
 }

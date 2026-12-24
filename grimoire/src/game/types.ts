@@ -1,4 +1,4 @@
-import type { Alignment } from '@clocktower/alignment';
+import type { Alignment } from '../pack/types';
 
 export type { Alignment };
 
@@ -6,7 +6,7 @@ export type { Alignment };
 export type Reminder = { id: string; character: string | null; text: string };
 
 /**
- * `alignment` is an override: null means whatever the character's team says. A dead seat keeps
+ * `alignment` is an override: null means whatever the character's type says. A dead seat keeps
  * one vote until `voteUsed`.
  */
 export type Seat = {
@@ -29,11 +29,11 @@ export type Background = { kind: 'url'; url: string } | { kind: 'asset'; id: str
 /** A line the Storyteller keeps beside the game. */
 export type Note = { id: string; text: string };
 
-export const EDITIONS = ['tb', 'bmr', 'snv'] as const;
-export type EditionId = (typeof EDITIONS)[number];
-
-/** A base edition by id, or a script as it was loaded: kept raw and parsed on reading. */
-export type ScriptChoice = { kind: 'edition'; edition: EditionId } | { kind: 'custom'; raw: unknown[]; source: string };
+/**
+ * One of the rulepack's own scripts by its id there (`edition` is the name the file format has
+ * always had for it), or a script as it was loaded: kept raw and parsed on reading.
+ */
+export type ScriptChoice = { kind: 'edition'; edition: string } | { kind: 'custom'; raw: unknown[]; source: string };
 
 export type Night = 'first' | 'other';
 
@@ -52,17 +52,21 @@ export type RevealSeat = {
  */
 export type Reveal = { on: boolean; seats: Record<string, RevealSeat>; result: Alignment | null };
 
-export type Bluffs = [string | null, string | null, string | null];
+/** The characters in the bluff tray, place by place; a place past the end is empty. */
+export type Bluffs = (string | null)[];
 
 /**
- * Everything a Storyteller keeps for one game. `npcs` are the Fabled and Loric in play, `bag`
- * the characters picked in the selection pane and how many of each, `notes` the Storyteller's own.
+ * Everything a Storyteller keeps for one game. `pack` is the id of the rulepack it is a game of:
+ * every character, type and alignment named here is one of that pack's. `npcs` are the characters
+ * of its `extra` types in play, `bag` the characters picked in the selection pane and how many
+ * of each, `notes` the Storyteller's own.
  */
 export type Game = {
   id: string;
   name: string;
   createdAt: number;
   updatedAt: number;
+  pack: string;
   script: ScriptChoice;
   seats: Seat[];
   npcs: string[];

@@ -4,7 +4,7 @@ import { Modal } from '../components/Modal';
 import { AlignmentCycle, FOOTER, TokenBox } from '../components/TokenBox';
 import { setAlignment, setCharacter } from '../game/reduce';
 import { flip, isFaceUp, onTable, revealing, tableOf } from '../game/reveal';
-import { groupByTeam, otherTravellers } from '../game/script';
+import { groupByTeam, holdsSeat, otherSeated } from '../game/script';
 import { apply } from '../store/games';
 import { useTable } from '../store/hooks';
 import { useUi } from '../store/ui';
@@ -12,22 +12,26 @@ import { useUi } from '../store/ui';
 /**
  * What a click on a token opens: the box of characters to put on the seat. The button under it is
  * the seat's alignment, set at once and shown on every token in the box. The box is the script's
- * own characters, its Travellers among them; the official Travellers it leaves out are a second box.
+ * own characters that hold a seat; the rulepack's `seated` ones it leaves out are a second box.
  * In the reveal it is the reveal's token that changes, and a second button turns it over.
  */
 const TABS = 46;
 
 export const TokenPane = ({ seatId }: { seatId: string }) => {
-  const { game, script } = useTable();
+  const { game, pack, script } = useTable();
   const close = useUi((state) => state.close);
   const reveal = revealing(game);
   const seat = tableOf(game).seats.find((s) => s.id === seatId);
 
   const own = useMemo(
-    () => groupByTeam(script.characters.filter((c) => c.team !== 'fabled' && c.team !== 'loric')),
-    [script],
+    () =>
+      groupByTeam(
+        pack,
+        script.characters.filter((c) => holdsSeat(pack, c)),
+      ),
+    [pack, script],
   );
-  const others = useMemo(() => groupByTeam(otherTravellers(script)), [script]);
+  const others = useMemo(() => groupByTeam(pack, otherSeated(pack, script)), [pack, script]);
   const offScript = others.some((group) => group.characters.some((c) => c.id === seat?.character));
   // A seat already holding one of the others opens on them.
   const [box, setBox] = useState<'script' | 'other'>(offScript ? 'other' : 'script');

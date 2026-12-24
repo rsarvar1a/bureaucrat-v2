@@ -2,9 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { isPacked, pack, unpack } from '@clocktower/pack';
 import { addNote, addReminder, addSeats, newGame, setCharacter } from '../src/game/reduce';
 import { loadState, stateOf } from '../src/game/state';
+import { EXAMPLE } from '../scripts/example-pack';
+import { ct } from './packs';
 
 const played = () => {
-  let game = addSeats(newGame('Friday'), ['Ada', 'Ben']);
+  let game = addSeats(newGame('Friday', ct), ['Ada', 'Ben']);
   game = setCharacter(game, game.seats[0]!.id, 'imp');
   game = addReminder(game, game.seats[1]!.id, { character: 'poisoner', text: 'Poisoned' });
   return addNote(game, 'Ben is the Drunk — “é”');
@@ -40,6 +42,7 @@ describe('a gamestate', () => {
       'night',
       'notes',
       'npcs',
+      'pack',
       'script',
       'seats',
     ]);
@@ -47,13 +50,25 @@ describe('a gamestate', () => {
 
   test('is laid over another game, which stays the game it was', async () => {
     const source = played();
-    const target = { ...newGame('Mine'), grimShown: false };
+    const target = { ...newGame('Mine', ct), grimShown: false };
     const loaded = loadState(target, await unpack(await pack(stateOf(source))))!;
     expect(loaded.id).toBe(target.id);
     expect(loaded.name).toBe('Mine');
     expect(loaded.grimShown).toBe(false);
     expect(loaded.seats).toEqual(source.seats);
     expect(loaded.notes).toEqual(source.notes);
+  });
+
+  test('a state says which rulepack it is a game of, and one that does not is of Clocktower', () => {
+    const away = stateOf(newGame('Away', EXAMPLE));
+    expect(away.game.pack).toBe('harbour-lights');
+    // Laid over a game of another pack, the game becomes one of the state's.
+    expect(loadState(newGame('Mine', ct), away)!.pack).toBe('harbour-lights');
+    const bare: Record<string, unknown> = { ...stateOf(played()).game };
+    delete bare['pack'];
+    expect(loadState(newGame('Mine', EXAMPLE), { format: 'grimoire.state', version: 1, game: bare })!.pack).toBe(
+      'clocktower',
+    );
   });
 
   test('a kept picture stays behind; an address goes along; a load does not lose the one here', () => {
@@ -67,9 +82,9 @@ describe('a gamestate', () => {
 
   test('a whole exported game is read as one, and what is not a game is refused', () => {
     const source = played();
-    expect(loadState(newGame('Mine'), JSON.parse(JSON.stringify(source)))!.seats).toEqual(source.seats);
-    expect(loadState(newGame('Mine'), { format: 'grimoire.state', game: {} })).toBeNull();
-    expect(loadState(newGame('Mine'), { format: 'grimoire.folder', games: [] })).toBeNull();
-    expect(loadState(newGame('Mine'), null)).toBeNull();
+    expect(loadState(newGame('Mine', ct), JSON.parse(JSON.stringify(source)))!.seats).toEqual(source.seats);
+    expect(loadState(newGame('Mine', ct), { format: 'grimoire.state', game: {} })).toBeNull();
+    expect(loadState(newGame('Mine', ct), { format: 'grimoire.folder', games: [] })).toBeNull();
+    expect(loadState(newGame('Mine', ct), null)).toBeNull();
   });
 });

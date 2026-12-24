@@ -1,4 +1,3 @@
-import { scriptName } from './script';
 import type { Game } from './types';
 
 /**
@@ -164,8 +163,16 @@ export const copyItems = (
   return { library: next, games: made };
 };
 
-/** Every folder and game, anywhere, that a search finds: by name, and a game by its script and its players too. */
-export const search = (library: Library, games: Games, query: string): { folders: Folder[]; games: Game[] } => {
+/**
+ * Every folder and game, anywhere, that a search finds: by name, and a game by its script
+ * (`scriptOf` says what each game's is called) and its players too.
+ */
+export const search = (
+  library: Library,
+  games: Games,
+  query: string,
+  scriptOf: (game: Game) => string = () => '',
+): { folders: Folder[]; games: Game[] } => {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const has = (text: string) => words.every((word) => text.toLowerCase().includes(word));
   if (words.length === 0) return { folders: [], games: [] };
@@ -174,7 +181,7 @@ export const search = (library: Library, games: Games, query: string): { folders
       .filter((folder) => has(folder.name))
       .sort(byName),
     games: Object.values(games)
-      .filter((game) => has([game.name, scriptName(game.script), ...game.seats.map((seat) => seat.name)].join('\n')))
+      .filter((game) => has([game.name, scriptOf(game), ...game.seats.map((seat) => seat.name)].join('\n')))
       .sort((a, b) => b.updatedAt - a.updatedAt),
   };
 };

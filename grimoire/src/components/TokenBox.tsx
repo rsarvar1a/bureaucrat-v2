@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { nextAlignment } from '@clocktower/alignment';
-import { describe, type Character } from '@clocktower/characters';
 import type { TeamGroup } from '../game/script';
-import type { Alignment } from '../game/types';
+import { alignmentLabel, describe, nextAlignment } from '../pack/rules';
+import type { Alignment, Character } from '../pack/types';
+import { usePack } from '../store/hooks';
 import { COMPACT } from '../store/screen';
 import { useAbilityTip } from './Ability';
+import { sideStyle, teamStyle } from './paint';
 import { Token } from './Token';
 
 /** Between two tokens of a group, and between one group and the next. */
@@ -88,6 +89,7 @@ type Props = {
  * box as a whole keeps a pleasant shape (`boxLayout`). A token under the pointer says what it does.
  */
 export const TokenBox = ({ groups, picked, onPick, alignment = null, none, reserve = 0 }: Props) => {
+  const pack = usePack();
   const room = useRoom(reserve);
   const { over, card } = useAbilityTip(300);
   const shown = groups.filter((group) => group.characters.length > 0);
@@ -106,7 +108,7 @@ export const TokenBox = ({ groups, picked, onPick, alignment = null, none, reser
           key={group.team}
           className="token-group"
           data-team={group.team}
-          style={{ width: widthOf(layout.columns[index] ?? 1), gap: GAP }}
+          style={{ ...teamStyle(pack, group.team), width: widthOf(layout.columns[index] ?? 1), gap: GAP }}
         >
           {group.characters.map((character) => {
             const count = picked?.(character) ?? false;
@@ -127,7 +129,7 @@ export const TokenBox = ({ groups, picked, onPick, alignment = null, none, reser
                   character={character}
                   alignment={typeof alignment === 'function' ? alignment(character) : alignment}
                   size={size}
-                  setup={describe(character).setup}
+                  setup={describe(pack, character).setup}
                   badge={typeof count === 'number' && count > 1 ? `×${count}` : undefined}
                 />
               </button>
@@ -150,22 +152,29 @@ export const TokenBox = ({ groups, picked, onPick, alignment = null, none, reser
 /** The height a pane's footer takes, for a box to leave free. */
 export const FOOTER = 58;
 
-const LABEL: Record<Alignment | 'default', string> = { default: 'Default', good: 'Good', evil: 'Evil' };
-
-/** One button that goes Default, Good, Evil and round again: the alignment the tokens above are chosen in. */
+/**
+ * One button that goes Default, then each of the pack's alignments, and round again: the
+ * alignment the tokens above are chosen in. A pack with no alignments has no such button.
+ */
 export const AlignmentCycle = ({
   value,
   onChange,
 }: {
   value: Alignment | null;
   onChange: (alignment: Alignment | null) => void;
-}) => (
-  <button
-    className="cycle"
-    data-alignment={value ?? undefined}
-    onClick={() => onChange(nextAlignment(value))}
-    title="Alignment"
-  >
-    {LABEL[value ?? 'default']}
-  </button>
-);
+}) => {
+  const pack = usePack();
+  if (pack.alignments.length === 0) return null;
+  const side = sideStyle(pack, value);
+  return (
+    <button
+      className="cycle"
+      style={side}
+      data-alignment={side ? (value ?? undefined) : undefined}
+      onClick={() => onChange(nextAlignment(pack, value))}
+      title="Alignment"
+    >
+      {alignmentLabel(pack, value)}
+    </button>
+  );
+};

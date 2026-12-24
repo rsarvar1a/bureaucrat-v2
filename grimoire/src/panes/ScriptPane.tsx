@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import { Kbd } from '../components/Controls';
 import { Modal } from '../components/Modal';
 import { fetchScript, readScript, type Loaded } from '../game/load';
-import { isImageUrl, scriptBackground, setBackground, setScript } from '../game/reduce';
-import { EDITION_NAME, groupByTeam, scriptOf } from '../game/script';
-import { EDITIONS, type Background } from '../game/types';
+import { isImageUrl, scriptBackground, setBackground, setPack, setScript } from '../game/reduce';
+import { groupByTeam } from '../game/script';
+import type { Background } from '../game/types';
+import { typeLabel } from '../pack/rules';
+import { PACK_FORMAT } from '../pack/types';
 import { MAX_ASSET_BYTES, prepareImage, putAsset } from '../store/assets';
-import { apply, useGame } from '../store/games';
-import { useBackgroundUrl } from '../store/hooks';
+import { apply } from '../store/games';
+import { useBackgroundUrl, useTable } from '../store/hooks';
+import { importPack, Rulepacks } from './Rulepacks';
 import { readClipboard, useTouch } from '../store/screen';
 
 const isAddress = (text: string): boolean => /^https?:\/\/\S+$/i.test(text.trim());
@@ -84,17 +87,30 @@ const Dropzone = ({
   );
 };
 
+/** Whether the text of a file is a rulepack's and not a script's. */
+const isPack = (text: string): boolean => {
+  try {
+    const raw: unknown = JSON.parse(text);
+    return (
+      !!raw && typeof raw === 'object' && !Array.isArray(raw) && (raw as { format?: unknown }).format === PACK_FORMAT
+    );
+  } catch {
+    return false;
+  }
+};
+
 /**
- * Mode 2: which script is played, and what is drawn behind it. A base edition, or a script of
- * one's own; and a background. Either is given however it comes to hand: a click chooses a file,
- * and a paste or a drop takes a file, the thing itself or its address. A paste anywhere on the
- * pane goes by what it is: a picture is a background, anything else a script.
+ * Mode 2: which game is played, which script of it, and what is drawn behind it. The game is a
+ * rulepack; the script is one of the pack's own or a file of one's own. Either, and a background,
+ * is given however it comes to hand: a click chooses a file, and a paste or a drop takes a file,
+ * the thing itself or its address. A paste anywhere on the pane goes by what it is: a picture is
+ * a background, a rulepack is added and used, anything else is a script.
  */
 export const ScriptPane = () => {
-  const game = useGame();
-  const script = scriptOf(game.script);
+  const { game, pack, script } = useTable();
   const custom = game.script.kind === 'custom';
   const shown = useBackgroundUrl(game.background);
+  const [note, setNote] = useState<{ error: boolean; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'script' | 'background' | null>(null);
 
@@ -104,18 +120,28 @@ export const ScriptPane = () => {
     // A script that names a background for itself brings it along.
     const own = scriptBackground(loaded.raw);
     apply((g) => {
-      const next = setScript(g, { kind: 'custom', raw: loaded.raw, source: from });
+      const next = setScript(g, { kind: 'custom', raw: loaded.raw, source: from }, pack);
       return own ? setBackground(next, own) : next;
     });
   };
 
-  const takeScriptFile = async (file: File) => take(readScript(await file.text()), file.name);
+  // A rulepack given where a script was expected is kept and becomes this game's.
+  const takeFileText = async (text: string, from: string) => {
+    if (!isPack(text)) return take(readScript(text, pack), from);
+    setBusy('script');
+    const read = await importPack(text);
+    setNote(read.note);
+    if (read.pack) apply((g) => setPack(g, read.pack!));
+    setBusy(null);
+  };
+
+  const takeScriptFile = async (file: File) => takeFileText(await file.text(), file.name);
 
   const takeScriptText = async (text: string) => {
     if (!text.trim()) return;
-    if (!isAddress(text)) return take(readScript(text), 'pasted');
+    if (!isAddress(text)) return takeFileText(text, 'pasted');
     setBusy('script');
-    take(await fetchScript(text), text.trim());
+    take(await fetchScript(text, pack), text.trim());
     setBusy(null);
   };
 
@@ -170,25 +196,37 @@ export const ScriptPane = () => {
     return () => window.removeEventListener('paste', onPaste);
   }, []);
 
-  const counts = groupByTeam(script.characters)
-    .map((group) => `${group.characters.length} ${group.team}`)
+  const counts = groupByTeam(pack, script.characters)
+    .map((group) => `${group.characters.length} ${typeLabel(pack, group.team).toLowerCase()}`)
     .join(' · ');
+  // One of the pack's own scripts is on when the game names it, or names one the pack lacks and so reads as the first.
+  const edition = game.script.kind === 'edition' ? game.script.edition : null;
+  const playing = edition === null ? null : (pack.scripts.find((own) => own.id === edition) ?? pack.scripts[0])?.id;
 
   return (
     <Modal title="Script">
-      <div className="row">
-        {EDITIONS.map((edition) => (
+      <h3>Rulepack</h3>
+      <Rulepacks onNote={setNote} />
+      {note && (
+        <p className={note.error ? 'error' : 'muted'} role={note.error ? 'alert' : 'status'}>
+          {note.text}
+        </p>
+      )}
+
+      <h3>Script</h3>
+      <div className="row editions">
+        {pack.scripts.map((own) => (
           <button
-            key={edition}
+            key={own.id}
             className="edition"
-            data-edition={edition}
-            data-on={(game.script.kind === 'edition' && game.script.edition === edition) || undefined}
+            style={own.color ? ({ ['--edition' as string]: own.color } as CSSProperties) : undefined}
+            data-on={playing === own.id || undefined}
             onClick={() => {
               setError(null);
-              apply((g) => setScript(g, { kind: 'edition', edition }));
+              apply((g) => setScript(g, { kind: 'edition', edition: own.id }, pack));
             }}
           >
-            {EDITION_NAME[edition]}
+            {own.name}
           </button>
         ))}
       </div>

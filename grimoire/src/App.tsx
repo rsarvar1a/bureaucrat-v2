@@ -7,12 +7,14 @@ import { ScriptPanel } from './grim/ScriptPanel';
 import { TokensPanel } from './grim/TokensPanel';
 import { Toolbar } from './grim/Toolbar';
 import { useHotkeys } from './hotkeys/useHotkeys';
+import { PackGate } from './panes/PackGate';
 import { Panes } from './panes/Panes';
 import { backgroundAssets } from './game/reduce';
 import { fontHref, themeVars } from './game/theme';
 import { pruneAssets } from './store/assets';
 import { useGame, useGames } from './store/games';
-import { useBackgroundUrl } from './store/hooks';
+import { useBackgroundUrl, usePackState } from './store/hooks';
+import { usePacks } from './store/packs';
 import { useCompact } from './store/screen';
 import { useSettings } from './store/settings';
 
@@ -64,6 +66,11 @@ export const App = () => {
   }, [hideBar]);
   const compact = useCompact();
   const game = useGame();
+  // The game on the table is of a rulepack, which is read from this browser's store when the game is.
+  useEffect(() => {
+    void usePacks.getState().ensure(game.pack);
+  }, [game.pack]);
+  const ready = usePackState() === 'ready';
   const reveal = game.reveal?.on === true;
   const background = useBackgroundUrl(game.background);
   // A game's picture lies under the whole page, toolbar and all, so it is the page's and not the stage's.
@@ -86,9 +93,10 @@ export const App = () => {
       <TokenDefs />
       <Toolbar />
       <div className="stage">
-        <Grim />
+        {/* Without its rulepack a game cannot be drawn: the page says so instead. */}
+        {ready ? <Grim /> : <PackGate />}
         {/* The reveal is the ring and nothing beside it. */}
-        {!reveal && (
+        {ready && !reveal && (
           <>
             <TokensPanel />
             <NotesPanel />
@@ -96,7 +104,7 @@ export const App = () => {
           </>
         )}
       </div>
-      {compact && !reveal && <Dock />}
+      {compact && ready && !reveal && <Dock />}
       <Panes />
     </>
   );

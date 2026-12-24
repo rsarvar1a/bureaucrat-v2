@@ -15,7 +15,8 @@ import {
 } from '../game/library';
 import type { Game } from '../game/types';
 import { backgroundAssets } from '../game/reduce';
-import { scriptName } from '../game/script';
+import { scriptTitle } from '../game/script';
+import { usePacks } from '../store/packs';
 import { exportAssets, importAssets } from '../store/assets';
 import { useGames } from '../store/games';
 import { useUi } from '../store/ui';
@@ -82,7 +83,11 @@ export const GamesPane = () => {
   const path = pathOf(library, here);
   const searching = query.trim() !== '';
 
+  // A game's script is named from the list of rulepacks, so no pack but the table's need be read.
+  const installed = usePacks((state) => state.installed);
   const rows = useMemo((): Row[] => {
+    const packs = new Map(installed.map((info) => [info.id, info.scripts]));
+    const titleOf = (item: Game) => scriptTitle(item.script, packs.get(item.pack));
     const whereOf = (parent: string | null) =>
       pathOf(library, parent)
         .map((part) => part.name)
@@ -101,13 +106,13 @@ export const GamesPane = () => {
       kind: 'game',
       id: item.id,
       name: item.name,
-      detail: `${scriptName(item.script)} · ${plural(item.seats.length, 'seat')} · ${when(item.updatedAt)}`,
+      detail: `${titleOf(item)} · ${plural(item.seats.length, 'seat')} · ${when(item.updatedAt)}`,
       where: whereOf(library.places[item.id] ?? null),
       current: item.id === currentId,
       depth,
     });
     if (searching) {
-      const found = search(library, games, query);
+      const found = search(library, games, query, titleOf);
       return [...found.folders.map((item) => folderRow(item, 0)), ...found.games.map((item) => gameRow(item, 0))];
     }
     // A folder that is unfolded has what is in it listed beneath it, a step in.
@@ -119,7 +124,7 @@ export const GamesPane = () => {
       ...gamesIn(library, games, parent).map((item) => gameRow(item, depth)),
     ];
     return list(here, 0);
-  }, [library, games, here, query, searching, currentId, unfolded]);
+  }, [library, games, here, query, searching, currentId, unfolded, installed]);
 
   const picked = rows.filter((row) => chosen.includes(keyOf(row)));
   const one = picked.length === 1 ? picked[0]! : null;

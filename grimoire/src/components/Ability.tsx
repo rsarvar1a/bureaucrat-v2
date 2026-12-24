@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { isTouch } from '../store/screen';
 import { createPortal } from 'react-dom';
-import { describe, type Character } from '@clocktower/characters';
-import { alignmentOf, iconsOf } from '../game/script';
+import { alignmentOf, describe, iconsOf } from '../pack/rules';
+import type { Character } from '../pack/types';
+import { usePack } from '../store/hooks';
 import { Icon } from './Icon';
 
 /** An ability as it is written everywhere: its `[setup text]` in bold. */
@@ -26,7 +27,8 @@ const TIP_OUT = 130;
  * the page, not in whatever holds the token, so nothing clips it.
  */
 const AbilityCard = ({ tip, leaving }: { tip: Tip; leaving: boolean }) => {
-  const info = describe(tip.character);
+  const pack = usePack();
+  const info = describe(pack, tip.character);
   const above = tip.top > 190;
   return createPortal(
     <div
@@ -40,7 +42,7 @@ const AbilityCard = ({ tip, leaving }: { tip: Tip; leaving: boolean }) => {
       }}
     >
       <span className="tip-icon">
-        <Icon sources={iconsOf(tip.character, alignmentOf(tip.character, null))} />
+        <Icon sources={iconsOf(pack, tip.character, alignmentOf(pack, tip.character, null))} />
       </span>
       <div>
         <strong>{tip.character.name}</strong>

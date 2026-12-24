@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { ct } from './packs';
 import {
   addReminder,
   addSeats,
@@ -27,7 +28,7 @@ import {
 import type { Game } from '../src/game/types';
 
 const table = (): Game => {
-  let game = addSeats(newGame('Test'), ['Ada', 'Ben', 'Cy']);
+  let game = addSeats(newGame('Test', ct), ['Ada', 'Ben', 'Cy']);
   const [a, b, c] = game.seats.map((seat) => seat.id) as [string, string, string];
   game = setCharacter(game, a, 'imp');
   game = setCharacter(game, b, 'washerwoman');
@@ -177,7 +178,7 @@ describe('storage', () => {
     delete old['reveal'];
     expect(reviveGame(old)!.reveal).toBeNull();
     expect(reviveGame({ ...old, reveal: 'yes' })!.reveal).toBeNull();
-    const odd = reviveGame({ ...old, reveal: { on: true, result: 'neither', seats: { x: { shown: 1 }, y: null } } })!;
+    const odd = reviveGame({ ...old, reveal: { on: true, result: 7, seats: { x: { shown: 1 }, y: null } } })!;
     expect(odd.reveal).toEqual({
       on: true,
       result: null,

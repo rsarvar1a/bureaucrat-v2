@@ -6,10 +6,10 @@ import { groupByTeam, npcChoices } from '../game/script';
 import { apply } from '../store/games';
 import { useTable } from '../store/hooks';
 
-/** Mode 3: the Fabled and Loric in play. */
+/** Mode 3: the extras in play, the characters that hold no seat. */
 export const NpcsPane = () => {
-  const { game, script } = useTable();
-  const groups = useMemo(() => groupByTeam(npcChoices(script)), [script]);
+  const { game, pack, script } = useTable();
+  const groups = useMemo(() => groupByTeam(pack, npcChoices(pack, script)), [pack, script]);
   return (
     <Modal>
       <TokenBox

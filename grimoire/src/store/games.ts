@@ -20,6 +20,7 @@ import {
   type Library,
 } from '../game/library';
 import type { Game } from '../game/types';
+import { firstPack, packOf } from './packs';
 
 const HISTORY = 100;
 
@@ -63,7 +64,16 @@ const namesIn = (state: Pick<GamesState, 'games' | 'library'>, folder: string | 
   ...foldersIn(state.library, folder).map((other) => other.name),
 ];
 
-const first = newGame('Game');
+// A new browser has no rulepack yet, so its first game is of none: the page asks for one.
+const first = newGame('Game', firstPack());
+
+/** The pack a new game is of: the one on the table's, so the next game is another of the same. */
+const packNow = (state: Pick<GamesState, 'games' | 'currentId'>) => {
+  const id = state.games[state.currentId]?.pack;
+  if (!id) return firstPack();
+  const pack = packOf(id);
+  return { id, scripts: pack.id === id ? pack.scripts : [] };
+};
 
 /** The games and which one is on the table. There is always one: deleting the last makes another. */
 export const useGames = create<GamesState>()(
@@ -112,7 +122,7 @@ export const useGames = create<GamesState>()(
       library: EMPTY,
 
       create: (folder = null) => {
-        const game = newGame(freeName('Game', namesIn(get(), folder)));
+        const game = newGame(freeName('Game', namesIn(get(), folder)), packNow(get()));
         set({
           games: { ...get().games, [game.id]: game },
           library: moveItems(get().library, [{ kind: 'game', id: game.id }], folder),
@@ -165,7 +175,7 @@ export const useGames = create<GamesState>()(
           delete history[id];
         }
         if (Object.keys(games).length === 0) {
-          const game = newGame('Game');
+          const game = newGame('Game', firstPack());
           games[game.id] = game;
         }
         const currentId = games[get().currentId]

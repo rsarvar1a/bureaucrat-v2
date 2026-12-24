@@ -1,17 +1,17 @@
-import { bagSize, deal, playerSeats, randomBag, setGrimShown, setNight, MAX_SEATS } from '../game/reduce';
+import { bagSize, bluffsOf, deal, playerSeats, randomBag, setGrimShown, setNight, MAX_SEATS } from '../game/reduce';
 import { enterReveal, leaveReveal, maySteps, revealing } from '../game/reveal';
-import { lookupFor, scriptOf } from '../game/script';
 import { apply, currentGame, useGames } from '../store/games';
+import { currentPack, currentTable, packReady } from '../store/hooks';
 import type { Night } from '../game/types';
 import { useSettings } from '../store/settings';
 import { useUi, type Pane } from '../store/ui';
-import type { ActionId } from './actions';
+import { keptAtGate, offered, type ActionId } from './actions';
+import { hasOf } from './has';
 
 /** Draws a random bag for the table. False when the table or the script cannot make one. */
 export const shuffleBag = (): boolean => {
-  const game = currentGame();
-  const script = scriptOf(game.script);
-  const next = randomBag(game, script, lookupFor(script));
+  const { game, pack, script, lookup } = currentTable();
+  const next = randomBag(game, pack, script, lookup);
   if (!next) return false;
   apply(() => next);
   return true;
@@ -19,14 +19,15 @@ export const shuffleBag = (): boolean => {
 
 /** Whether the bag holds exactly one token for every player seat. */
 export const canAssign = (): boolean => {
-  const game = currentGame();
-  const seats = playerSeats(game, lookupFor(scriptOf(game.script))).length;
+  const { game, pack, lookup } = currentTable();
+  const seats = playerSeats(game, pack, lookup).length;
   return seats > 0 && bagSize(game) === seats;
 };
 
 export const assignBag = (): boolean => {
   if (!canAssign()) return false;
-  apply((game) => deal(game, lookupFor(scriptOf(game.script))));
+  const { pack, lookup } = currentTable();
+  apply((game) => deal(game, pack, lookup));
   return true;
 };
 
@@ -79,7 +80,8 @@ const RUN: Record<ActionId, () => void> = {
   'panel.left': () => settings().setPanel('left', { open: !settings().panels.left.open }),
   'panel.notes': () => settings().setPanel('notes', { open: !settings().panels.notes.open }),
   'pane.bluffs': () => {
-    const empty = currentGame().bluffs.findIndex((bluff) => bluff === null);
+    const count = currentPack().trays?.bluffs?.count ?? 0;
+    const empty = bluffsOf(currentGame(), count).findIndex((bluff) => bluff === null);
     ui().toggle({ kind: 'bluff', index: empty < 0 ? 0 : empty });
   },
   'pane.games': () => ui().toggle({ kind: 'games' }),
@@ -105,4 +107,15 @@ const RUN: Record<ActionId, () => void> = {
   },
 };
 
-export const run = (action: ActionId): void => RUN[action]();
+/**
+ * Does what an action does. Nothing, while the game's rulepack is not at hand (but for the few
+ * that help with that), or when the rulepack has nothing the action is about.
+ */
+export const run = (action: ActionId): void => {
+  if (!packReady()) {
+    if (keptAtGate(action)) RUN[action]();
+    return;
+  }
+  const { pack, script } = currentTable();
+  if (offered(action, hasOf(pack, script))) RUN[action]();
+};

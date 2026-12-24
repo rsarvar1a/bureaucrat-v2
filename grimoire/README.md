@@ -5,32 +5,45 @@ reminders, the night order. It is a static site, served at `bureaucrat.app`. The
 behind it and nothing leaves the browser: every game is kept in `localStorage`, several side by
 side, and moves between browsers only as an exported file.
 
-React, Vite and Zustand; plain CSS. The rules of the game it leans on (script parsing, the
-official character data, night order, jinxes, setup counts) are `../clocktower/`, shared with the
-bot, and the grimoire imports nothing else from outside its own folder (ESLint enforces it).
+React, Vite and Zustand; plain CSS. It knows no game of its own: a game comes from a **rulepack**
+(see Rulepacks below). Of `../clocktower/`, shared with the bot, the app imports only the contract
+a game crosses on (`state`, `pack`), and ESLint enforces it.
 
 ```sh
-bun run grimoire:dev      # from the repository root: icons, then the dev server
-bun run grimoire:build    # icons, then grimoire/dist
-bun test grimoire         # the pure modules
+bun run grimoire:dev            # from the repository root: the bundled packs, then the dev server
+bun run grimoire:build          # the bundled packs, then grimoire/dist
+bun run grimoire:pack:official  # Clocktower with its official art, for your own table (see Rulepacks)
+bun test grimoire               # the pure modules
 ```
 
 ## Structure
 
 ```
-scripts/sync-icons.ts   # downloads the official icons named in clocktower/data/icons.json
-public/icons/           # where they land (gitignored); public/_headers is Cloudflare's cache policy
+scripts/
+  clocktower-pack.ts    # Blood on the Clocktower as a rulepack, from clocktower/data (pure)
+  community-icons.ts    # the community playtest icons, downloaded once and drawn down (.cache/)
+  build-packs.ts        # writes the pack the site carries into public/packs/ (gitignored)
+  build-official-pack.ts  # the same pack with the official art, into private/ (gitignored)
+  example-pack.ts draw.ts  # Harbour Lights, the worked example, and its drawn pictures
+  official/life/        # the town square's pictures, for that pack alone
+public/packs/           # the bundled packs and index.json; public/_headers is Cloudflare's cache policy
 src/
+  pack/                 # pure: what a rulepack is and everything asked of one
+    types.ts revive.ts  #   the format; reading a file defensively
+    rules.ts            #   types, alignments, describe, iconsOf, setupCounts
+    script.ts night.ts jinxes.ts  #   a script read against a pack; who wakes; jinxes
+    blank.ts            #   the pack of nothing, for a game with none yet
   game/                 # pure: no React, no DOM, all of it tested
     types.ts            #   Game, Seat, Reminder, ScriptChoice
     reduce.ts           #   every change to a game, as Game → Game
-    script.ts           #   the script a game plays, lookups, which icon a token shows
+    script.ts           #   the script a game plays, lookups over script and pack
     layout.ts           #   the ring, and what dropping a dragged seat does
     library.ts          #   folders of games: move, copy, search, export and import
     night.ts            #   who wakes and in what order
     reveal.ts           #   the reveal: a table of its own over the game's seats
     reminders.ts load.ts
-  store/                # zustand: games (persisted, with undo), settings (persisted), ui (the open pane)
+  store/                # zustand: games (persisted, with undo), packs (IndexedDB, index persisted),
+                        #   settings (persisted), ui (the open pane)
   hotkeys/              # actions.ts is the registry, bindings.ts the pure matching, run.ts what each does
   components/           # Token, ReminderToken, Icon, Modal, TokenBox, Controls
   grim/                 # the page: Grim (ring, seat and reminder drag, town square), Toolbar,
@@ -44,7 +57,7 @@ tests/                  # bun test, pure modules only
 
 - **The grimoire is the page.** Everything else is a pane over it (`store/ui.ts` holds at most
   one), translucent so the table stays in sight.
-- **Two panels flank the ring.** Bluffs and the Fabled on the left, the script (characters,
+- **Two panels flank the ring.** The pack's trays (bluffs, extras) on the left, the script (characters,
   first night, other nights) on the right. The ring never moves for them: it stays in the middle and they lie beside it. Dragged by the
   header they float, dragged by an edge they resize (double-click to reset), and each folds to a tab
   at its edge and comes back as it was. Where they are is a setting, not part
@@ -62,14 +75,15 @@ tests/                  # bun test, pure modules only
   between blocks, the whole laid out by `boxLayout` to a pleasant rectangle with tokens as big as
   fit (so a sparse box is a box of big tokens), scrolling inside itself only at the smallest size.
   A token under the pointer shows its ability. Where a character's alignment can be set, an
-  `AlignmentCycle` button (Default, Good, Evil) goes in the pane's footer.
+  `AlignmentCycle` button (Default, then each of the pack's alignments) goes in the pane's footer.
 - **Seats are handled on the ring.** Naming, moving and removing one are its nameplate and a
   drag; the Seats pane only adds in bulk and clears, and `A` asks for one name and adds it.
 - **The ring is a circle.** Spare width is left empty, which is where the panels sit.
 - **The Characters tab is a script sheet.** One column, no rules between rows: a character's
   picture, its name with the pictures of those it owns a jinx with (`jinxesOwnedBy`), its ability
-  with `[setup text]` bold. The script's Fabled and Loric are teams like the rest. Last, out of their teams, the
-  Djinn with every jinx on the script and the Bootlegger with the rules in `_meta.bootlegger`.
+  with `[setup text]` bold. The script's extra types are teams like the rest. Last, out of their teams, the
+  characters the pack's `sheet` names: one with every jinx on the script, one with the rules in
+  `_meta.rules` (or `_meta.bootlegger`).
 - **A small screen is asked for in one place.** `store/screen.ts`: `useCompact` (a phone, upright or
   on its side; the stylesheet's last section asks the same media query) and `useTouch` (nothing to
   hover with). Compact, the toolbar is one row with a menu, the panels are sheets put up one at a
@@ -79,6 +93,7 @@ tests/                  # bun test, pure modules only
   `clocktower/state.ts`, which the bot shares) and `clocktower/pack.ts` makes one URL-safe line of
   it. Loading lays a state over the game on the table through `apply`, so Undo takes it back.
 - **A different script clears the grimoire** (`setScript`), as Clear does: seats and notes stay.
+  So does a different rulepack (`setPack`).
 - **Notes are the game's**, a list on `Game`; typing one is not put in the undo history.
 - **A background is the game's, the picture is not.** `Game.background` is an address or the id of
   a picture kept in IndexedDB (`store/assets.ts`: drawn down to 2560px, written as WebP, named by
@@ -119,13 +134,147 @@ draws its table from the list, and a test fails if two defaults that are ever li
 a key (a key for the reveal alone goes in `REVEAL_ONLY`). Bindings match the
 physical key (`event.code`), so they mean the same on any layout, and Ctrl and ⌘ are one modifier.
 
-## Icons and data
+## Rulepacks
 
-`clocktower/data/icons.json` pins a commit of The Pandemonium Institute's release repository and
-lists every character icon in it. `sync-icons.ts` runs before `dev` and `build`, downloads what
-is missing from that commit and asks GitHub's API for nothing. A homebrew character's icon is the
-URL its script entry gives; a character with none falls back to its team's glyph. To move to newer
-data, run `bun clocktower/data/refresh.ts` from the root and commit the result.
+The grimoire knows no game. Everything that is a game (its characters, what their types and sides
+are called, the pictures, the night order, the setup table, the names of the trays) is a
+**rulepack**: one JSON file, imported from the Script pane and kept by the browser. `Game.pack` is
+the id of the pack a game is a game of.
+
+- **The packs.** The site carries one: _Blood on the Clocktower (community icons)_, built from
+  `clocktower/data` into `public/packs/` on every `dev` and `build` (`scripts/build-packs.ts`) and
+  fetched only when someone adds it. Its pictures are the community's playtest icons
+  (`scripts/community-icons.ts`: read from the repository and commit `community-icons.json` pins,
+  drawn down from 539px to 256px with `sharp`, cached in the git-ignored `.cache/`, so only the
+  first build reaches the network); the pack's notice credits them. Two more are built on your
+  own machine into the git-ignored `private/` and imported by hand:
+
+  ```sh
+  bun run grimoire:pack:official   # Clocktower with the release's own icons and the town square's pictures
+  bun run grimoire:pack:example    # Harbour Lights, the worked example of the format
+  ```
+
+  Every printing of Clocktower has the id `clocktower`, so a game of one is a game of the other.
+  Packs of one id are kept side by side, told apart by variant (`packKey`): a press on another
+  printing changes what the game is drawn with (`usePacks.use`, remembered per pack id in
+  `using`) and leaves the table as it is. Only a pack of another id clears it. Nothing is compiled into the app: a new browser has no
+  pack, its first game is of none (`NO_PACK`), and the page asks for one.
+
+- **Where a pack lives.** Whole, in IndexedDB (`store/packs.ts`; the official one is 11 MB, which
+  `localStorage` cannot hold), with a small index in `localStorage` so the list draws at once. The
+  pack of the game on the table is read at startup and on switching; its `data:` pictures become
+  blob addresses once, so a token costs no decoding of base64.
+- **A game whose pack is not here** is not drawn. `PackGate` lists the packs there are to choose,
+  add or import, and for a game that names one says which it is waiting for (a pack of another
+  id added meanwhile is kept and the game left alone; only a press on it changes the game).
+  Every game saved before there were rulepacks revives as a game of `clocktower` (`LEGACY_PACK`),
+  so the gate with its one press is the whole migration. Only Games, Settings and Escape are live
+  at the gate (`keptAtGate`).
+- **A pack is passed, never reached for.** Every pure function takes the pack first:
+  `describe(pack, c)`, `iconsOf(pack, c, alignment)`, `setupCounts(pack, n)`,
+  `parseScript(raw, pack)`, `nightOrder(pack, script, night, held)`, `jinxesFor(pack, chars)`.
+  Components get it from `useTable()` (game, pack, parsed script, lookup). Nothing in `src/` names
+  a type, a side or a character: a colour is a CSS variable set inline (`components/paint.ts`:
+  `--team`, `--side`, `--side-tone`), a label is the pack's.
+- **What a pack lacks is not offered.** No `trays.bluffs`: no bluffs, no `B`. No `extra` type: no
+  third mode. No `night`: no night tabs, no badges. No `setup`: no counts and no Shuffle. No
+  alignments: no alignment button. `offered` and `labelOf` in `hotkeys/actions.ts` decide it for
+  the toolbar, the keys and the hotkey table alike, from `hasOf(pack, script)`.
+- **A script is still the script tool's JSON.** `pack/script.ts` reads it against the pack: an id
+  the pack knows takes the pack's words, a homebrew entry its own, and its `team` is matched to a
+  type by id, label, plural or alias (so `traveller` and `Townsfolk` both land).
+- **Read defensively.** `revivePack` refuses a file with no id, name, types or characters, saying
+  why, and otherwise drops what does not hold together (a character of no known type, a script or
+  night entry naming nobody, a picture that is not a picture). SVG is only ever an `<img>` source.
+
+### The format
+
+```jsonc
+{
+  "format": "grimoire.rulepack",
+  "version": 1,
+  "id": "my-game", // lowercase letters, digits, hyphens; what a game remembers
+  "name": "My Game",
+  "variant": "second printing",
+  "author": "…",
+  "description": "…",
+  "notice": "Whose game this is. Shown at the foot of Settings while the pack is in use.",
+
+  "alignments": [
+    // the sides; may be empty
+    { "id": "good", "label": "Good", "color": "#4d9bff", "tone": "good" },
+  ],
+  "types": [
+    // in the order they are listed everywhere
+    {
+      "id": "townsfolk",
+      "label": "Townsfolk",
+      "plural": "Townsfolk",
+      "alignment": "good", // what a character of the type starts as, or null
+      "role": "dealt", // dealt: goes in the bag · seated: holds a seat, never dealt
+      //   · extra: off the ring, in the extras tray
+      "tone": "good", // which theme colour it wears: good, outsider, minion, evil,
+      //   traveler or accent; or "color": "#…" for one of its own
+      "icons": { "base": "house", "byAlignment": { "evil": "house-red" } },
+      "aliases": ["villager"],
+    }, // other spellings a script file may use for it
+  ],
+  "characters": [
+    {
+      "id": "chef",
+      "name": "Chef",
+      "type": "townsfolk",
+      "ability": "…",
+      "reminders": ["…"],
+      "remindersGlobal": ["…"],
+      "setup": false, // true: marked as changing the setup
+      "night": { "firstReminder": "…", "otherReminder": "…" },
+      "icons": { "base": "chef", "byAlignment": { "good": "chef-g", "evil": "chef-e" } },
+      "jinxes": [{ "id": "other", "reason": "…" }],
+    },
+  ],
+  "scripts": [{ "id": "first", "name": "First Script", "color": "#9b2218", "characters": ["chef"] }],
+
+  "setup": { "table": { "5": { "townsfolk": 3, "minion": 1 } } }, // dealt types per player count
+  "night": {
+    "first": ["dusk", "chef", "dawn"],
+    "other": ["dusk", "dawn"], // ids, in waking order
+    "markers": { "dusk": { "name": "Dusk", "first": "…", "other": "…", "icon": "moon" } },
+    "frame": { "first": ["dusk", "*", "dawn"], "other": ["dusk", "*", "dawn"] },
+    // for a script that numbers its own nights: where its
+    //   characters (*) go among the markers
+  },
+  "trays": {
+    "bluffs": { "label": "Demon bluffs", "count": 3, "types": ["townsfolk"] },
+    "extras": { "label": "Fabled" }, // the tray of the extra types, and the name of mode 3
+  },
+  "sheet": { "jinxes": "djinn", "rules": "bootlegger" }, // the characters that head those sections
+  "fallback": { "base": "unknown" }, // the picture of a character whose type is not the pack's
+  "life": { "alive": "…", "dead": "…", "spent": "…" }, // town square pictures; drawn if absent
+  "images": { "chef": "data:image/webp;base64,…" }, // every picture, by the key used above
+}
+```
+
+Only `format`, `version`, `id`, `name`, `types` and `characters` are required. A picture is a
+`data:` address (PNG, JPEG, WebP, GIF, AVIF, SVG) or an `https` one; `data:` keeps the file whole
+on its own. A token shows the first of: the character's picture for its alignment, its plain one,
+then its type's the same way.
+
+### Writing one
+
+Start from the example: `bun run grimoire:pack:example` gives _Harbour Lights_ as a file, and
+`scripts/example-pack.ts` is the same thing with comments. Change the id, then the types, then the
+characters; leave out whatever your game does not have. Import the file to try it: a file that
+does not read says why, and importing again under the same id replaces the last.
+
+## Clocktower's data
+
+`clocktower/data` is the release data of Blood on the Clocktower, shared with the bot. The app
+reads none of it (ESLint: `src/` may import only `state` and `pack` from `clocktower/`); the two
+Clocktower builders in `scripts/` do. `icons.json` pins a commit of The Pandemonium Institute's release
+repository and lists every icon in it, which is what `pack:official` downloads into
+`private/icons/`, once. To move to newer data, run `bun clocktower/data/refresh.ts` from the root,
+commit the result, and build the official pack again.
 
 ## Deploying
 
@@ -138,5 +287,8 @@ Cloudflare Pages, built from this repository:
 Nothing else is configured: there are no environment variables and no functions.
 `api.bureaucrat.app` stays on the bot's tunnel and has nothing to do with this.
 
-Blood on the Clocktower and its characters and artwork belong to The Pandemonium Institute and
-are used under its Community Created Content Policy. This is an unofficial tool.
+Blood on the Clocktower and its characters belong to The Pandemonium Institute; the pack the site
+carries is offered under its Community Created Content Policy, says so in Settings while in use,
+and is not affiliated with or endorsed by it. Its icons are the community playtest set at
+github.com/tomozbot/botc-icons, which has no licence of its own and says they are for use in
+unofficial tools and copyright their respective owners. The official art is in nothing deployed.

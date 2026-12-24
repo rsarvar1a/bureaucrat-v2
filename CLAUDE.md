@@ -145,7 +145,14 @@ Pages, built with `bun run grimoire:build` into `grimoire/dist`; the bot's box i
 It has no server: games live in the browser's `localStorage`. It is a workspace with its own
 `package.json` and `tsconfig.json` (DOM libs; the root config excludes it), and it may import
 `clocktower/` and nothing of `bureaucrat/`. The bot's image copies only its manifest, which the
-lockfile needs. Its state is pure functions over a `Game` (`src/game/reduce.ts`) applied through
+lockfile needs. It knows no game: a game is a rulepack (`src/pack/`, one JSON file kept in
+IndexedDB), passed to every pure function and never reached for, and `src/` may import only
+`state` and `pack` from `clocktower/` (ESLint). No pack is compiled in: a new browser is asked for one. Clocktower with the community
+playtest icons is built from `clocktower/data` into `public/packs/` on every build
+(`scripts/community-icons.ts` downloads them once into the git-ignored `grimoire/.cache/` and
+shrinks them with `sharp`), and with the official art only by `bun run grimoire:pack:official`
+into the git-ignored `grimoire/private/`, which must never be committed or deployed.
+`scripts/example-pack.ts` is the worked example and the tests' second game. Its state is pure functions over a `Game` (`src/game/reduce.ts`) applied through
 one store call that keeps undo; a hotkey is a row in `src/hotkeys/actions.ts`; with the grimoire
 hidden nothing secret is rendered. Structure and conventions are in `grimoire/README.md`.
 

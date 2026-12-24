@@ -9,13 +9,13 @@ import type { Game } from './types';
 export type GameState = GrimoireState;
 
 export const stateOf = (game: Game): GameState => {
-  const { name, script, seats, npcs, bluffs, bag, notes, night } = game;
+  const { name, pack, script, seats, npcs, bluffs, bag, notes, night } = game;
   // A picture kept in this browser stays here; one at an address is only its address.
   const background = game.background?.kind === 'url' ? game.background : null;
   return {
     format: 'grimoire.state',
     version: 1,
-    game: { name, script, seats, npcs, bluffs, bag, notes, background, night },
+    game: { name, pack, script, seats, npcs, bluffs, bag, notes, background, night },
   };
 };
 

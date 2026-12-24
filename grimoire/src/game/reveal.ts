@@ -1,3 +1,4 @@
+import { reviveAlignment } from '../pack/rules';
 import { newId } from './ids';
 import type { Alignment, Game, Reminder, Reveal, RevealSeat, Seat } from './types';
 
@@ -128,7 +129,7 @@ export const setResult = (game: Game, result: Alignment | null): Game =>
 export const maySteps = (now: Game, other: Game | undefined): boolean =>
   !!other && (!revealing(now) || revealing(other));
 
-const side = (raw: unknown): Alignment | null => (raw === 'good' || raw === 'evil' ? raw : null);
+const side = (raw: unknown): Alignment | null => reviveAlignment(raw);
 
 /** A reveal read back from storage; null for anything that is not one. */
 export const reviveReveal = (raw: unknown): Reveal | null => {

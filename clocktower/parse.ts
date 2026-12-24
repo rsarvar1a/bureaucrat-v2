@@ -9,12 +9,16 @@ import {
 } from './characters';
 import type { NightsJson } from './night';
 
-/** `nights` is the order `_meta` gives, when it gives one. */
+/**
+ * `nights` is the order `_meta` gives, when it gives one; `bootlegger` is the homebrew rules it
+ * states (the Bootlegger's), in its order.
+ */
 export type ParsedScript = {
   name: string | null;
   author: string | null;
   characters: Character[];
   nights: NightsJson | null;
+  bootlegger?: string[];
 };
 
 export type ParseResult = { ok: true; script: ParsedScript } | { ok: false; reason: string };
@@ -88,6 +92,7 @@ export const parseScript = (raw: unknown): ParseResult => {
   let name: string | null = null;
   let author: string | null = null;
   let nights: NightsJson | null = null;
+  let bootlegger: string[] = [];
   const seen = new Map<string, Character>();
 
   for (const [index, entry] of raw.entries()) {
@@ -116,6 +121,7 @@ export const parseScript = (raw: unknown): ParseResult => {
       const firstNight = asIds(record['firstNight']);
       const otherNight = asIds(record['otherNight']);
       if (firstNight || otherNight) nights = { firstNight, otherNight };
+      bootlegger = (asStrings(record['bootlegger']) ?? []).map((rule) => rule.trim());
       continue;
     }
 
@@ -133,7 +139,10 @@ export const parseScript = (raw: unknown): ParseResult => {
     });
   }
 
-  return { ok: true, script: { name, author, characters: [...seen.values()], nights } };
+  return {
+    ok: true,
+    script: { name, author, characters: [...seen.values()], nights, ...(bootlegger.length > 0 ? { bootlegger } : {}) },
+  };
 };
 
 /** Characters in the order a select should list them: by team, then as the script had them. */

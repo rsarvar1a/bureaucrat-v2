@@ -22,3 +22,6 @@ export const jinxesFor = (characters: Character[]): Jinx[] => {
     for (const jinx of character.jinxes ?? []) put(character.id, jinx.id, jinx.reason);
   return [...found.values()];
 };
+
+/** The jinxes a character owns (the side that states them), from a script's `jinxesFor`. */
+export const jinxesOwnedBy = (jinxes: Jinx[], id: string): Jinx[] => jinxes.filter((jinx) => jinx.a === id);

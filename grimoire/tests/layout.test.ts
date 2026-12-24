@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import { dropTarget, inward, ringLayout } from '../src/game/layout';
+import {
+  dropTarget,
+  inward,
+  reminderDrop,
+  reminderHover,
+  reminderSpot,
+  ringLayout,
+  stackPitch,
+  stackPreview,
+} from '../src/game/layout';
 
 const between = (ring: ReturnType<typeof ringLayout>, a: number, b: number) => ({
   x: (ring.seats[a]!.x + ring.seats[b]!.x) / 2,
@@ -32,6 +41,60 @@ describe('the ring', () => {
         }
       }
     }
+  });
+
+  test('the ring is a circle however wide or tall the box', () => {
+    for (const [width, height] of [
+      [1600, 700],
+      [600, 1100],
+    ] as const) {
+      const ring = ringLayout(10, width, height);
+      expect(ring.rx).toBe(ring.ry);
+      for (const seat of ring.seats) expect(Math.hypot(seat.x - ring.cx, seat.y - ring.cy)).toBeCloseTo(ring.rx);
+    }
+  });
+
+  test('a stack draws together as it grows, and never reaches the middle', () => {
+    const ring = ringLayout(8, 1000, 1000);
+    expect(stackPitch(ring, 0)).toBeCloseTo(ring.pitch);
+    expect(stackPitch(ring, 2)).toBeCloseTo(ring.pitch);
+    expect(stackPitch(ring, 4)).toBeLessThan(stackPitch(ring, 3));
+    expect(stackPitch(ring, 3)).toBeLessThan(ring.pitch);
+    for (const count of [1, 3, 6, 9]) {
+      const last = reminderSpot(ring, ring.seats[0]!, count, count);
+      const fromMiddle = Math.hypot(last.x - ring.cx, last.y - ring.cy);
+      const first = reminderSpot(ring, ring.seats[0]!, 0, count);
+      expect(Math.hypot(last.x - ring.seats[0]!.x, last.y - ring.seats[0]!.y)).toBeLessThanOrEqual(ring.rx + 1e-6);
+      expect(fromMiddle).toBeGreaterThanOrEqual(0);
+      expect(first).toEqual(reminderSpot(ring, ring.seats[0]!, 0, 0));
+    }
+  });
+
+  test('the look scales reminders and draws the ring in', () => {
+    const plain = ringLayout(8, 1000, 1000);
+    expect(plain.reminder).toBeCloseTo(plain.token * 0.5);
+    expect(ringLayout(8, 1000, 1000, { reminders: 1.4 }).reminder).toBeCloseTo(plain.reminder * 1.4);
+    expect(plain.pitch).toBeCloseTo(plain.reminder * 1.1);
+    const touching = ringLayout(8, 1000, 1000, { gap: 0 });
+    const lapped = ringLayout(8, 1000, 1000, { gap: -0.3 });
+    const apart = (ring: typeof plain) => {
+      const [first, second] = [reminderSpot(ring, ring.seats[0]!, 0), reminderSpot(ring, ring.seats[0]!, 1)];
+      return Math.hypot(first.x - second.x, first.y - second.y);
+    };
+    expect(apart(touching)).toBeCloseTo(touching.reminder);
+    expect(apart(lapped)).toBeCloseTo(lapped.reminder * 0.7);
+    // However they overlap each other, the first never lies over its token.
+    const head = reminderSpot(lapped, lapped.seats[0]!, 0);
+    expect(Math.hypot(head.x - lapped.seats[0]!.x, head.y - lapped.seats[0]!.y)).toBeGreaterThanOrEqual(
+      lapped.token / 2 + lapped.reminder / 2,
+    );
+    const close = ringLayout(8, 1000, 1000, { spacing: 0.7 });
+    expect(close.rx).toBeCloseTo(plain.rx * 0.7);
+    expect(close.cx).toBe(plain.cx);
+    // Drawn in far enough, tokens shrink rather than overlap.
+    const tight = ringLayout(12, 1000, 1000, { spacing: 0.5 });
+    const [a, b] = tight.seats;
+    expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThanOrEqual(tight.token);
   });
 
   test('every token stays inside the box', () => {
@@ -79,5 +142,68 @@ describe('dropping a dragged seat', () => {
 
   test('a ring of one has nowhere to go', () => {
     expect(dropTarget(ringLayout(1, 500, 500), { x: 10, y: 10 }, 0)).toBeNull();
+  });
+});
+
+describe('dropping a dragged reminder', () => {
+  const ring = ringLayout(6, 1000, 1000);
+  const stacks = [3, 1, 0, 0, 0, 0];
+  const spot = (seat: number, index: number) => reminderSpot(ring, ring.seats[seat]!, index);
+
+  test('reminders stack from the token towards the middle', () => {
+    const d = (n: number) => Math.hypot(spot(0, n).x - ring.cx, spot(0, n).y - ring.cy);
+    expect(d(0)).toBeGreaterThan(d(1));
+    expect(d(1)).toBeGreaterThan(d(2));
+  });
+
+  test('on another place in its own stack: it goes there', () => {
+    expect(reminderDrop(ring, stacks, spot(0, 2), { seat: 0, index: 0 })).toEqual({ seat: 0, index: 2 });
+  });
+
+  test('on the place it came from: nothing', () => {
+    expect(reminderDrop(ring, stacks, spot(0, 1), { seat: 0, index: 1 })).toBeNull();
+  });
+
+  test("its own stack has no place past the end, another seat's does", () => {
+    expect(reminderDrop(ring, stacks, spot(0, 3), { seat: 0, index: 0 })).toEqual({ seat: 0, index: 2 });
+    expect(reminderDrop(ring, stacks, spot(1, 1), { seat: 0, index: 0 })).toEqual({ seat: 1, index: 1 });
+    expect(reminderDrop(ring, stacks, spot(1, 0), { seat: 0, index: 0 })).toEqual({ seat: 1, index: 0 });
+  });
+
+  test('an empty stack takes it at its first place', () => {
+    expect(reminderDrop(ring, stacks, spot(3, 0), { seat: 0, index: 0 })).toEqual({ seat: 3, index: 0 });
+  });
+
+  test('far from every stack: nothing', () => {
+    expect(reminderDrop(ring, stacks, { x: 5, y: 5 }, { seat: 0, index: 0 })).toBeNull();
+  });
+});
+
+describe('a stack while a reminder is dragged', () => {
+  const from = { seat: 0, index: 1 };
+
+  test('its own stack closes up behind it', () => {
+    expect(stackPreview(4, 0, from, null)).toEqual({ places: [0, null, 1, 2], open: null, count: 3 });
+  });
+
+  test('over its own stack, a place opens where it would land', () => {
+    expect(stackPreview(4, 0, from, { seat: 0, index: 3 })).toEqual({ places: [0, null, 1, 2], open: 3, count: 4 });
+    expect(stackPreview(4, 0, from, { seat: 0, index: 0 })).toEqual({ places: [1, null, 2, 3], open: 0, count: 4 });
+    expect(stackPreview(4, 0, from, from)).toEqual({ places: [0, null, 2, 3], open: 1, count: 4 });
+  });
+
+  test('another stack opens a place only while it is hung over', () => {
+    expect(stackPreview(2, 3, from, null)).toEqual({ places: [0, 1], open: null, count: 2 });
+    expect(stackPreview(2, 3, from, { seat: 3, index: 1 })).toEqual({ places: [0, 2], open: 1, count: 3 });
+    expect(stackPreview(2, 3, from, { seat: 5, index: 0 })).toEqual({ places: [0, 1], open: null, count: 2 });
+  });
+
+  test('the place it came from is somewhere to hang, but not somewhere to land', () => {
+    const ring = ringLayout(6, 1000, 1000);
+    const stacks = [3, 0, 0, 0, 0, 0];
+    const home = reminderSpot(ring, ring.seats[0]!, 1, 3);
+    expect(reminderHover(ring, stacks, home, from)).toEqual(from);
+    expect(reminderDrop(ring, stacks, home, from)).toBeNull();
+    expect(reminderHover(ring, stacks, { x: 5, y: 5 }, from)).toBeNull();
   });
 });

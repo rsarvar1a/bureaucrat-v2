@@ -2,6 +2,23 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { newId } from '../game/ids';
 import { newGame, reviveGame } from '../game/reduce';
+import {
+  addFolder,
+  copyItems,
+  countIncoming,
+  EMPTY,
+  foldersIn,
+  freeName,
+  gamesIn,
+  moveItems,
+  placeImport,
+  readImport,
+  removeItems,
+  renameFolder,
+  reviveLibrary,
+  type Item,
+  type Library,
+} from '../game/library';
 import type { Game } from '../game/types';
 
 const HISTORY = 100;
@@ -14,26 +31,39 @@ type GamesState = {
   /** Undo and redo for each game, kept for the session only. */
   history: Record<string, History>;
 
-  /** Runs one change against the current game. A change that returns the same game is not one. */
-  apply: (change: (game: Game) => Game) => void;
+  /**
+   * Runs one change against the current game. A change that returns the same game is not one.
+   * `record: false` is for what is a way of looking rather than a move (which night is shown): it
+   * is kept but not put in the undo history.
+   */
+  apply: (change: (game: Game) => Game, record?: boolean) => void;
   undo: () => void;
   redo: () => void;
 
-  create: (name?: string) => void;
+  /** The folders the games are kept in. */
+  library: Library;
+
+  /** Makes a game in a folder and puts it on the table. */
+  create: (folder?: string | null) => string;
   select: (id: string) => void;
   rename: (id: string, name: string) => void;
-  duplicate: (id: string) => void;
-  remove: (id: string) => void;
-  /** Adds a game read from a file. One with an id already here comes in as a copy. */
-  adopt: (raw: unknown) => boolean;
+  addFolder: (parent: string | null) => string;
+  renameFolder: (id: string, name: string) => void;
+  move: (items: readonly Item[], to: string | null) => void;
+  /** Copies into a folder; answers the games made. */
+  copy: (items: readonly Item[], to: string | null) => Item[];
+  /** Deletes games, and folders with all that is in them. There is always a game left: an empty table if need be. */
+  removeItems: (items: readonly Item[]) => void;
+  /** Sets down what a file held, in a folder. Answers how many games came in, or null if it held none and no folder. */
+  importInto: (raw: unknown, to: string | null) => number | null;
 };
 
-const nextName = (games: Record<string, Game>): string => {
-  const taken = new Set(Object.values(games).map((game) => game.name));
-  for (let n = Object.keys(games).length + 1; ; n++) if (!taken.has(`Game ${n}`)) return `Game ${n}`;
-};
+const namesIn = (state: Pick<GamesState, 'games' | 'library'>, folder: string | null): string[] => [
+  ...gamesIn(state.library, state.games, folder).map((game) => game.name),
+  ...foldersIn(state.library, folder).map((other) => other.name),
+];
 
-const first = newGame('Game 1');
+const first = newGame('Game');
 
 /** The games and which one is on the table. There is always one: deleting the last makes another. */
 export const useGames = create<GamesState>()(
@@ -43,17 +73,16 @@ export const useGames = create<GamesState>()(
       currentId: first.id,
       history: {},
 
-      apply: (change) => {
+      apply: (change, record = true) => {
         const { games, currentId, history } = get();
         const before = games[currentId];
         if (!before) return;
         const changed = change(before);
         if (changed === before) return;
+        const next = { ...games, [currentId]: { ...changed, updatedAt: Date.now() } };
+        if (!record) return set({ games: next });
         const past = [...(history[currentId]?.past ?? []), before].slice(-HISTORY);
-        set({
-          games: { ...games, [currentId]: { ...changed, updatedAt: Date.now() } },
-          history: { ...history, [currentId]: { past, future: [] } },
-        });
+        set({ games: next, history: { ...history, [currentId]: { past, future: [] } } });
       },
 
       undo: () => {
@@ -80,9 +109,16 @@ export const useGames = create<GamesState>()(
         });
       },
 
-      create: (name) => {
-        const game = newGame(name?.trim() || nextName(get().games));
-        set({ games: { ...get().games, [game.id]: game }, currentId: game.id });
+      library: EMPTY,
+
+      create: (folder = null) => {
+        const game = newGame(freeName('Game', namesIn(get(), folder)));
+        set({
+          games: { ...get().games, [game.id]: game },
+          library: moveItems(get().library, [{ kind: 'game', id: game.id }], folder),
+          currentId: game.id,
+        });
+        return game.id;
       },
 
       select: (id) => {
@@ -94,47 +130,69 @@ export const useGames = create<GamesState>()(
         if (game) set({ games: { ...get().games, [id]: { ...game, name } } });
       },
 
-      duplicate: (id) => {
-        const game = get().games[id];
-        if (!game) return;
-        const now = Date.now();
-        const copy: Game = { ...game, id: newId(), name: `${game.name} (copy)`, createdAt: now, updatedAt: now };
-        set({ games: { ...get().games, [copy.id]: copy }, currentId: copy.id });
+      addFolder: (parent) => {
+        const id = newId();
+        set({ library: addFolder(get().library, id, freeName('New folder', namesIn(get(), parent)), parent) });
+        return id;
       },
 
-      remove: (id) => {
+      renameFolder: (id, name) => set({ library: renameFolder(get().library, id, name) }),
+
+      move: (items, to) => set({ library: moveItems(get().library, items, to) }),
+
+      copy: (items, to) => {
+        const { games, library } = get();
+        const before = new Set(Object.keys(library.folders));
+        const copied = copyItems(library, games, items, to, newId);
+        const made = Object.fromEntries(copied.games.map((game) => [game.id, game]));
+        set({ games: { ...games, ...made }, library: copied.library });
+        return [
+          ...foldersIn(copied.library, to)
+            .filter((folder) => !before.has(folder.id))
+            .map((folder): Item => ({ kind: 'folder', id: folder.id })),
+          ...copied.games
+            .filter((game) => (copied.library.places[game.id] ?? null) === to)
+            .map((game): Item => ({ kind: 'game', id: game.id })),
+        ];
+      },
+
+      removeItems: (items) => {
+        const removed = removeItems(get().library, Object.keys(get().games), items);
         const games = { ...get().games };
-        delete games[id];
         const history = { ...get().history };
-        delete history[id];
+        for (const id of removed.games) {
+          delete games[id];
+          delete history[id];
+        }
         if (Object.keys(games).length === 0) {
-          const game = newGame('Game 1');
+          const game = newGame('Game');
           games[game.id] = game;
         }
         const currentId = games[get().currentId]
           ? get().currentId
           : Object.values(games).sort((a, b) => b.updatedAt - a.updatedAt)[0]!.id;
-        set({ games, history, currentId });
+        set({ games, history, library: removed.library, currentId });
       },
 
-      adopt: (raw) => {
-        const game = reviveGame(raw);
-        if (!game) return false;
-        const games = get().games;
-        const mine = games[game.id] ? { ...game, id: newId(), name: `${game.name} (imported)` } : game;
-        set({ games: { ...games, [mine.id]: mine }, currentId: mine.id });
-        return true;
+      importInto: (raw, to) => {
+        const incoming = readImport(raw, reviveGame);
+        if (!incoming) return null;
+        const { games, library } = get();
+        const placed = placeImport(library, Object.keys(games), incoming, to, newId);
+        const made = Object.fromEntries(placed.games.map((game) => [game.id, game]));
+        set({ games: { ...games, ...made }, library: placed.library });
+        return countIncoming(incoming);
       },
     }),
     {
       name: 'grimoire.games',
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ games, currentId }) => ({ games, currentId }),
+      partialize: ({ games, currentId, library }) => ({ games, currentId, library }),
       // What is in storage is whatever an older build left there: read every game back through
       // `reviveGame`, drop what is not one, and make sure something is on the table.
       merge: (stored, current) => {
-        const saved = (stored ?? {}) as { games?: Record<string, unknown>; currentId?: unknown };
+        const saved = (stored ?? {}) as { games?: Record<string, unknown>; currentId?: unknown; library?: unknown };
         const games: Record<string, Game> = {};
         for (const raw of Object.values(saved.games ?? {})) {
           const game = reviveGame(raw);
@@ -143,7 +201,7 @@ export const useGames = create<GamesState>()(
         if (Object.keys(games).length === 0) return current;
         const currentId =
           typeof saved.currentId === 'string' && games[saved.currentId] ? saved.currentId : Object.keys(games)[0]!;
-        return { ...current, games, currentId };
+        return { ...current, games, currentId, library: reviveLibrary(saved.library, Object.keys(games)) };
       },
     },
   ),
@@ -153,7 +211,7 @@ export const useGames = create<GamesState>()(
 export const useGame = (): Game => useGames((state) => state.games[state.currentId]!);
 
 /** Runs one change against the game on the table, from outside a component as well as in. */
-export const apply = (change: (game: Game) => Game): void => useGames.getState().apply(change);
+export const apply = (change: (game: Game) => Game, record = true): void => useGames.getState().apply(change, record);
 
 export const currentGame = (): Game => {
   const { games, currentId } = useGames.getState();

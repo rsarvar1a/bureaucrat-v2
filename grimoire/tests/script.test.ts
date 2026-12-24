@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { describe as describeCharacter } from '@clocktower/characters';
-import { jinxesFor } from '@clocktower/jinxes';
+import { jinxesFor, jinxesOwnedBy } from '@clocktower/jinxes';
 import { parseScript } from '@clocktower/parse';
 import { setupCounts } from '@clocktower/setup';
 import {
@@ -130,6 +130,29 @@ describe('the shared rules the grimoire leans on', () => {
     expect(brewer!.image).toEqual(['https://x/a.png']);
     expect(describeCharacter(chef!).ability).toContain('evil');
     expect(jinxesFor(parsed.script.characters)).toEqual([{ a: 'chef', b: 'brewer', reason: 'The soup is beer.' }]);
+  });
+
+  test('a jinx belongs to the character that states it', () => {
+    const parsed = parseScript(['alchemist', 'spy', 'widow', 'chef']);
+    if (!parsed.ok) throw new Error('unparsed');
+    const jinxes = jinxesFor(parsed.script.characters);
+    expect(
+      jinxesOwnedBy(jinxes, 'alchemist')
+        .map((j) => j.b)
+        .sort(),
+    ).toEqual(['spy', 'widow']);
+    expect(jinxesOwnedBy(jinxes, 'widow')).toEqual([]);
+  });
+
+  test("the Bootlegger's rules come from _meta, and are absent when it states none", () => {
+    const ruled = parseScript([
+      { id: '_meta', name: 'X', bootlegger: ['No Widow ability.', ' ', 'Second rule. '] },
+      'chef',
+    ]);
+    const plain = parseScript(['chef']);
+    if (!ruled.ok || !plain.ok) throw new Error('unparsed');
+    expect(ruled.script.bootlegger).toEqual(['No Widow ability.', 'Second rule.']);
+    expect(plain.script.bootlegger).toBeUndefined();
   });
 
   test('an official jinx shows only when both characters are on the script', () => {

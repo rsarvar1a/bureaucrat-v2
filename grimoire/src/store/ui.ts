@@ -3,16 +3,17 @@ import { create } from 'zustand';
 /** The one pane that may be open over the grimoire, and what it is about. */
 export type Pane =
   | { kind: 'seats' }
+  | { kind: 'addSeat' }
   | { kind: 'script' }
   | { kind: 'npcs' }
   | { kind: 'selection' }
-  | { kind: 'night' }
-  | { kind: 'reference' }
   | { kind: 'games' }
   | { kind: 'settings' }
   | { kind: 'seat'; seatId: string }
   | { kind: 'token'; seatId: string }
-  | { kind: 'bluff'; index: number };
+  | { kind: 'bluff'; index: number }
+  // The reminder menu for a seat; with `reminderId`, the text of that custom reminder instead.
+  | { kind: 'reminder'; seatId: string; reminderId?: string };
 
 type UiState = {
   pane: Pane | null;

@@ -1,31 +1,65 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { REMINDER_GAP } from '../game/layout';
 import type { Binding, Overrides } from '../hotkeys/bindings';
 
-export type NightScope = 'all' | 'inplay';
+export type Side = 'left' | 'right';
+/**
+ * A side panel: shown or folded away, where it was dragged to (null: docked at its own edge), and
+ * how wide it was dragged (unset: its own width). Folding one away keeps the other two.
+ */
+export type PanelState = { open: boolean; at: { x: number; y: number } | null; width?: number };
+export type ScriptTab = 'characters' | 'night';
+export type Theme = 'light' | 'dark';
+
+// Folded away to begin with where there is no room beside the ring.
+const roomy = typeof window === 'undefined' || window.innerWidth >= 1100;
 
 type SettingsState = {
   /** Key bindings the user has changed; an action not named here keeps its default. */
   bindings: Overrides;
+  /** Paper, or the dark of night. */
+  theme: Theme;
   tokenScale: number;
-  nightScope: NightScope;
+  /** Reminders, beside their tokens; and how far apart the tokens stand round the ring. See `RingLook`. */
+  reminderScale: number;
+  tokenSpacing: number;
+  /** The gap between the reminders of a stack, in reminders; below nought they overlap. */
+  reminderGap: number;
   /** Whether tokens carry their place in the night order. */
   nightBadges: boolean;
+  panels: Record<Side, PanelState>;
+  /** Which tab the script panel is on. Of the two night tabs, the game's own `night` says which. */
+  scriptTab: ScriptTab;
 
+  setPanel: (side: Side, patch: Partial<PanelState>) => void;
   bind: (action: string, binding: Binding | null) => void;
   resetBinding: (action: string) => void;
   resetBindings: () => void;
-  set: (patch: Partial<Pick<SettingsState, 'tokenScale' | 'nightScope' | 'nightBadges'>>) => void;
+  set: (
+    patch: Partial<
+      Pick<
+        SettingsState,
+        'theme' | 'tokenScale' | 'reminderScale' | 'tokenSpacing' | 'reminderGap' | 'nightBadges' | 'scriptTab'
+      >
+    >,
+  ) => void;
 };
 
 export const useSettings = create<SettingsState>()(
   persist(
     (set, get) => ({
       bindings: {},
+      theme: 'light',
       tokenScale: 1,
-      nightScope: 'inplay',
+      reminderScale: 1,
+      tokenSpacing: 1,
+      reminderGap: REMINDER_GAP,
       nightBadges: true,
+      panels: { left: { open: roomy, at: null }, right: { open: roomy, at: null } },
+      scriptTab: 'characters',
 
+      setPanel: (side, patch) => set({ panels: { ...get().panels, [side]: { ...get().panels[side], ...patch } } }),
       bind: (action, binding) => set({ bindings: { ...get().bindings, [action]: binding } }),
       resetBinding: (action) => {
         const bindings = { ...get().bindings };
@@ -39,11 +73,26 @@ export const useSettings = create<SettingsState>()(
       name: 'grimoire.settings',
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ bindings, tokenScale, nightScope, nightBadges }) => ({
+      partialize: ({
         bindings,
+        theme,
         tokenScale,
-        nightScope,
+        reminderScale,
+        tokenSpacing,
+        reminderGap,
         nightBadges,
+        panels,
+        scriptTab,
+      }) => ({
+        bindings,
+        theme,
+        tokenScale,
+        reminderScale,
+        tokenSpacing,
+        reminderGap,
+        nightBadges,
+        panels,
+        scriptTab,
       }),
     },
   ),

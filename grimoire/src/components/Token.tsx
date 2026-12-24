@@ -9,6 +9,8 @@ export const TokenDefs = () => (
   <svg className="token-defs" aria-hidden="true">
     <defs>
       <path id="token-arc" d="M 13 50 A 37 37 0 0 0 87 50" />
+      {/* A reminder is small, so its words run nearer the edge and get more of it. */}
+      <path id="reminder-arc" d="M 9 50 A 41 41 0 0 0 91 50" />
     </defs>
   </svg>
 );
@@ -36,7 +38,7 @@ export const Token = ({ character, alignment = null, size, badge, setup, empty, 
         <>
           <Icon sources={iconsOf(character, shown)} />
           <svg className="token-name" viewBox="0 0 100 100" aria-hidden="true">
-            <text style={{ fontSize: character.name.length > 15 ? 8.5 : character.name.length > 11 ? 10 : 11.5 }}>
+            <text style={{ fontSize: character.name.length > 15 ? 10 : character.name.length > 11 ? 11.5 : 13.5 }}>
               <textPath href="#token-arc" startOffset="50%" textAnchor="middle">
                 {character.name}
               </textPath>

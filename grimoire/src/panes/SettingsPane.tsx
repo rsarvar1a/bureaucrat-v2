@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Field } from '../components/Controls';
+import { Field, Segmented } from '../components/Controls';
+import { REMINDER_GAP } from '../game/layout';
 import { Modal } from '../components/Modal';
 import { ACTIONS, type ActionId } from '../hotkeys/actions';
 import { bindingOf, conflicts, formatBinding } from '../hotkeys/bindings';
@@ -11,8 +12,48 @@ const GROUPS = [...new Set(ACTIONS.map((action) => action.group))];
 const LABEL = Object.fromEntries(ACTIONS.map((action) => [action.id, action.label])) as Record<ActionId, string>;
 
 /** Settings: the keys, first of all. Click a key and press another to rebind it. */
+type Sized = 'tokenScale' | 'reminderScale' | 'tokenSpacing' | 'reminderGap';
+
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+/** A gap reads as what it is: how far apart, touching, or how far over one another. */
+const gap = (value: number) => {
+  const amount = Math.round(value * 100);
+  return amount === 0 ? 'Touching' : amount > 0 ? `${amount}% apart` : `${-amount}% overlap`;
+};
+
+type SliderProps = {
+  label: string;
+  setting: Sized;
+  min: number;
+  max: number;
+  /** What a double click puts it back to. */
+  initial?: number;
+  format?: (value: number) => string;
+};
+
+/** One of the ring's measures. */
+const Slider = ({ label, setting, min, max, initial = 1, format = percent }: SliderProps) => {
+  const value = useSettings((state) => state[setting]);
+  const set = useSettings((state) => state.set);
+  return (
+    <label className="slider">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={0.05}
+        value={value}
+        onChange={(event) => set({ [setting]: Number(event.target.value) })}
+        onDoubleClick={() => set({ [setting]: initial })}
+      />
+      <span className="muted">{format(value)}</span>
+    </label>
+  );
+};
+
 export const SettingsPane = () => {
-  const { bindings: overrides, bind, resetBinding, resetBindings, tokenScale, nightBadges, set } = useSettings();
+  const { bindings: overrides, bind, resetBinding, resetBindings, theme, nightBadges, set } = useSettings();
   const setCapturing = useUi((state) => state.setCapturing);
   const bindings = useBindings();
   const clashes = useMemo(() => conflicts(bindings), [bindings]);
@@ -56,16 +97,24 @@ export const SettingsPane = () => {
       }
     >
       <h3>Grimoire</h3>
-      <Field label="Token size">
-        <input
-          type="range"
-          min={0.6}
-          max={1.4}
-          step={0.05}
-          value={tokenScale}
-          onChange={(event) => set({ tokenScale: Number(event.target.value) })}
+      <Field label="Theme">
+        <Segmented
+          label="Theme"
+          value={theme}
+          onChange={(next) => set({ theme: next })}
+          options={[
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
         />
-        <span className="muted">{Math.round(tokenScale * 100)}%</span>
+      </Field>
+      <Field label="Tokens">
+        <Slider label="Size" setting="tokenScale" min={0.6} max={1.4} />
+        <Slider label="Spacing" setting="tokenSpacing" min={0.5} max={1} />
+      </Field>
+      <Field label="Reminders">
+        <Slider label="Size" setting="reminderScale" min={0.6} max={1.6} />
+        <Slider label="Spacing" setting="reminderGap" min={-0.5} max={0.6} initial={REMINDER_GAP} format={gap} />
       </Field>
       <Field label="Night order">
         <label className="check">
@@ -84,9 +133,6 @@ export const SettingsPane = () => {
           Reset all
         </button>
       </div>
-      <p className="muted small">
-        Click a key, then press the new one. Esc cancels; Backspace leaves the action with no key.
-      </p>
       {GROUPS.map((group) => (
         <section key={group}>
           <h4>{group}</h4>

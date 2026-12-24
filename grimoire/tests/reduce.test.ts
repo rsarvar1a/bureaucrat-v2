@@ -5,12 +5,17 @@ import {
   addSeat,
   addSeats,
   bagCounts,
+  bagHolds,
+  bagKey,
   bagSize,
   clearTable,
   cycleLife,
   deal,
+  dropFromBag,
+  editReminder,
   lifeOf,
   MAX_SEATS,
+  moveReminder,
   moveSeat,
   newGame,
   playerSeats,
@@ -26,6 +31,7 @@ import {
   tally,
   toggleBag,
   toggleNpc,
+  toggleBluff,
 } from '../src/game/reduce';
 import { lookupFor, scriptOf } from '../src/game/script';
 import type { Game } from '../src/game/types';
@@ -114,10 +120,55 @@ describe('reminders, bluffs and non-players', () => {
     expect(removeReminder(game, id(game, 'A'), reminder.id).seats[0]!.reminders).toEqual([]);
   });
 
+  test('only a custom reminder can be rewritten', () => {
+    let game = table('A');
+    game = addReminder(game, id(game, 'A'), { character: null, text: 'Mad' });
+    game = addReminder(game, id(game, 'A'), { character: 'poisoner', text: 'Poisoned' });
+    const [custom, standard] = game.seats[0]!.reminders;
+    game = editReminder(game, id(game, 'A'), custom!.id, 'Mad as Imp');
+    game = editReminder(game, id(game, 'A'), standard!.id, 'Healthy');
+    expect(game.seats[0]!.reminders.map((r) => r.text)).toEqual(['Mad as Imp', 'Poisoned']);
+  });
+
+  test('a reminder moves within its stack and to another seat', () => {
+    let game = table('A', 'B');
+    for (const text of ['1', '2', '3']) game = addReminder(game, id(game, 'A'), { character: null, text });
+    game = addReminder(game, id(game, 'B'), { character: null, text: 'x' });
+    const texts = (g: Game, name: string) =>
+      g.seats
+        .find((s) => s.name === name)!
+        .reminders.map((r) => r.text)
+        .join('');
+    const first = game.seats[0]!.reminders[0]!;
+
+    const reordered = moveReminder(game, id(game, 'A'), first.id, id(game, 'A'), 2);
+    expect(texts(reordered, 'A')).toBe('231');
+    expect(moveReminder(game, id(game, 'A'), first.id, id(game, 'A'), 0)).toBe(game);
+
+    const across = moveReminder(game, id(game, 'A'), first.id, id(game, 'B'), 0);
+    expect(texts(across, 'A')).toBe('23');
+    expect(texts(across, 'B')).toBe('1x');
+    expect(texts(moveReminder(game, id(game, 'A'), first.id, id(game, 'B'), 99), 'B')).toBe('x1');
+    expect(moveReminder(game, id(game, 'A'), 'nothing', id(game, 'B'), 0)).toBe(game);
+    expect(moveReminder(game, id(game, 'A'), first.id, 'nowhere', 0)).toBe(game);
+  });
+
   test('a bluff slot outside the three is refused', () => {
     const game = table();
     expect(setBluff(game, 1, 'chef').bluffs).toEqual([null, 'chef', null]);
     expect(setBluff(game, 3, 'chef')).toBe(game);
+  });
+
+  test('bluffs are chosen together, each press filling a place or freeing one', () => {
+    let game = toggleBluff(table(), 'chef', 1);
+    expect(game.bluffs).toEqual([null, 'chef', null]);
+    game = toggleBluff(game, 'monk', 1);
+    expect(game.bluffs).toEqual(['monk', 'chef', null]);
+    game = toggleBluff(game, 'slayer', 1);
+    expect(game.bluffs).toEqual(['monk', 'chef', 'slayer']);
+    // All three taken: another replaces the place the box was opened on.
+    expect(toggleBluff(game, 'mayor', 1).bluffs).toEqual(['monk', 'mayor', 'slayer']);
+    expect(toggleBluff(game, 'monk', 1).bluffs).toEqual([null, 'chef', 'slayer']);
   });
 
   test('a Fabled toggles in and out', () => {
@@ -199,6 +250,20 @@ describe('dealing', () => {
   test('duplicates in the bag are dealt as many times as they are there', () => {
     const game = setBagCount(table('A', 'B', 'C'), 'villageidiot', 3);
     expect(deal(game, lookup).seats.map((seat) => seat.character)).toEqual(Array(3).fill('villageidiot'));
+  });
+
+  test('a token put in the bag with an alignment is dealt with it', () => {
+    let game = table('A', 'B');
+    game = setBagCount(game, bagKey('chef', 'evil'), 1);
+    game = setBagCount(game, bagKey('imp'), 1);
+    expect(bagHolds(game, 'chef')).toBe(1);
+    expect(bagCounts(game, lookup)).toEqual({ townsfolk: 1, outsider: 0, minion: 0, demon: 1 });
+    const dealt = deal(game, lookup, seeded(4));
+    const chef = dealt.seats.find((seat) => seat.character === 'chef')!;
+    const imp = dealt.seats.find((seat) => seat.character === 'imp')!;
+    expect(chef.alignment).toBe('evil');
+    expect(imp.alignment).toBeNull();
+    expect(dropFromBag(game, 'chef').bag).toEqual({ imp: 1 });
   });
 
   test('clearing the table keeps the seats and nothing else', () => {

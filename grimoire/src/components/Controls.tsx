@@ -48,7 +48,7 @@ export const LifeControl = ({ seat }: { seat: Seat }) => (
 );
 
 const ALIGNMENTS: Option<Alignment | null>[] = [
-  { value: null, label: 'As the character' },
+  { value: null, label: 'Default' },
   { value: 'good', label: 'Good' },
   { value: 'evil', label: 'Evil' },
 ];

@@ -113,6 +113,35 @@ export const addReminder = (game: Game, seatId: string, reminder: Omit<Reminder,
 export const removeReminder = (game: Game, seatId: string, reminderId: string): Game =>
   patchSeat(game, seatId, (seat) => ({ ...seat, reminders: seat.reminders.filter((r) => r.id !== reminderId) }));
 
+/** A custom reminder's text, rewritten. One that is a character's token is not custom and is left alone. */
+export const editReminder = (game: Game, seatId: string, reminderId: string, text: string): Game =>
+  patchSeat(game, seatId, (seat) => ({
+    ...seat,
+    reminders: seat.reminders.map((r) => (r.id === reminderId && r.character === null ? { ...r, text } : r)),
+  }));
+
+/**
+ * Takes a reminder off one seat's stack and puts it at `index` of another's, or of its own:
+ * `index` is where it ends up once it has been taken out.
+ */
+export const moveReminder = (game: Game, fromSeat: string, reminderId: string, toSeat: string, index: number): Game => {
+  const reminder = game.seats.find((seat) => seat.id === fromSeat)?.reminders.find((r) => r.id === reminderId);
+  if (!reminder || !game.seats.some((seat) => seat.id === toSeat)) return game;
+  const from = game.seats.find((seat) => seat.id === fromSeat)!;
+  if (
+    fromSeat === toSeat &&
+    from.reminders.indexOf(reminder) === Math.min(Math.max(0, index), from.reminders.length - 1)
+  ) {
+    return game;
+  }
+  const without = removeReminder(game, fromSeat, reminderId);
+  return patchSeat(without, toSeat, (seat) => {
+    const reminders = [...seat.reminders];
+    reminders.splice(Math.min(Math.max(0, index), reminders.length), 0, reminder);
+    return { ...seat, reminders };
+  });
+};
+
 /** A new script empties the bag and the bluffs, which were chosen from the old one; the seats keep their tokens. */
 export const setScript = (game: Game, script: ScriptChoice): Game => ({
   ...game,
@@ -133,20 +162,52 @@ export const setBluff = (game: Game, index: number, character: string | null): G
   return { ...game, bluffs };
 };
 
+/**
+ * A press on a character in the bluff box. One that is a bluff stops being one. Another takes the
+ * place the box was opened on if that is free, else the first free place, else that place anyway.
+ */
+export const toggleBluff = (game: Game, character: string, opened: number): Game => {
+  const held = game.bluffs.indexOf(character);
+  if (held >= 0) return setBluff(game, held, null);
+  const free = game.bluffs[opened] === null ? opened : game.bluffs.indexOf(null);
+  return setBluff(game, free >= 0 ? free : opened, character);
+};
+
 export const setNight = (game: Game, night: Night): Game => ({ ...game, night });
 
 export const setGrimShown = (game: Game, grimShown: boolean): Game => ({ ...game, grimShown });
 
-/** How many of one character are in the bag; nought takes it out. */
-export const setBagCount = (game: Game, character: string, count: number): Game => {
+/**
+ * What a token in the bag is filed under: its character, and `@good` or `@evil` after it when it
+ * is to be dealt as other than the character's own alignment.
+ */
+export const bagKey = (character: string, alignment: Alignment | null = null): string =>
+  alignment ? `${character}@${alignment}` : character;
+
+export const fromBagKey = (key: string): { character: string; alignment: Alignment | null } => {
+  const [character = key, alignment] = key.split('@');
+  return { character, alignment: alignment === 'good' || alignment === 'evil' ? alignment : null };
+};
+
+/** How many of one token (see `bagKey`) are in the bag; nought takes it out. */
+export const setBagCount = (game: Game, key: string, count: number): Game => {
   const bag = { ...game.bag };
-  if (count > 0) bag[character] = Math.floor(count);
-  else delete bag[character];
+  if (count > 0) bag[key] = Math.floor(count);
+  else delete bag[key];
   return { ...game, bag };
 };
 
-export const toggleBag = (game: Game, character: string): Game =>
-  setBagCount(game, character, game.bag[character] ? 0 : 1);
+export const toggleBag = (game: Game, key: string): Game => setBagCount(game, key, game.bag[key] ? 0 : 1);
+
+/** How many of a character are in the bag, whatever alignment each is to be dealt as. */
+export const bagHolds = (game: Game, character: string): number =>
+  Object.entries(game.bag).reduce((sum, [key, n]) => sum + (fromBagKey(key).character === character ? n : 0), 0);
+
+/** Takes every token of a character out of the bag. */
+export const dropFromBag = (game: Game, character: string): Game => ({
+  ...game,
+  bag: Object.fromEntries(Object.entries(game.bag).filter(([key]) => fromBagKey(key).character !== character)),
+});
 
 export const clearBag = (game: Game): Game => ({ ...game, bag: {} });
 
@@ -186,8 +247,8 @@ export const randomBag = (game: Game, script: ParsedScript, lookup: Lookup, rng:
 /** How many of each team the bag holds. */
 export const bagCounts = (game: Game, lookup: Lookup): Record<(typeof CORE_TEAMS)[number], number> => {
   const counts = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
-  for (const [id, n] of Object.entries(game.bag)) {
-    const team = lookup(id)?.team;
+  for (const [key, n] of Object.entries(game.bag)) {
+    const team = lookup(fromBagKey(key).character)?.team;
     if (team && isCore(team)) counts[team] += n;
   }
   return counts;
@@ -196,20 +257,23 @@ export const bagCounts = (game: Game, lookup: Lookup): Record<(typeof CORE_TEAMS
 /**
  * Deals the bag onto the player seats at random, one token each. A seat holding a Traveller is
  * passed over. With fewer tokens than seats the last seats dealt to are left empty, and spare
- * tokens stay in the bag undealt. A dealt seat starts again as its character's own alignment.
+ * tokens stay in the bag undealt. A dealt seat takes the alignment its token was put in the bag
+ * with, which for most is none: the character's own.
  */
 export const deal = (game: Game, lookup: Lookup, rng: Rng = Math.random): Game => {
   const tokens = shuffled(
-    Object.entries(game.bag).flatMap(([id, n]) => Array.from({ length: n }, () => id)),
+    Object.entries(game.bag).flatMap(([key, n]) => Array.from({ length: n }, () => fromBagKey(key))),
     rng,
   );
   const players = new Set(playerSeats(game, lookup).map((seat) => seat.id));
   let next = 0;
   return {
     ...game,
-    seats: game.seats.map((seat) =>
-      players.has(seat.id) ? { ...seat, character: tokens[next++] ?? null, alignment: null } : seat,
-    ),
+    seats: game.seats.map((seat) => {
+      if (!players.has(seat.id)) return seat;
+      const token = tokens[next++];
+      return { ...seat, character: token?.character ?? null, alignment: token?.alignment ?? null };
+    }),
   };
 };
 

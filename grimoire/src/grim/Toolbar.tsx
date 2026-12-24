@@ -4,6 +4,7 @@ import type { ActionId } from '../hotkeys/actions';
 import { run } from '../hotkeys/run';
 import { useGame, useGames } from '../store/games';
 import { useKey } from '../store/hooks';
+import { useSettings } from '../store/settings';
 import { useUi, type Pane } from '../store/ui';
 
 const Action = ({
@@ -32,6 +33,8 @@ const isOpen = (pane: Pane | null, kind: Pane['kind']) => pane?.kind === kind;
 export const Toolbar = () => {
   const game = useGame();
   const pane = useUi((state) => state.pane);
+  const panels = useSettings((state) => state.panels);
+  const scriptTab = useSettings((state) => state.scriptTab);
   const canUndo = useGames((state) => (state.history[state.currentId]?.past.length ?? 0) > 0);
   const canRedo = useGames((state) => (state.history[state.currentId]?.future.length ?? 0) > 0);
 
@@ -60,11 +63,14 @@ export const Toolbar = () => {
         </Action>
       </div>
       <div className="tools">
-        <Action action="pane.night" on={isOpen(pane, 'night')}>
+        <Action action="panel.left" on={panels.left.open}>
+          Bluffs
+        </Action>
+        <Action action="pane.night" on={panels.right.open && scriptTab === 'night'}>
           Night
         </Action>
-        <Action action="pane.reference" on={isOpen(pane, 'reference')}>
-          Reference
+        <Action action="pane.reference" on={panels.right.open && scriptTab === 'characters'}>
+          Sheet
         </Action>
         <Action action="grim.toggle">{game.grimShown ? 'Hide' : 'Show'}</Action>
         <Action action="edit.undo" disabled={!canUndo}>

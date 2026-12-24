@@ -1,12 +1,11 @@
 import { useUi } from '../store/ui';
 import { BluffPane } from './BluffPane';
 import { GamesPane } from './GamesPane';
-import { NightPane } from './NightPane';
 import { NpcsPane } from './NpcsPane';
-import { ReferencePane } from './ReferencePane';
+import { ReminderPane } from './ReminderPane';
 import { ScriptPane } from './ScriptPane';
 import { SeatPane } from './SeatPane';
-import { SeatsPane } from './SeatsPane';
+import { AddSeatPane, SeatsPane } from './SeatsPane';
 import { SelectionPane } from './SelectionPane';
 import { SettingsPane } from './SettingsPane';
 import { TokenPane } from './TokenPane';
@@ -17,16 +16,14 @@ export const Panes = () => {
   switch (pane?.kind) {
     case 'seats':
       return <SeatsPane />;
+    case 'addSeat':
+      return <AddSeatPane />;
     case 'script':
       return <ScriptPane />;
     case 'npcs':
       return <NpcsPane />;
     case 'selection':
       return <SelectionPane />;
-    case 'night':
-      return <NightPane />;
-    case 'reference':
-      return <ReferencePane />;
     case 'games':
       return <GamesPane />;
     case 'settings':
@@ -37,6 +34,14 @@ export const Panes = () => {
       return <TokenPane key={pane.seatId} seatId={pane.seatId} />;
     case 'bluff':
       return <BluffPane key={pane.index} index={pane.index} />;
+    case 'reminder':
+      return (
+        <ReminderPane
+          key={`${pane.seatId}/${pane.reminderId ?? ''}`}
+          seatId={pane.seatId}
+          reminderId={pane.reminderId}
+        />
+      );
     default:
       return null;
   }

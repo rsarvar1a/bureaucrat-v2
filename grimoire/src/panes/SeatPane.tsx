@@ -1,6 +1,6 @@
 import { AlignmentControl, Field, LifeControl } from '../components/Controls';
 import { Modal } from '../components/Modal';
-import { moveSeat, removeSeat, renameSeat, seatLabel, setPronouns } from '../game/reduce';
+import { removeSeat, renameSeat, seatLabel, setPronouns } from '../game/reduce';
 import { apply, useGame } from '../store/games';
 import { useUi } from '../store/ui';
 
@@ -15,7 +15,6 @@ export const SeatPane = ({ seatId }: { seatId: string }) => {
   return (
     <Modal
       title={seatLabel(seat, index)}
-      subtitle={`Seat ${index + 1} of ${game.seats.length}`}
       footer={
         <>
           <button
@@ -28,7 +27,7 @@ export const SeatPane = ({ seatId }: { seatId: string }) => {
             Remove seat
           </button>
           <span className="spacer" />
-          <button onClick={() => open({ kind: 'token', seatId })}>Token &amp; reminders…</button>
+          <button onClick={() => open({ kind: 'token', seatId })}>Character…</button>
         </>
       }
     >
@@ -54,19 +53,6 @@ export const SeatPane = ({ seatId }: { seatId: string }) => {
       </Field>
       <Field label="Alignment">
         <AlignmentControl seat={seat} />
-      </Field>
-      <Field label="Position">
-        <div className="row">
-          <button disabled={index === 0} onClick={() => apply((g) => moveSeat(g, seat.id, index - 1))}>
-            ← Anticlockwise
-          </button>
-          <button
-            disabled={index === game.seats.length - 1}
-            onClick={() => apply((g) => moveSeat(g, seat.id, index + 1))}
-          >
-            Clockwise →
-          </button>
-        </div>
       </Field>
     </Modal>
   );

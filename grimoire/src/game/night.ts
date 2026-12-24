@@ -48,15 +48,12 @@ const WHY = {
     'A homebrew character on this script acts at night but has no night priority, so the order cannot be worked out.',
 };
 
-/** The sheet for one night: the whole script's, or only the characters at the table. */
-export const nightSheet = (
-  script: ParsedScript,
-  night: Night,
-  held: string[],
-  lookup: Lookup,
-  inPlay: boolean,
-): NightSheet => {
-  const order = orderOf(script, held, lookup, night, inPlay);
+/**
+ * The sheet for one night: the whole script's, with whatever else is at the table added. Which of
+ * its characters are at the table is for whoever draws it to show.
+ */
+export const nightSheet = (script: ParsedScript, night: Night, held: string[], lookup: Lookup): NightSheet => {
+  const order = orderOf(script, held, lookup, night, false);
   if (!order.ok) return { ok: false, reason: WHY[order.reason] };
   return { ok: true, entries: order.entries.map((entry) => ({ ...entry, marker: entry.id in MARKERS })) };
 };

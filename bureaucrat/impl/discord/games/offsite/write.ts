@@ -42,7 +42,7 @@ import { ensureWebhook } from '../../rest/webhook';
 import { roleLook, townSquare } from '../../views/games/seating/render';
 import { characterChoices } from '../../views/games/seating/roles';
 import { colourTitle } from '../outcome';
-import { ALIGNMENT_LABEL } from '../script/alignment';
+import { ALIGNMENT_LABEL } from '../../../../../clocktower/alignment';
 import { endedChannelName } from '../names';
 import { placeInChain } from '../archives/categories';
 import { renderMessage, type RenderContext } from './render';

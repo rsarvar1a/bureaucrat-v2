@@ -1,5 +1,5 @@
-import { normalizeId, type Team } from '../script/characters';
-import { parseScript } from '../script/parse';
+import { normalizeId, type Team } from '../../../../../clocktower/characters';
+import { parseScript } from '../../../../../clocktower/parse';
 
 /** A character as a bot is told it. `ability` is there only where the script's own JSON states one. */
 export type ShownCharacter = { id: string; name: string; team: Team | 'unknown'; ability?: string };

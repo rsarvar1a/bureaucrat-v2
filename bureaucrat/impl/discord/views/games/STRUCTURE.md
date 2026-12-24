@@ -120,7 +120,7 @@ Traveler toggle), **Set nickname**, **Heads…** (an ephemeral pane, `gseatheads
 add Players to it, name it, change its lead, remove a head or dissolve it), and **Set player** (a different
 unseated Player takes the seat; any occupant stays a Player, unseated; this is how an empty seat
 is filled). The row beneath is where the seat is: move, swap, or remove. A role is shown with a custom emote
-(`games/emotes.ts`, `games/script/alignment.ts`): the release icons are `<id>_g` and `<id>_e`, so
+(`games/emotes.ts`, `clocktower/alignment.ts`): the release icons are `<id>_g` and `<id>_e`, so
 a role tries the icon of its alignment (the team's unless the seat sets one) before the plain
 name, each from the game's own server first, then Bureaucrat's Office, the application's emoji,
 then the rest. Remove unseats and leaves threads but
@@ -152,13 +152,13 @@ and locks everything. Each Discord change is retried, and what still fails is re
 the window then says so and offers **Finish the phase change**, which settles again. Startup
 settles every running game, so a move a restart cut short is finished.
 On a Night the window also lists the night order, `n. <emote> reminder`, Night 1 as the first night and every other as
-other nights (`games/script/night.ts`), with a button above the phase row cycling
+other nights (`clocktower/night.ts`), with a button above the phase row cycling
 **Apparent** (the default: seated players' true roles plus the roles they believe they have),
 **All roles** (the script) and **In play** (true roles only); the markers always show. The order comes from the uploaded night order file, else the script's
 `_meta`, else derived from the official night sheet (a fully official script) or from homebrew
 priorities (a fully specced one). A script mixing the two, or a homebrew character acting without
 a priority, gets a line asking for a night order file instead. Official data lives in
-`games/script/data/` (see its README).
+`clocktower/data/` (see its README).
 
 ### `gsignups` (window B, itself a header)
 

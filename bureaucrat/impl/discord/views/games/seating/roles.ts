@@ -1,5 +1,6 @@
-import type { Character } from '../../../games/script/characters';
-import { byTeam, pageCount, pageOf, parseScript } from '../../../games/script/parse';
+import type { Character } from '../../../../../../clocktower/characters';
+import { byTeam, parseScript } from '../../../../../../clocktower/parse';
+import { pageCount, pageOf } from '../../../games/script/paging';
 
 /** The script's characters in select order, or null when there is no usable script. */
 export const characterChoices = (json: unknown): Character[] | null => {

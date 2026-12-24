@@ -1,5 +1,5 @@
 import { colourTitle } from './outcome';
-import { ALIGNMENT_LABEL, defaultAlignment, type Alignment, type TeamOf } from './script/alignment';
+import { ALIGNMENT_LABEL, defaultAlignment, type Alignment, type TeamOf } from '../../../../clocktower/alignment';
 
 /** One result of a game, as it went for this member. */
 export type RecordResult = { position: number; winner: Alignment; wonAs: Alignment | null; won: boolean };

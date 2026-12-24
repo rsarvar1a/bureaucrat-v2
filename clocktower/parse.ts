@@ -1,4 +1,12 @@
-import { normalizeId, OFFICIAL, TEAM_ORDER, type Character, type NightNotes, type Team } from './characters';
+import {
+  normalizeId,
+  OFFICIAL,
+  TEAM_ORDER,
+  type Character,
+  type JinxNote,
+  type NightNotes,
+  type Team,
+} from './characters';
 import type { NightsJson } from './night';
 
 /** `nights` is the order `_meta` gives, when it gives one. */
@@ -33,6 +41,38 @@ const nightNotes = (record: Record<string, unknown>): NightNotes | undefined => 
   if (typeof record['firstNightReminder'] === 'string') notes.firstReminder = record['firstNightReminder'];
   if (typeof record['otherNightReminder'] === 'string') notes.otherReminder = record['otherNightReminder'];
   return Object.keys(notes).length > 0 ? notes : undefined;
+};
+
+const asStrings = (raw: unknown): string[] | null =>
+  Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : null;
+
+const asJinxes = (raw: unknown): JinxNote[] | null => {
+  if (!Array.isArray(raw)) return null;
+  const jinxes: JinxNote[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const { id, reason } = item as Record<string, unknown>;
+    if (typeof id === 'string' && typeof reason === 'string') jinxes.push({ id: normalizeId(id), reason });
+  }
+  return jinxes;
+};
+
+// What a homebrew entry says of itself beyond its name and team. Absent stays absent, so an
+// official character written as an object still falls through to the official data.
+const ownWords = (record: Record<string, unknown>): Partial<Character> => {
+  const ability = asString(record['ability']);
+  const reminders = asStrings(record['reminders']);
+  const remindersGlobal = asStrings(record['remindersGlobal']);
+  const image = typeof record['image'] === 'string' ? [record['image']] : asStrings(record['image']);
+  const jinxes = asJinxes(record['jinxes']);
+  return {
+    ...(ability ? { ability } : {}),
+    ...(reminders ? { reminders } : {}),
+    ...(remindersGlobal ? { remindersGlobal } : {}),
+    ...(image && image.length > 0 ? { image } : {}),
+    ...(typeof record['setup'] === 'boolean' ? { setup: record['setup'] } : {}),
+    ...(jinxes && jinxes.length > 0 ? { jinxes } : {}),
+  };
 };
 
 /**
@@ -89,6 +129,7 @@ export const parseScript = (raw: unknown): ParseResult => {
       name: asString(record['name']) ?? official?.name ?? rawId,
       team: record['team'] !== undefined ? teamOf(record['team']) : (official?.team ?? 'unknown'),
       ...(night ? { night } : {}),
+      ...ownWords(record),
     });
   }
 
@@ -98,19 +139,3 @@ export const parseScript = (raw: unknown): ParseResult => {
 /** Characters in the order a select should list them: by team, then as the script had them. */
 export const byTeam = (characters: Character[]): Character[] =>
   [...characters].sort((a, b) => TEAM_ORDER.indexOf(a.team) - TEAM_ORDER.indexOf(b.team));
-
-export const PAGE = 25;
-
-export const pageCount = (n: number, size = PAGE): number => Math.max(1, Math.ceil(n / size));
-
-export const pageOf = <T>(items: T[], page: number, size = PAGE): T[] => {
-  const last = pageCount(items.length, size) - 1;
-  const at = Math.min(Math.max(0, page), last);
-  return items.slice(at * size, at * size + size);
-};
-
-export const isJsonUpload = (file: { name: string; contentType: string | null }) =>
-  file.name.toLowerCase().endsWith('.json') || (file.contentType?.startsWith('application/json') ?? false);
-
-export const isPdfUpload = (file: { name: string; contentType: string | null }) =>
-  file.name.toLowerCase().endsWith('.pdf') || (file.contentType?.startsWith('application/pdf') ?? false);

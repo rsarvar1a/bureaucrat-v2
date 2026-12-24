@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
-import { cleanReminder, nightOrder, parseNights, SCOPES } from '../../../impl/discord/games/script/night';
-import { parseScript } from '../../../impl/discord/games/script/parse';
+import { cleanReminder, nightOrder, parseNights, SCOPES } from '../../../../clocktower/night';
+import { parseScript } from '../../../../clocktower/parse';
 
 const script = (raw: unknown) => {
   const parsed = parseScript(raw);

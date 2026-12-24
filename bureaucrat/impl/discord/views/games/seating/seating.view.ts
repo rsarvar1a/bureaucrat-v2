@@ -33,7 +33,7 @@ import { moveSeat, swapSeats, type LifeState } from '../../../games/seating';
 import { addEmptySeat, associate, reorder, seatPlayers, seatUnseated, setSeat, unseat } from '../../../games/seats';
 import { ensureStThreads, ensureStThreadsIfRunning } from '../../../games/st-threads';
 import { isPublished } from '../../../games/published';
-import { isJsonUpload } from '../../../games/script/parse';
+import { isJsonUpload } from '../../../games/script/paging';
 import { JSON_LIMIT, refusal } from '../../../games/script/upload';
 import { publishSeating } from '../../../games/town-square';
 import { displayNames } from '../../queue/members';

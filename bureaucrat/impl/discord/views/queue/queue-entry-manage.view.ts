@@ -30,7 +30,7 @@ import {
   replaceScriptPages,
   upsertEntryScript,
 } from '../../../../drizzle/scripts';
-import { isPdfUpload } from '../../games/script/parse';
+import { isPdfUpload } from '../../games/script/paging';
 import { renderAllPages } from '../../games/script/pdf';
 import { PDF_LIMIT, PDF_LIMIT_LABEL, refusal } from '../../games/script/upload';
 import { S } from '../../../../strings';

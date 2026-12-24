@@ -1,5 +1,5 @@
 import type { SquareRow } from './published';
-import { normalizeId, OFFICIAL, type Character } from './script/characters';
+import { normalizeId, OFFICIAL, type Character } from '../../../../clocktower/characters';
 
 /** The editions clocktower.live ships with; anything else is a custom script. */
 const EDITIONS = ['tb', 'bmr', 'snv'] as const;

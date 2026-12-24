@@ -10,6 +10,8 @@ type Props = {
   dock?: 'bottom';
   title: ReactNode;
   label: string;
+  /** What stays put above the body while it scrolls: a strip of tabs. */
+  bar?: ReactNode;
   children: ReactNode;
 };
 
@@ -18,7 +20,7 @@ type Props = {
  * wherever it is put, dragged by an edge it is made wider or narrower, and it folds away to a tab
  * at the edge, coming back where and as wide as it was.
  */
-export const FloatingPanel = ({ id, side, dock, title, label, children }: Props) => {
+export const FloatingPanel = ({ id, side, dock, title, label, children, bar }: Props) => {
   const panel = useSettings((state) => state.panels[id]);
   const setPanel = useSettings((state) => state.setPanel);
   const ref = useRef<HTMLElement>(null);
@@ -44,6 +46,7 @@ export const FloatingPanel = ({ id, side, dock, title, label, children }: Props)
             –
           </button>
         </header>
+        {bar}
         <div className="panel-body">{children}</div>
       </aside>
     );
@@ -144,6 +147,7 @@ export const FloatingPanel = ({ id, side, dock, title, label, children }: Props)
           –
         </button>
       </header>
+      {bar}
       <div className="panel-body">{children}</div>
       {edges.map((edge) => (
         <div key={edge} className="panel-edge" data-edge={edge} title="Drag to resize" {...resize(edge)} />

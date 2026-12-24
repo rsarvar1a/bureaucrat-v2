@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { REMINDER_GAP } from '../game/layout';
+import { PRESETS_VERSION, withPresets } from '../game/presets';
+import { customFrom, reviveTheme, reviveThemes, type CustomTheme, type NamedTheme } from '../game/theme';
 import type { Binding, Overrides } from '../hotkeys/bindings';
 
 export type Side = 'left' | 'right';
@@ -12,7 +14,7 @@ export type PanelId = Side | 'notes';
  */
 export type PanelState = { open: boolean; at: { x: number; y: number } | null; width?: number };
 export type ScriptTab = 'characters' | 'night';
-export type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark' | 'custom';
 
 // Folded away to begin with where there is no room beside the ring.
 const roomy = typeof window === 'undefined' || window.innerWidth >= 1100;
@@ -20,8 +22,17 @@ const roomy = typeof window === 'undefined' || window.innerWidth >= 1100;
 type SettingsState = {
   /** Key bindings the user has changed; an action not named here keeps its default. */
   bindings: Overrides;
-  /** Paper, or the dark of night. */
+  /** Paper, the dark of night, or the user's own; and what their own is, kept while another is on. */
   theme: Theme;
+  custom: CustomTheme;
+  /**
+   * The themes the user has made, by name, and which of them `custom` is: it is the one being
+   * worn and worked on, and every change to it is kept in its entry here as it is made.
+   */
+  themes: NamedTheme[];
+  themeId: string;
+  /** Which presets the list has been given: one thrown away is not handed back. */
+  presets: number;
   tokenScale: number;
   /** Reminders, beside their tokens; and how far apart the tokens stand round the ring. See `RingLook`. */
   reminderScale: number;
@@ -38,14 +49,45 @@ type SettingsState = {
   bind: (action: string, binding: Binding | null) => void;
   resetBinding: (action: string) => void;
   resetBindings: () => void;
+  /** A theme added to those kept, and put on. */
+  addTheme: (name: string, theme: CustomTheme) => void;
+  pickTheme: (id: string) => void;
+  renameTheme: (name: string) => void;
+  /** The one that is on is thrown away and its neighbour put on; the last one cannot be. */
+  deleteTheme: () => void;
   set: (
     patch: Partial<
       Pick<
         SettingsState,
-        'theme' | 'tokenScale' | 'reminderScale' | 'tokenSpacing' | 'reminderGap' | 'nightBadges' | 'scriptTab'
+        | 'theme'
+        | 'custom'
+        | 'tokenScale'
+        | 'reminderScale'
+        | 'tokenSpacing'
+        | 'reminderGap'
+        | 'nightBadges'
+        | 'scriptTab'
       >
     >,
   ) => void;
+};
+
+const FIRST = 'first';
+
+/**
+ * The themes as they were saved, made whole: settings from before themes had names hold only the
+ * one, which becomes the first of those kept; and the one that is on is always among them.
+ */
+const kept = (
+  saved: Partial<SettingsState>,
+  current: SettingsState,
+): Pick<SettingsState, 'custom' | 'themes' | 'themeId' | 'presets'> => {
+  let themes = reviveThemes(saved.themes);
+  if (themes.length === 0)
+    themes.push({ id: FIRST, name: 'My theme', theme: reviveTheme(saved.custom) ?? current.custom });
+  if ((saved.presets ?? 0) < PRESETS_VERSION) themes = withPresets(themes);
+  const on = themes.find((entry) => entry.id === saved.themeId) ?? themes[0]!;
+  return { themes, themeId: on.id, custom: on.theme, presets: PRESETS_VERSION };
 };
 
 export const useSettings = create<SettingsState>()(
@@ -53,6 +95,10 @@ export const useSettings = create<SettingsState>()(
     (set, get) => ({
       bindings: {},
       theme: 'light',
+      custom: customFrom('light'),
+      themes: withPresets([{ id: FIRST, name: 'My theme', theme: customFrom('light') }]),
+      themeId: FIRST,
+      presets: PRESETS_VERSION,
       tokenScale: 1,
       reminderScale: 1,
       tokenSpacing: 1,
@@ -69,7 +115,35 @@ export const useSettings = create<SettingsState>()(
         set({ bindings });
       },
       resetBindings: () => set({ bindings: {} }),
-      set: (patch) => set(patch),
+      addTheme: (name, theme) => {
+        const id = crypto.randomUUID();
+        set({ themes: [...get().themes, { id, name, theme }], themeId: id, custom: theme });
+      },
+      pickTheme: (id) => {
+        const found = get().themes.find((entry) => entry.id === id);
+        if (found) set({ themeId: id, custom: found.theme });
+      },
+      renameTheme: (name) =>
+        set({ themes: get().themes.map((entry) => (entry.id === get().themeId ? { ...entry, name } : entry)) }),
+      deleteTheme: () => {
+        const { themes, themeId } = get();
+        const at = themes.findIndex((entry) => entry.id === themeId);
+        const next = themes[at + 1] ?? themes[at - 1];
+        if (at < 0 || !next) return;
+        set({ themes: themes.filter((entry) => entry.id !== themeId), themeId: next.id, custom: next.theme });
+      },
+      // A change to the theme that is on is a change to its entry among those kept.
+      set: (patch) =>
+        set(
+          patch.custom
+            ? {
+                ...patch,
+                themes: get().themes.map((entry) =>
+                  entry.id === get().themeId ? { ...entry, theme: patch.custom! } : entry,
+                ),
+              }
+            : patch,
+        ),
     }),
     {
       name: 'grimoire.settings',
@@ -78,11 +152,20 @@ export const useSettings = create<SettingsState>()(
       // A panel added since the settings were saved is not in them: it keeps its default.
       merge: (stored, current) => {
         const saved = (stored ?? {}) as Partial<SettingsState>;
-        return { ...current, ...saved, panels: { ...current.panels, ...saved.panels } };
+        return {
+          ...current,
+          ...saved,
+          ...kept(saved, current),
+          panels: { ...current.panels, ...saved.panels },
+        };
       },
       partialize: ({
         bindings,
         theme,
+        custom,
+        themes,
+        themeId,
+        presets,
         tokenScale,
         reminderScale,
         tokenSpacing,
@@ -91,8 +174,12 @@ export const useSettings = create<SettingsState>()(
         panels,
         scriptTab,
       }) => ({
+        presets,
         bindings,
         theme,
+        custom,
+        themes,
+        themeId,
         tokenScale,
         reminderScale,
         tokenSpacing,

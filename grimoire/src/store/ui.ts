@@ -9,6 +9,10 @@ export type Pane =
   | { kind: 'selection' }
   | { kind: 'games' }
   | { kind: 'settings' }
+  // Asks before the grimoire is cleared.
+  | { kind: 'clear' }
+  // The game as text, to copy out or to lay another over it.
+  | { kind: 'state' }
   | { kind: 'seat'; seatId: string }
   | { kind: 'token'; seatId: string }
   | { kind: 'bluff'; index: number }

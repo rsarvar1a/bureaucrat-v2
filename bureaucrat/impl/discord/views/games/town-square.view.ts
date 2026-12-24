@@ -5,19 +5,22 @@ import { accent, text, separator, linear, buttonRow, button, v2 } from '../../..
 import { getGame } from '../../../../drizzle/games';
 import { getOrCreateGameSettings } from '../../../../drizzle/game-settings';
 import { listSeating } from '../../../../drizzle/seating';
+import { actorOf } from '../../access';
 import { inGuild } from '../../guards';
+import { isStorytellerOf } from '../../guards/game';
 import { namer } from '../naming';
 import { GameEvents } from './events';
 import { seatingDetails } from './seating/details';
 import { roleLook, seatMembers, seatName, townSquare } from './seating/render';
-import { publishedSquare } from '../../games/published';
-import { liveGameState } from '../../games/clocktower-live';
+import { publishedSquare, type SquareRow } from '../../games/published';
+import { grimoireState } from '../../games/grimoire-state';
 import { channelName } from '../../games/names';
 import { displayNames } from '../queue/members';
 import { publishedLine } from './seating/published-line';
 import { characterChoices } from './seating/roles';
 import { getScriptSummary } from '../../../../drizzle/scripts';
 import { maskFor } from './hydra/mask';
+import { pack } from '../../../../../clocktower/pack';
 import { S } from '../../../../strings';
 
 type TownSquareState = Record<string, never>;
@@ -69,7 +72,7 @@ export default createView<TownSquareState>()({
           separator(),
           buttonRow(
             button(view.customId('details'), 'Details', ButtonStyle.Secondary),
-            button(view.customId('live'), 'Download for clocktower.live', ButtonStyle.Secondary).setDisabled(!rows),
+            button(view.customId('live'), 'Download grimoire', ButtonStyle.Secondary).setDisabled(!rows),
           ),
         ),
       ),
@@ -93,8 +96,9 @@ export default createView<TownSquareState>()({
       await interaction.reply({ ...payload, flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
     },
 
-    // The published square as a clocktower.live game state: seats, life
-    // states and travelers' roles, nothing of the grimoire. Anyone may take it.
+    // The game as a state the grimoire at bureaucrat.app loads. Anyone may take the published
+    // square: seats, life states and Travelers' roles, nothing of the grimoire. A Storyteller is
+    // given the seating as it stands, true roles and all; the reply is theirs alone either way.
     live: async (interaction, ctx) => {
       if (!interaction.isMessageComponent()) return;
       await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
@@ -105,33 +109,38 @@ export default createView<TownSquareState>()({
         return;
       }
 
+      const actor = actorOf(interaction);
+      const whole = actor !== null && (await isStorytellerOf(game, actor));
       const [live, settings, script] = await Promise.all([
         listSeating(game.id),
         getOrCreateGameSettings(game.id),
         getScriptSummary(game.id),
       ]);
       const hide = maskFor(settings);
-      const rows = publishedSquare(settings.publishedSeating, live, settings.rolesLive)?.map(hide) ?? null;
+      const rows: SquareRow[] | null = whole
+        ? live
+        : (publishedSquare(settings.publishedSeating, live, settings.rolesLive)?.map(hide) ?? null);
       if (!rows) {
         await interaction.editReply(S.errors.seatingUnpublished);
         return;
       }
 
       const names = await displayNames(interaction.client, game.guild, seatMembers(rows));
-      const state = liveGameState(
-        rows,
-        (row) => (row.seat.nickname === null && row.member === null ? `Seat ${row.seat.seat}` : seatName(row, names)),
-        script?.json ?? null,
-        characterChoices(script?.json),
+      const packed = await pack(
+        grimoireState(
+          game.name,
+          rows,
+          (row) => (row.seat.nickname === null && row.member === null ? `Seat ${row.seat.seat}` : seatName(row, names)),
+          script?.json ?? null,
+          characterChoices(script?.json),
+          whole,
+        ),
       );
 
       await interaction.editReply({
-        content: 'Paste this into clocktower.live!',
-        files: [
-          new AttachmentBuilder(Buffer.from(JSON.stringify(state, null, 2)), {
-            name: `${channelName(game.name)}-clocktower-live.json`,
-          }),
-        ],
+        // A message holds 2000 characters; the file is the state whatever its length.
+        content: S.games.grimoireDownload(packed.length <= 1700 ? packed : null, whole),
+        files: [new AttachmentBuilder(Buffer.from(packed), { name: `${channelName(game.name)}.grimoire` })],
       });
     },
   },

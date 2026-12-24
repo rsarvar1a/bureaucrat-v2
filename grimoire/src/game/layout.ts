@@ -30,6 +30,9 @@ export type RingLook = {
    * nought has each lie over the one before, as a stack of real ones does.
    */
   gap?: number;
+  /** Room kept clear above and below the ring, for what is written there on a small screen. */
+  top?: number;
+  bottom?: number;
 };
 
 const MIN_TOKEN = 44;
@@ -37,38 +40,112 @@ const MAX_TOKEN = 150;
 /** A nameplate hangs under each token, so a seat is taller than it is wide. */
 const PLATE = 0.42;
 
+/** How finely an ellipse is walked to space seats evenly along it. */
+const STEPS = 720;
+
 /**
- * Seats round a circle, the first at the top and the rest clockwise, with tokens as large as
- * fit: bounded by the box, and by the gap between neighbours once the ring is drawn.
+ * `count` points round an ellipse, the first at the top and the rest clockwise, each as far along
+ * it from the last as every other. On a circle that is equal angles; on an ellipse equal angles
+ * would crowd the seats at the ends of the short axis, which is where there is least room.
+ */
+const around = (count: number, cx: number, cy: number, rx: number, ry: number): Point[] => {
+  const at = (angle: number): Point => ({ x: cx + rx * Math.sin(angle), y: cy - ry * Math.cos(angle) });
+  if (Math.abs(rx - ry) < 0.5)
+    return Array.from({ length: count }, (_, index) => at((index / Math.max(count, 1)) * 2 * Math.PI));
+
+  const along = [0];
+  let last = at(0);
+  for (let step = 1; step <= STEPS; step++) {
+    const next = at((step / STEPS) * 2 * Math.PI);
+    along.push(along[step - 1]! + Math.hypot(next.x - last.x, next.y - last.y));
+    last = next;
+  }
+  const whole = along[STEPS]!;
+  let step = 0;
+  return Array.from({ length: count }, (_, index) => {
+    const want = (index / count) * whole;
+    while (step < STEPS && along[step + 1]! < want) step++;
+    const span = along[step + 1]! - along[step]! || 1;
+    return at(((step + (want - along[step]!) / span) / STEPS) * 2 * Math.PI);
+  });
+};
+
+/** The nearest two neighbours come, middle to middle. */
+const tightestOf = (seats: Point[]): number => {
+  let tightest = Infinity;
+  for (let i = 0; i < seats.length; i++) {
+    const next = seats[(i + 1) % seats.length]!;
+    tightest = Math.min(tightest, Math.hypot(seats[i]!.x - next.x, seats[i]!.y - next.y));
+  }
+  return tightest;
+};
+
+/**
+ * Whether every seat is clear of its neighbours, nameplate and all: two side by side need a
+ * token's width and a little, two one above the other need the plate's height as well.
+ */
+const comfortable = (seats: Point[], token: number): boolean =>
+  seats.every((seat, index) => {
+    const next = seats[(index + 1) % seats.length]!;
+    const apart = Math.hypot(seat.x - next.x, seat.y - next.y) || 1;
+    return apart >= token * (1.08 + PLATE * 0.8 * (Math.abs(seat.y - next.y) / apart));
+  });
+
+/**
+ * Seats round a ring, the first at the top and the rest clockwise, with tokens as large as fit:
+ * bounded by the box, and by the gap between neighbours once the ring is drawn. The ring is a
+ * circle wherever a circle seats everyone comfortably. Where it does not and the box is taller
+ * than it is wide (a full table on a phone), it is drawn out into an ellipse, only as far as
+ * it takes: a wide box keeps its circle, and so does a small table anywhere.
  */
 export const ringLayout = (count: number, width: number, height: number, look: RingLook = {}): Ring => {
-  const { scale = 1, reminders = 1, spacing = 1, gap = REMINDER_GAP } = look;
+  const { scale = 1, reminders = 1, spacing = 1, gap = REMINDER_GAP, top = 0, bottom = 0 } = look;
+  const tall = Math.max(0, height - top - bottom);
   const cx = width / 2;
-  const cy = height / 2;
-  const place = (rx: number, ry: number): Point[] =>
-    Array.from({ length: count }, (_, index) => {
-      const angle = (index / Math.max(count, 1)) * 2 * Math.PI;
-      return { x: cx + rx * Math.sin(angle), y: cy - ry * Math.cos(angle) };
-    });
+  const cy = top + tall / 2;
+  const base = Math.min(MAX_TOKEN, Math.max(MIN_TOKEN, Math.min(width, tall) * 0.17)) * scale;
 
-  let token = Math.min(MAX_TOKEN, Math.max(MIN_TOKEN, Math.min(width, height) * 0.17)) * scale;
-  let rx = 0;
-  let ry = 0;
-  let seats: Point[] = [];
-  // A smaller token leaves a wider ring, so shrinking to fit the tightest pair settles quickly.
-  for (let pass = 0; pass < 6; pass++) {
-    // Whichever of the box's two dimensions is the tighter decides the radius.
-    rx = ry = Math.max(token, Math.min(width / 2 - token * 0.75, height / 2 - token * (0.6 + PLATE)) * spacing);
-    seats = place(rx, ry);
-    if (count < 2) break;
-    let tightest = Infinity;
-    for (let i = 0; i < count; i++) {
-      const next = seats[(i + 1) % count]!;
-      tightest = Math.min(tightest, Math.hypot(seats[i]!.x - next.x, seats[i]!.y - next.y));
+  /** The ring with its long axis `stretch` of the way from a circle to all the height there is. */
+  const fit = (stretch: number) => {
+    let token = base;
+    let rx = 0;
+    let ry = 0;
+    let seats: Point[] = [];
+    // A smaller token leaves a wider ring, so shrinking to fit the tightest pair settles quickly.
+    for (let pass = 0; pass < 6; pass++) {
+      const across = width / 2 - token * 0.75;
+      const down = tall / 2 - token * (0.6 + PLATE);
+      // Whichever of the box's two dimensions is the tighter decides the radius.
+      rx = Math.max(token, Math.min(across, down) * spacing);
+      ry = down > across ? rx + (Math.max(rx, down * spacing) - rx) * stretch : rx;
+      seats = around(count, cx, cy, rx, ry);
+      if (count < 2) break;
+      const tightest = tightestOf(seats);
+      if (token <= tightest * 0.9) break;
+      token = tightest * 0.9;
     }
-    if (token <= tightest * 0.9) break;
-    token = tightest * 0.9;
+    return { token, rx, ry, seats };
+  };
+  const settled = (ring: { token: number; seats: Point[] }, most: number) =>
+    ring.token >= most * 0.995 && comfortable(ring.seats, ring.token);
+
+  let ring = fit(0);
+  if (count >= 2 && tall > width && !settled(ring, base)) {
+    const full = fit(1);
+    if (!settled(full, full.token)) ring = full;
+    else {
+      // The least stretch that seats everyone as well as the whole height would.
+      let low = 0;
+      let high = 1;
+      for (let pass = 0; pass < 10; pass++) {
+        const mid = (low + high) / 2;
+        if (settled(fit(mid), full.token)) high = mid;
+        else low = mid;
+      }
+      ring = fit(high);
+    }
   }
+  const { token, rx, ry, seats } = ring;
   const reminder = token * REMINDER_SCALE * reminders;
   return { cx, cy, rx, ry, token, reminder, pitch: reminder * (1 + gap), seats };
 };
@@ -103,8 +180,17 @@ export const dropTarget = (ring: Ring, point: Point, dragged: number): Drop | nu
   const ny = (point.y - ring.cy) / ring.ry;
   if (Math.hypot(nx, ny) < 0.35) return null;
 
-  const turn = (Math.atan2(nx, -ny) / (2 * Math.PI) + 1) % 1;
-  const gap = Math.floor(turn * count); // between seat `gap` and the next one round
+  // How far round each seat is, read off where it stands: on an ellipse they are not equal angles apart.
+  const turnOf = (x: number, y: number) => (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1;
+  const turn = turnOf(nx, ny);
+  let gap = count - 1; // between seat `gap` and the next one round
+  for (let index = 1; index < count; index++) {
+    const seat = ring.seats[index]!;
+    if (turnOf((seat.x - ring.cx) / ring.rx, (seat.y - ring.cy) / ring.ry) > turn) {
+      gap = index - 1;
+      break;
+    }
+  }
   // Either side of the dragged seat is where it already is (the last gap is beside the first seat).
   if (gap === dragged || (gap + 1) % count === dragged) return null;
   return { kind: 'move', index: gap >= dragged ? gap : gap + 1 };

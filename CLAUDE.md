@@ -149,6 +149,14 @@ lockfile needs. Its state is pure functions over a `Game` (`src/game/reduce.ts`)
 one store call that keeps undo; a hotkey is a row in `src/hotkeys/actions.ts`; with the grimoire
 hidden nothing secret is rendered. Structure and conventions are in `grimoire/README.md`.
 
+A game crosses between the two as a state (`clocktower/state.ts`, the contract) packed into one
+URL-safe line (`clocktower/pack.ts`: deflate, then base64url behind `grim1.`). The grimoire's State
+pane copies one out and lays one over the game on the table. The bot reads one on the seating
+window's Upload grimoire (`games/grimoire-state.ts`, which reduces it to the `LiveSeat` a
+clocktower.live upload becomes, so matching and applying are shared, and still reads that site's
+JSON) and makes one on the town square's Download grimoire: the published square for anyone, the
+seating as it stands with true roles for a Storyteller, ephemeral either way.
+
 Anything both the bot and the grimoire need to know about the game goes in `clocktower/`, which
 imports nothing and touches no network: `parseScript`, `nightOrder`, `jinxesFor`, `setupCounts`,
 `describe` (a character's ability and reminders, the script's own words before the official ones).

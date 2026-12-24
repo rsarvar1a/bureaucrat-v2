@@ -55,7 +55,7 @@ const turn =
 const noop: InteractionHandler<LiveState> = async () => undefined;
 
 /**
- * Ephemeral, opened by Upload clocktower.live on the seating window: one
+ * Ephemeral, opened by Upload grimoire on the seating window: one
  * select per seat of the grimoire, naming the player who sits there, four to
  * a page. Apply writes each matched seat's life state and role onto that
  * player's seat; a seat matched to nobody is skipped, since a grimoire may

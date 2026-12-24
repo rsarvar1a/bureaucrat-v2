@@ -29,6 +29,7 @@ import {
 import { scriptName } from '../game/script';
 import { apply } from '../store/games';
 import { useTable } from '../store/hooks';
+import { useCompact } from '../store/screen';
 import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 
@@ -71,6 +72,8 @@ export const Grim = () => {
   const reminderGap = useSettings((state) => state.reminderGap);
   const nightBadges = useSettings((state) => state.nightBadges);
   const [ref, size] = useSize();
+  const compact = useCompact();
+  const strips = compact && size.height > size.width;
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragged = useRef(false);
 
@@ -87,8 +90,10 @@ export const Grim = () => {
         reminders: reminderScale,
         spacing: tokenSpacing,
         gap: reminderGap,
+        // Upright on a small screen the table's summary is written above the ring and the night below it.
+        ...(strips ? { top: 62, bottom: 58 } : {}),
       }),
-    [game.seats.length, size.width, size.height, tokenScale, reminderScale, tokenSpacing, reminderGap],
+    [game.seats.length, size.width, size.height, tokenScale, reminderScale, tokenSpacing, reminderGap, strips],
   );
   const order = useMemo(
     () => (shown && nightBadges ? wakeOrder(script, game.night, heldIds(game), lookup) : new Map<string, number>()),
@@ -98,6 +103,35 @@ export const Grim = () => {
   const setup = setupCounts(playerSeats(game, lookup).length);
   const stacks = game.seats.map((seat) => seat.reminders.length);
   const reminderSize = ring.reminder;
+
+  // What the table comes to. In the middle of the ring where there is room; on a small screen
+  // above and below it, so the middle is left to the reminders.
+  const tallyLine = (
+    <p className="tally">
+      <span title="Players">{counts.players} players</span>
+      {counts.travellers > 0 && <span title="Travellers">+{counts.travellers}</span>}
+      <span title="Alive">{counts.alive} alive</span>
+      <span title="Votes left">{counts.votes} votes</span>
+      <span title="Votes needed to execute">{counts.majority} to execute</span>
+    </p>
+  );
+  const setupLine = setup && (
+    <p className="setup" title="Townsfolk, Outsiders, Minions, Demons for this many players">
+      <span data-team="townsfolk">{setup.townsfolk}</span>
+      <span data-team="outsider">{setup.outsider}</span>
+      <span data-team="minion">{setup.minion}</span>
+      <span data-team="demon">{setup.demon}</span>
+    </p>
+  );
+  const nightButton = shown && nightBadges && (
+    <button
+      className="ghost night"
+      onClick={() => apply((g) => setNight(g, g.night === 'first' ? 'other' : 'first'), false)}
+      title="Which night the numbers on the tokens are for"
+    >
+      {game.night === 'first' ? 'First night' : 'Other nights'}
+    </button>
+  );
 
   const seatDrop = drag?.moving && drag.kind === 'seat' ? dropTarget(ring, drag.at, drag.index) : null;
   // While a reminder is dragged the stacks are drawn as they would stand were it let go here: its
@@ -157,8 +191,13 @@ export const Grim = () => {
   const gap = (() => {
     if (drag?.kind !== 'seat' || seatDrop?.kind !== 'move') return null;
     const before = seatDrop.index >= drag.index ? seatDrop.index : seatDrop.index - 1;
-    const angle = ((before + 0.5) / game.seats.length) * 2 * Math.PI;
-    return { x: ring.cx + ring.rx * Math.sin(angle), y: ring.cy - ring.ry * Math.cos(angle) };
+    // Halfway between the two, pushed back out onto the ring.
+    const one = ring.seats[before]!;
+    const two = ring.seats[(before + 1) % game.seats.length]!;
+    const x = (one.x + two.x) / 2 - ring.cx;
+    const y = (one.y + two.y) / 2 - ring.cy;
+    const out = Math.hypot(x / ring.rx, y / ring.ry) || 1;
+    return { x: ring.cx + x / out, y: ring.cy + y / out };
   })();
   const slot =
     carried && reminderOver
@@ -181,42 +220,34 @@ export const Grim = () => {
       onPointerCancel={() => setDrag(null)}
       style={{ ['--token' as string]: `${ring.token}px`, ['--rtoken' as string]: `${reminderSize}px` }}
     >
-      <div className="centre" style={{ left: ring.cx, top: ring.cy }}>
-        <h1>{scriptName(game.script)}</h1>
-        {script.author && <p className="byline">by {script.author}</p>}
-        {game.seats.length === 0 ? (
-          <button className="primary" onClick={() => open({ kind: 'seats' })}>
-            Seats
-          </button>
-        ) : (
-          <>
-            <p className="tally">
-              <span title="Players">{counts.players} players</span>
-              {counts.travellers > 0 && <span title="Travellers">+{counts.travellers}</span>}
-              <span title="Alive">{counts.alive} alive</span>
-              <span title="Votes left">{counts.votes} votes</span>
-              <span title="Votes needed to execute">{counts.majority} to execute</span>
-            </p>
-            {setup && (
-              <p className="setup" title="Townsfolk, Outsiders, Minions, Demons for this many players">
-                <span data-team="townsfolk">{setup.townsfolk}</span>
-                <span data-team="outsider">{setup.outsider}</span>
-                <span data-team="minion">{setup.minion}</span>
-                <span data-team="demon">{setup.demon}</span>
-              </p>
-            )}
-            {shown && nightBadges && (
-              <button
-                className="ghost night"
-                onClick={() => apply((g) => setNight(g, g.night === 'first' ? 'other' : 'first'), false)}
-                title="Which night the numbers on the tokens are for"
-              >
-                {game.night === 'first' ? 'First night' : 'Other nights'}
-              </button>
-            )}
-          </>
-        )}
-      </div>
+      {compact && game.seats.length > 0 ? (
+        <>
+          <div className="summary">
+            <div className="summary-top">
+              <h1>{scriptName(game.script)}</h1>
+              {setupLine}
+            </div>
+            {tallyLine}
+          </div>
+          {nightButton && <div className="summary-foot">{nightButton}</div>}
+        </>
+      ) : (
+        <div className="centre" style={{ left: ring.cx, top: ring.cy }}>
+          <h1>{scriptName(game.script)}</h1>
+          {script.author && <p className="byline">by {script.author}</p>}
+          {game.seats.length === 0 ? (
+            <button className="primary" onClick={() => open({ kind: 'seats' })}>
+              Seats
+            </button>
+          ) : (
+            <>
+              {tallyLine}
+              {setupLine}
+              {nightButton}
+            </>
+          )}
+        </div>
+      )}
 
       {game.seats.map((seat, index) => {
         const home = ring.seats[index];

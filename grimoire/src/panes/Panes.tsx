@@ -1,5 +1,6 @@
 import { useUi } from '../store/ui';
 import { BluffPane } from './BluffPane';
+import { ClearPane } from './ClearPane';
 import { GamesPane } from './GamesPane';
 import { NpcsPane } from './NpcsPane';
 import { ReminderPane } from './ReminderPane';
@@ -8,6 +9,7 @@ import { SeatPane } from './SeatPane';
 import { AddSeatPane, SeatsPane } from './SeatsPane';
 import { SelectionPane } from './SelectionPane';
 import { SettingsPane } from './SettingsPane';
+import { StatePane } from './StatePane';
 import { TokenPane } from './TokenPane';
 
 /** Whichever pane is open, if any. Only one ever is. */
@@ -28,6 +30,10 @@ export const Panes = () => {
       return <GamesPane />;
     case 'settings':
       return <SettingsPane />;
+    case 'clear':
+      return <ClearPane />;
+    case 'state':
+      return <StatePane />;
     case 'seat':
       return <SeatPane key={pane.seatId} seatId={pane.seatId} />;
     case 'token':

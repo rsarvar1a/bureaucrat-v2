@@ -1,4 +1,5 @@
 import { AlignmentControl, Field, LifeControl } from '../components/Controls';
+import { isTouch } from '../store/screen';
 import { Modal } from '../components/Modal';
 import { removeSeat, renameSeat, seatLabel, setPronouns } from '../game/reduce';
 import { apply, useGame } from '../store/games';
@@ -33,7 +34,8 @@ export const SeatPane = ({ seatId }: { seatId: string }) => {
     >
       <Field label="Name">
         <input
-          autoFocus
+          // A finger came for alive or dead more often than for the name: no keyboard until it is asked for.
+          autoFocus={!isTouch()}
           value={seat.name}
           placeholder={`Seat ${index + 1}`}
           onChange={(event) => apply((g) => renameSeat(g, seat.id, event.target.value))}

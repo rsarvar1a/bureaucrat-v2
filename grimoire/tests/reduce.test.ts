@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { setupCounts } from '@clocktower/setup';
 import {
+  addNote,
+  backgroundAssets,
+  clearSeats,
+  isImageUrl,
+  reviveBackground,
+  scriptBackground,
+  setBackground,
   addReminder,
   addSeat,
   addSeats,
@@ -12,6 +19,7 @@ import {
   cycleLife,
   deal,
   dropFromBag,
+  editNote,
   editReminder,
   lifeOf,
   MAX_SEATS,
@@ -20,6 +28,7 @@ import {
   newGame,
   playerSeats,
   randomBag,
+  removeNote,
   removeReminder,
   removeSeat,
   reviveGame,
@@ -175,6 +184,66 @@ describe('reminders, bluffs and non-players', () => {
     const game = toggleNpc(table(), 'doomsayer');
     expect(game.npcs).toEqual(['doomsayer']);
     expect(toggleNpc(game, 'doomsayer').npcs).toEqual([]);
+  });
+
+  test('a new script clears the grimoire and keeps the seats and the notes', () => {
+    let game = table('A', 'B');
+    game = addReminder(setCharacter(game, id(game, 'A'), 'imp'), id(game, 'A'), { character: 'imp', text: 'Dead' });
+    game = addNote(cycleLife(game, id(game, 'B')), 'Remember the Mayor');
+    const next = setScript(game, { kind: 'edition', edition: 'snv' });
+    expect(names(next)).toBe('AB');
+    expect(next.seats.every((seat) => !seat.character && !seat.dead && seat.reminders.length === 0)).toBe(true);
+    expect(next.notes.map((note) => note.text)).toEqual(['Remember the Mayor']);
+    expect(setScript(game, { kind: 'edition', edition: 'tb' })).toBe(game);
+  });
+
+  test("clearing the seats takes the table down and leaves what is the evening's", () => {
+    const played = addNote(setBackground(table(), { kind: 'asset', id: 'one' }), 'kept');
+    const cleared = clearSeats(played);
+    expect(cleared.seats).toEqual([]);
+    expect(cleared.bluffs).toEqual([null, null, null]);
+    expect(cleared.bag).toEqual({});
+    expect(cleared.script).toEqual(played.script);
+    expect(cleared.npcs).toEqual(played.npcs);
+    expect(cleared.notes).toEqual(played.notes);
+    expect(cleared.background).toEqual(played.background);
+  });
+
+  test('a background is an address or the name of a kept picture, and nothing else', () => {
+    expect(reviveBackground({ kind: 'url', url: 'https://example.com/a.png' })).toEqual({
+      kind: 'url',
+      url: 'https://example.com/a.png',
+    });
+    expect(reviveBackground({ kind: 'url', url: 'javascript:alert(1)' })).toBeNull();
+    expect(reviveBackground({ kind: 'asset', id: 'abc' })).toEqual({ kind: 'asset', id: 'abc' });
+    expect(reviveBackground({ kind: 'asset' })).toBeNull();
+    expect(reviveBackground('https://example.com/a.png')).toBeNull();
+    const a = setBackground(table(), { kind: 'asset', id: 'one' });
+    expect(
+      backgroundAssets([a, a, table(), setBackground(table(), { kind: 'url', url: 'https://x.y/z.png' })]),
+    ).toEqual(['one']);
+    expect(reviveGame(JSON.parse(JSON.stringify(a)))!.background).toEqual({ kind: 'asset', id: 'one' });
+    // Changing script leaves it; so does clearing.
+    expect(setScript(a, { kind: 'edition', edition: 'bmr' }).background).toEqual(a.background);
+  });
+
+  test('a picture is told from a script by how its address ends, and a script may name its own', () => {
+    expect(isImageUrl('https://example.com/art/bg.WEBP?x=1')).toBe(true);
+    expect(isImageUrl('https://example.com/script.json')).toBe(false);
+    expect(isImageUrl('bg.png')).toBe(false);
+    expect(scriptBackground([{ id: '_meta', name: 'S', background: 'https://example.com/b.jpg' }, 'imp'])).toEqual({
+      kind: 'url',
+      url: 'https://example.com/b.jpg',
+    });
+    expect(scriptBackground(['imp'])).toBeNull();
+  });
+
+  test('notes are added, rewritten and removed', () => {
+    let game = addNote(addNote(table(), 'one'), 'two');
+    const [first, second] = game.notes;
+    game = editNote(game, first!.id, 'uno');
+    expect(game.notes.map((note) => note.text)).toEqual(['uno', 'two']);
+    expect(removeNote(game, second!.id).notes.map((note) => note.text)).toEqual(['uno']);
   });
 
   test('a new script empties the bag and the bluffs', () => {

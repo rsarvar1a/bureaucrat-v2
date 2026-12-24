@@ -6,6 +6,7 @@ import {
   countGames,
   foldersIn,
   gamesIn,
+  gamesOfBundle,
   pathOf,
   search,
   within,
@@ -13,7 +14,9 @@ import {
   type Item,
 } from '../game/library';
 import type { Game } from '../game/types';
+import { backgroundAssets } from '../game/reduce';
 import { scriptName } from '../game/script';
+import { exportAssets, importAssets } from '../store/assets';
 import { useGames } from '../store/games';
 import { useUi } from '../store/ui';
 
@@ -37,7 +40,8 @@ const when = (time: number) =>
     minute: '2-digit',
   });
 
-type Row = Item & { name: string; detail: string; where: string; current: boolean; depth: number };
+/** `count` is how many games a folder holds, however deep; a game has none. */
+type Row = Item & { name: string; detail: string; where: string; current: boolean; depth: number; count?: number };
 
 const FolderIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -88,6 +92,7 @@ export const GamesPane = () => {
       id: item.id,
       name: item.name,
       detail: plural(countGames(library, games, item.id), 'game'),
+      count: countGames(library, games, item.id),
       where: whereOf(item.parent),
       current: within(library, item.id).has(library.places[currentId] ?? ''),
       depth,
@@ -179,11 +184,17 @@ export const GamesPane = () => {
     choose([]);
   };
 
-  const exportOut = () => {
-    if (one?.kind === 'game') return save(one.name, games[one.id]);
-    if (one) return save(one.name, bundleOf(library, games, one.id, one.name));
-    const name = path.at(-1)?.name ?? 'Games';
-    save(name, picked.length ? bundleOfItems(library, games, picked, name) : bundleOf(library, games, here, name));
+  // A file carries the pictures its games use, so a background goes wherever the game does.
+  const exportOut = async () => {
+    const game = one?.kind === 'game' ? games[one.id] : undefined;
+    if (game) return save(game.name, { ...game, assets: await exportAssets(backgroundAssets([game])) });
+    const name = one?.name ?? path.at(-1)?.name ?? 'Games';
+    const file = one
+      ? bundleOf(library, games, one.id, name)
+      : picked.length
+        ? bundleOfItems(library, games, picked, name)
+        : bundleOf(library, games, here, name);
+    save(name, { ...file, assets: await exportAssets(backgroundAssets(gamesOfBundle(file))) });
   };
 
   const importIn = async (files: File[]) => {
@@ -192,7 +203,9 @@ export const GamesPane = () => {
     for (const file of files) {
       let count: number | null = null;
       try {
-        count = store.importInto(JSON.parse(await file.text()), here);
+        const raw: unknown = JSON.parse(await file.text());
+        await importAssets(raw).catch(() => {});
+        count = store.importInto(raw, here);
       } catch {
         /* counted below */
       }
@@ -276,7 +289,7 @@ export const GamesPane = () => {
           <button className="ghost" onClick={() => picker.current?.click()}>
             Import
           </button>
-          <button className="ghost" onClick={exportOut}>
+          <button className="ghost" onClick={() => void exportOut()}>
             {picked.length ? 'Export' : path.length ? 'Export folder' : 'Export all'}
           </button>
           <input
@@ -419,6 +432,12 @@ export const GamesPane = () => {
                 <span className="fold" />
               )}
               {row.kind === 'folder' ? <FolderIcon /> : <GameIcon />}
+              {/* A row is a name: a folder says how many games it holds, however deep, in a badge. */}
+              {row.count !== undefined && (
+                <span className="file-count" title={row.detail}>
+                  {row.count}
+                </span>
+              )}
               {renaming?.key === key ? (
                 <input
                   autoFocus
@@ -444,12 +463,18 @@ export const GamesPane = () => {
               {row.current && (
                 <span className="file-tag">{row.kind === 'game' ? 'On the table' : 'Holds the table'}</span>
               )}
-              <span className="file-detail muted">{row.detail}</span>
             </li>
           );
         })}
         {rows.length === 0 && <li className="files-none muted">{searching ? 'Nothing found' : 'Empty'}</li>}
       </ul>
+      {/* What one chosen game is goes under the list, not on its row. */}
+      {one?.kind === 'game' && (
+        <p className="file-preview muted">
+          <strong>{one.name}</strong>
+          <span>{one.detail}</span>
+        </p>
+      )}
       {note && (
         <p className={note.error ? 'error' : 'muted small'} role={note.error ? 'alert' : 'status'}>
           {note.text}

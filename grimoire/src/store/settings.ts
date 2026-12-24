@@ -4,6 +4,8 @@ import { REMINDER_GAP } from '../game/layout';
 import type { Binding, Overrides } from '../hotkeys/bindings';
 
 export type Side = 'left' | 'right';
+/** The panels there are: the bluffs at the left, the script at the right, the notes below the bluffs. */
+export type PanelId = Side | 'notes';
 /**
  * A side panel: shown or folded away, where it was dragged to (null: docked at its own edge), and
  * how wide it was dragged (unset: its own width). Folding one away keeps the other two.
@@ -28,11 +30,11 @@ type SettingsState = {
   reminderGap: number;
   /** Whether tokens carry their place in the night order. */
   nightBadges: boolean;
-  panels: Record<Side, PanelState>;
+  panels: Record<PanelId, PanelState>;
   /** Which tab the script panel is on. Of the two night tabs, the game's own `night` says which. */
   scriptTab: ScriptTab;
 
-  setPanel: (side: Side, patch: Partial<PanelState>) => void;
+  setPanel: (id: PanelId, patch: Partial<PanelState>) => void;
   bind: (action: string, binding: Binding | null) => void;
   resetBinding: (action: string) => void;
   resetBindings: () => void;
@@ -56,10 +58,10 @@ export const useSettings = create<SettingsState>()(
       tokenSpacing: 1,
       reminderGap: REMINDER_GAP,
       nightBadges: true,
-      panels: { left: { open: roomy, at: null }, right: { open: roomy, at: null } },
+      panels: { left: { open: roomy, at: null }, right: { open: roomy, at: null }, notes: { open: roomy, at: null } },
       scriptTab: 'characters',
 
-      setPanel: (side, patch) => set({ panels: { ...get().panels, [side]: { ...get().panels[side], ...patch } } }),
+      setPanel: (id, patch) => set({ panels: { ...get().panels, [id]: { ...get().panels[id], ...patch } } }),
       bind: (action, binding) => set({ bindings: { ...get().bindings, [action]: binding } }),
       resetBinding: (action) => {
         const bindings = { ...get().bindings };
@@ -73,6 +75,11 @@ export const useSettings = create<SettingsState>()(
       name: 'grimoire.settings',
       version: 1,
       storage: createJSONStorage(() => localStorage),
+      // A panel added since the settings were saved is not in them: it keeps its default.
+      merge: (stored, current) => {
+        const saved = (stored ?? {}) as Partial<SettingsState>;
+        return { ...current, ...saved, panels: { ...current.panels, ...saved.panels } };
+      },
       partialize: ({
         bindings,
         theme,

@@ -211,6 +211,9 @@ export const bundleOfItems = (library: Library, games: Games, items: readonly It
     items.flatMap((item) => (item.kind === 'game' && games[item.id] ? [games[item.id]!] : [])),
   );
 
+/** Every game in a folder file, however deep. */
+export const gamesOfBundle = (file: Bundle): Game[] => [...file.games, ...file.folders.flatMap(gamesOfBundle)];
+
 /** What a file holds, read but not yet put anywhere. */
 export type Incoming = { games: Game[]; folders: ({ name: string } & Incoming)[] };
 

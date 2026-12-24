@@ -69,6 +69,20 @@ tests/                  # bun test, pure modules only
   picture, its name with the pictures of those it owns a jinx with (`jinxesOwnedBy`), its ability
   with `[setup text]` bold. The script's Fabled and Loric are teams like the rest. Last, out of their teams, the
   Djinn with every jinx on the script and the Bootlegger with the rules in `_meta.bootlegger`.
+- **A small screen is asked for in one place.** `store/screen.ts`: `useCompact` (a phone, upright or
+  on its side; the stylesheet's last section asks the same media query) and `useTouch` (nothing to
+  hover with). Compact, the toolbar is one row with a menu, the panels are sheets put up one at a
+  time from `grim/Dock.tsx`, and the table's summary is drawn outside the ring. On touch there are
+  no ability cards, no key hints and no hotkey table, and a dropzone offers a paste button.
+- **A game travels as a state.** `game/state.ts` strips a game to its table (`GrimoireState`, in
+  `clocktower/state.ts`, which the bot shares) and `clocktower/pack.ts` makes one URL-safe line of
+  it. Loading lays a state over the game on the table through `apply`, so Undo takes it back.
+- **A different script clears the grimoire** (`setScript`), as Clear does: seats and notes stay.
+- **Notes are the game's**, a list on `Game`; typing one is not put in the undo history.
+- **A background is the game's, the picture is not.** `Game.background` is an address or the id of
+  a picture kept in IndexedDB (`store/assets.ts`: drawn down to 2560px, written as WebP, named by
+  its hash, dropped at startup once no game uses it). A state carries an address and never a kept
+  picture; an exported file carries the pictures its games use as data URLs under `assets`.
 - **Games are kept as files are.** Folders and where each game sits are a `Library` beside the
   games (`game/library.ts`, pure), never part of a `Game`. A game exports as itself, a folder as
   one `grimoire.folder` file with everything beneath it, and an import reads either, or a list of

@@ -1,55 +1,167 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Kbd } from '../components/Controls';
 import { Modal } from '../components/Modal';
 import { fetchScript, readScript, type Loaded } from '../game/load';
-import { setScript } from '../game/reduce';
+import { isImageUrl, scriptBackground, setBackground, setScript } from '../game/reduce';
 import { EDITION_NAME, groupByTeam, scriptOf } from '../game/script';
-import { EDITIONS } from '../game/types';
+import { EDITIONS, type Background } from '../game/types';
+import { MAX_ASSET_BYTES, prepareImage, putAsset } from '../store/assets';
 import { apply, useGame } from '../store/games';
+import { useBackgroundUrl } from '../store/hooks';
+import { readClipboard, useTouch } from '../store/screen';
 
 const isAddress = (text: string): boolean => /^https?:\/\/\S+$/i.test(text.trim());
 
+/** One place a thing goes in by any road: a click chooses a file, and a file may be dropped on it. */
+const Dropzone = ({
+  accept,
+  label,
+  busy,
+  icon,
+  onFile,
+  onData,
+  onText,
+  touchHint,
+  children,
+}: {
+  accept: string;
+  label: string;
+  busy?: boolean;
+  icon: ReactNode;
+  onFile: (file: File) => void;
+  onData: (data: DataTransfer) => void;
+  /** What a screen with no Ctrl+V is given instead: a button that reads the clipboard into this. */
+  onText: (text: string) => void;
+  touchHint: string;
+  children: ReactNode;
+}) => {
+  const touch = useTouch();
+  const picker = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  return (
+    <>
+      <button
+        className="dropzone"
+        data-over={over || undefined}
+        disabled={busy}
+        onClick={() => picker.current?.click()}
+        onDragOver={(event: DragEvent) => {
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event: DragEvent) => {
+          event.preventDefault();
+          setOver(false);
+          onData(event.dataTransfer);
+        }}
+      >
+        {icon}
+        {busy ? <span>Loading…</span> : <span>{touch ? touchHint : children}</span>}
+      </button>
+      {touch && (
+        <button
+          className="ghost paste"
+          disabled={busy}
+          onClick={() => void readClipboard().then((text) => text?.trim() && onText(text))}
+        >
+          Paste from clipboard
+        </button>
+      )}
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        accept={accept}
+        aria-label={label}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) onFile(file);
+          event.target.value = '';
+        }}
+      />
+    </>
+  );
+};
+
 /**
- * Mode 2: which script is played. A base edition, or a script of one's own, given however it comes
- * to hand: a click chooses a file, and a paste or a drop takes a file, the JSON itself or its address.
+ * Mode 2: which script is played, and what is drawn behind it. A base edition, or a script of
+ * one's own; and a background. Either is given however it comes to hand: a click chooses a file,
+ * and a paste or a drop takes a file, the thing itself or its address. A paste anywhere on the
+ * pane goes by what it is: a picture is a background, anything else a script.
  */
 export const ScriptPane = () => {
   const game = useGame();
   const script = scriptOf(game.script);
   const custom = game.script.kind === 'custom';
-  const picker = useRef<HTMLInputElement>(null);
+  const shown = useBackgroundUrl(game.background);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState<'script' | 'background' | null>(null);
 
   const take = (loaded: Loaded, from: string) => {
     if (!loaded.ok) return setError(loaded.reason);
     setError(null);
-    apply((g) => setScript(g, { kind: 'custom', raw: loaded.raw, source: from }));
+    // A script that names a background for itself brings it along.
+    const own = scriptBackground(loaded.raw);
+    apply((g) => {
+      const next = setScript(g, { kind: 'custom', raw: loaded.raw, source: from });
+      return own ? setBackground(next, own) : next;
+    });
   };
 
-  const takeFile = async (file: File) => take(readScript(await file.text()), file.name);
+  const takeScriptFile = async (file: File) => take(readScript(await file.text()), file.name);
 
-  const takeText = async (text: string) => {
+  const takeScriptText = async (text: string) => {
     if (!text.trim()) return;
     if (!isAddress(text)) return take(readScript(text), 'pasted');
-    setBusy(true);
+    setBusy('script');
     take(await fetchScript(text), text.trim());
-    setBusy(false);
+    setBusy(null);
   };
 
-  const takeData = (data: DataTransfer | null) => {
+  const backed = (background: Background | null) => {
+    setError(null);
+    apply((g) => setBackground(g, background));
+  };
+
+  const takeImage = async (file: Blob) => {
+    if (!file.type.startsWith('image/')) return setError('That is not a picture.');
+    setBusy('background');
+    try {
+      const kept = await prepareImage(file);
+      if (kept.size > MAX_ASSET_BYTES) setError('That picture is too large to keep.');
+      else backed({ kind: 'asset', id: await putAsset(kept) });
+    } catch {
+      setError('That picture could not be kept in this browser.');
+    }
+    setBusy(null);
+  };
+
+  const takeImageData = (data: DataTransfer) => {
+    const file = data.files[0];
+    const text = data.getData('text').trim();
+    if (file) void takeImage(file);
+    else if (isAddress(text)) backed({ kind: 'url', url: text });
+    else if (text) setError('That is not a picture or the address of one.');
+  };
+
+  const takeScriptData = (data: DataTransfer) => {
+    const file = data.files[0];
+    if (file) void takeScriptFile(file);
+    else void takeScriptText(data.getData('text'));
+  };
+
+  // A paste anywhere on the pane, with nothing to click into first.
+  const pasted = useRef<(data: DataTransfer | null) => boolean>(() => false);
+  pasted.current = (data) => {
     if (!data) return false;
     const file = data.files[0];
     const text = data.getData('text');
     if (!file && !text.trim()) return false;
-    void (file ? takeFile(file) : takeText(text));
+    if (file?.type.startsWith('image/') || (!file && isImageUrl(text))) takeImageData(data);
+    else takeScriptData(data);
     return true;
   };
-
-  // A paste anywhere on the pane is a script, with nothing to click into first.
-  const pasted = useRef(takeData);
-  pasted.current = takeData;
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       if (pasted.current(event.clipboardData)) event.preventDefault();
@@ -57,12 +169,6 @@ export const ScriptPane = () => {
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, []);
-
-  const drop = (event: DragEvent) => {
-    event.preventDefault();
-    setOver(false);
-    takeData(event.dataTransfer);
-  };
 
   const counts = groupByTeam(script.characters)
     .map((group) => `${group.characters.length} ${group.team}`)
@@ -95,41 +201,56 @@ export const ScriptPane = () => {
           <p className="muted">{counts || 'No characters.'}</p>
         </div>
       )}
-      <button
-        className="dropzone"
-        data-over={over || undefined}
-        disabled={busy}
-        onClick={() => picker.current?.click()}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={drop}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 16V4M7 9l5-5 5 5M5 15v4h14v-4" />
-        </svg>
-        {busy ? (
-          <span>Loading…</span>
-        ) : (
-          <span>
-            Click to upload, or <Kbd>Ctrl+V</Kbd> to paste a file, JSON or a link
-          </span>
-        )}
-      </button>
-      <input
-        ref={picker}
-        type="file"
-        hidden
+      <Dropzone
         accept=".json,application/json"
-        aria-label="Script file"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void takeFile(file);
-          event.target.value = '';
-        }}
-      />
+        label="Script file"
+        busy={busy === 'script'}
+        onFile={(file) => void takeScriptFile(file)}
+        onData={takeScriptData}
+        onText={(text) => void takeScriptText(text)}
+        touchHint="Tap to choose a script file"
+        icon={
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4M7 9l5-5 5 5M5 15v4h14v-4" />
+          </svg>
+        }
+      >
+        Click to upload, or <Kbd>Ctrl+V</Kbd> to paste a file, JSON or a link
+      </Dropzone>
+
+      <h3>Background</h3>
+      {game.background && (
+        <div className="current backdrop-now">
+          {shown && <img key={shown} src={shown} alt="" onError={(event) => (event.currentTarget.hidden = true)} />}
+          <span className="grow muted">
+            {game.background.kind === 'url' ? game.background.url : 'Kept in this browser'}
+          </span>
+          <button className="ghost" onClick={() => backed(null)}>
+            Remove
+          </button>
+        </div>
+      )}
+      <Dropzone
+        accept="image/*"
+        label="Background picture"
+        busy={busy === 'background'}
+        onFile={(file) => void takeImage(file)}
+        onData={takeImageData}
+        onText={(text) =>
+          isAddress(text)
+            ? backed({ kind: 'url', url: text.trim() })
+            : setError('That is not the address of a picture.')
+        }
+        touchHint="Tap to choose a picture"
+        icon={
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4" />
+            <circle cx="15.5" cy="9" r="1.5" />
+          </svg>
+        }
+      >
+        Click to upload, or <Kbd>Ctrl+V</Kbd> to paste a picture or a link to one
+      </Dropzone>
 
       {error && (
         <p className="error" role="alert">

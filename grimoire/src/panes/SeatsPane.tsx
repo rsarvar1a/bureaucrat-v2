@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Modal } from '../components/Modal';
 import { finishedName, isSeveral, moved, reorderTo, splitNames, typedName } from '../game/names';
-import { addSeat, addSeats, clearTable, MAX_SEATS } from '../game/reduce';
+import { addSeat, addSeats, clearSeats, MAX_SEATS } from '../game/reduce';
 import { apply, useGame } from '../store/games';
 import { useUi } from '../store/ui';
 
@@ -9,7 +9,14 @@ import { useUi } from '../store/ui';
 type Bubble = { id: number; name: string };
 
 const DRAG_AFTER = 5;
-const FILLS = [5, 7, 10, 12];
+/** The table sizes the fill slider runs over: the game's own, five to fifteen. */
+const FILL_MIN = 5;
+const FILL_MAX = 15;
+/** Where the evil team grows or the table changes shape: marked, not named. */
+const FILL_TICKS = [5, 7, 10, 12];
+
+/** Where a count sits along the slider, 0 to 1. */
+const fraction = (count: number) => Math.min(1, Math.max(0, (count - FILL_MIN) / (FILL_MAX - FILL_MIN)));
 
 /** A name being typed, as wide as what is in it. */
 const NameInput = ({
@@ -69,6 +76,33 @@ export const SeatsPane = () => {
   const pending = finishedName(draft);
   const adding = bubbles.length + (pending && room > 0 ? 1 : 0);
 
+  const total = seated + adding;
+
+  // The slider sets how many seats there will be: up adds unnamed ones, down takes back what is
+  // not yet added, the unnamed first, and never a seat already at the table.
+  const fillTo = (count: number) => {
+    const want = Math.max(seated, count) - seated;
+    const names = [...bubbles.map((bubble) => bubble.name), ...(pending && room > 0 ? [pending] : [])];
+    if (want === names.length) return;
+    setDraft('');
+    if (want > names.length) {
+      setBubbles([
+        ...bubbles,
+        ...bubblesOf([
+          ...(pending && room > 0 ? [pending] : []),
+          ...Array.from({ length: want - names.length }, () => ''),
+        ]),
+      ]);
+      return;
+    }
+    let kept = pending && room > 0 ? [...bubbles, ...bubblesOf([pending])] : [...bubbles];
+    for (let over = kept.length - want; over > 0; over--) {
+      const blank = kept.findLastIndex((bubble) => !bubble.name);
+      kept = kept.filter((_, index) => index !== (blank < 0 ? kept.length - 1 : blank));
+    }
+    setBubbles(kept);
+  };
+
   const bubblesOf = (names: string[]): Bubble[] => names.map((name) => ({ id: nextId.current++, name }));
   const push = (names: string[]) => setBubbles((now) => [...now, ...bubblesOf(names)].slice(0, MAX_SEATS - seated));
 
@@ -119,35 +153,45 @@ export const SeatsPane = () => {
       title="Seats"
       footer={
         <>
-          <span className="fills" role="group" aria-label="Fill to">
+          <label className="fills">
             <span className="muted">Fill to</span>
-            {FILLS.map((count) => (
-              <button
-                key={count}
-                className="ghost"
-                aria-label={`Fill to ${count}`}
-                disabled={seated + bubbles.length >= count}
-                onClick={() => {
-                  finishDraft();
-                  const have = seated + bubbles.length + (pending ? 1 : 0);
-                  push(Array.from({ length: Math.max(0, count - have) }, () => ''));
+            <span className="fill-slider">
+              <input
+                type="range"
+                className="fill-range"
+                aria-label="Fill to"
+                min={FILL_MIN}
+                max={FILL_MAX}
+                step={1}
+                value={Math.min(FILL_MAX, Math.max(FILL_MIN, total))}
+                disabled={seated >= FILL_MAX}
+                style={{
+                  ['--have' as string]: fraction(seated),
+                  ['--to' as string]: fraction(Math.max(seated, total)),
                 }}
-              >
-                {count}
-              </button>
-            ))}
-          </span>
+                onChange={(event) => fillTo(Number(event.target.value))}
+              />
+              {FILL_TICKS.map((count) => (
+                <i key={count} style={{ ['--at' as string]: fraction(count) }} />
+              ))}
+            </span>
+            <output className="fill-count" data-new={total > seated || undefined}>
+              {total}
+            </output>
+          </label>
           <span className="spacer" />
           <button
             className={confirming ? 'danger' : 'ghost'}
             disabled={seated === 0}
             onClick={() => {
-              if (confirming) apply(clearTable);
+              if (confirming) apply(clearSeats);
               setConfirming(!confirming);
             }}
             onBlur={() => setConfirming(false)}
           >
-            {confirming ? 'Clear every token and reminder?' : 'Clear'}
+            {confirming
+              ? `Remove ${seated === 1 ? 'the seat' : `all ${seated} seats`} and everything on them?`
+              : 'Clear'}
           </button>
           <button className="primary" disabled={adding === 0} onClick={add}>
             Add{adding > 1 ? ` ${adding} seats` : ''}

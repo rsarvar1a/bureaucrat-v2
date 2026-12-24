@@ -299,18 +299,94 @@ textarea {
 /* Fill to 5, 7, 10 or 12: the words once, then the numbers. */
 .fills {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.6rem;
 }
 
-.fills .muted {
-  margin-right: 0.2rem;
+/*
+ * How many seats the table is filled to. The seats already there are grey and cannot be slid
+ * into; what would be added is the accent; the rest is the bare track.
+ */
+.fill-range {
+  --thumb: 16px;
+  --at-have: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--have, 0));
+  --at-to: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--to, 0));
+  appearance: none;
+  -webkit-appearance: none;
+  width: 11rem;
+  height: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--muted) 0 var(--at-have),
+    var(--gold) var(--at-have) var(--at-to),
+    var(--line) var(--at-to) 100%
+  );
+  cursor: pointer;
 }
 
-.fills button {
-  min-width: 2.2rem;
-  padding-inline: 0.5rem;
-  justify-content: center;
+.fill-range:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.fill-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: var(--plate, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.fill-range::-moz-range-thumb {
+  width: calc(var(--thumb) - 4px);
+  height: calc(var(--thumb) - 4px);
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: var(--plate, #fff);
+}
+
+.fill-range::-moz-range-track {
+  background: transparent;
+}
+
+.fill-slider {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.55rem 0;
+}
+
+.fill-slider i {
+  position: absolute;
+  top: calc(50% + 6px);
+  left: calc(8px + (100% - 16px) * var(--at));
+  width: 1.5px;
+  height: 5px;
+  margin-left: -0.75px;
+  border-radius: 1px;
+  background: var(--muted);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.fill-count {
+  flex: none;
+  width: 1.6rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.fill-count[data-new] {
+  color: var(--gold);
+  font-weight: 600;
 }
 
 .bubbles[data-dragging] {
@@ -413,6 +489,8 @@ kbd {
   border-radius: 4px;
   padding: 0.05rem 0.32rem;
   color: var(--muted);
+  /* The heavier bottom border lifts the letters off the line of the label beside them. */
+  translate: 0 1px;
 }
 
 button.primary kbd {
@@ -497,6 +575,23 @@ button.primary kbd {
   font-weight: 600;
 }
 
+/* A box's tabs stand clear of its first row of tokens. */
+.segmented + .token-box {
+  margin-top: 0.8rem;
+}
+
+.segmented kbd {
+  margin-left: 0.15rem;
+  font-size: 0.62rem;
+  padding: 0 0.26rem;
+}
+
+.segmented button[data-on] kbd {
+  color: var(--on-accent);
+  background: rgb(var(--fg) / 0.12);
+  border-color: rgb(var(--fg) / 0.2);
+}
+
 /* ---- toolbar --------------------------------------------------------- */
 
 .toolbar {
@@ -522,6 +617,21 @@ button.primary kbd {
   background: transparent;
   border-color: transparent;
   padding: 0.32rem 0.55rem;
+}
+
+/* Undo, redo and settings: a picture each, the words and the key in the tooltip. */
+.tool-icon {
+  padding-inline: 0.5rem;
+}
+
+.tool-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .tool[data-on] {
@@ -643,6 +753,20 @@ button.primary kbd {
   flex: 1;
   min-height: 0;
   display: flex;
+}
+
+/* A game's own background covers the paper; the words in the middle get a plate to be read on. */
+.stage[data-backed] {
+  background-size: cover;
+  background-position: center;
+}
+
+.stage[data-backed] .centre {
+  padding: 0.7rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--panel-soft);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .grim {
@@ -1171,6 +1295,88 @@ input.wide {
 
 .panel[data-side='right'] {
   right: 12px;
+}
+
+/* One docked at the bottom of its edge keeps to the lower part of it, under the one at the top. */
+.panel[data-dock='bottom']:not([data-floating]) {
+  top: auto;
+  bottom: 12px;
+  max-height: min(46%, calc(100% - 24px));
+}
+
+.panel-tab[data-dock='bottom'] {
+  top: auto;
+  bottom: 12px;
+}
+
+/* ---- notes ----------------------------------------------------------- */
+
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.notes li {
+  position: relative;
+  display: flex;
+}
+
+.notes textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 1.9rem;
+  padding: 0.3rem 1.5rem 0.3rem 0.55rem;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  line-height: 1.3;
+  font-size: 0.9rem;
+  background: var(--plate);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px var(--shadow);
+}
+
+.notes li[data-draft] textarea {
+  padding-right: 0.55rem;
+  background: none;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.notes button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.2rem;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.notes li:hover button,
+.notes button:focus-visible {
+  opacity: 0.7;
+}
+
+.notes button:hover {
+  opacity: 1;
+}
+
+.notes svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
 }
 
 /* The edge of a panel, to drag it wider or narrower. */
@@ -1783,6 +1989,12 @@ input.wide {
   border-radius: var(--radius);
   background: none;
   color: var(--muted);
+  white-space: normal;
+  text-align: center;
+}
+
+.paste {
+  margin-top: 0.4rem;
 }
 
 .dropzone:hover:not(:disabled),
@@ -1805,6 +2017,27 @@ input.wide {
 
 .current {
   margin-bottom: 0.6rem;
+}
+
+.backdrop-now {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.backdrop-now img {
+  width: 4.5rem;
+  height: 2.8rem;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.backdrop-now .grow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.84rem;
 }
 
 /* ---- games: kept as files are ---------------------------------------- */
@@ -1948,10 +2181,36 @@ input.wide {
   font-weight: 700;
 }
 
-.file-detail {
+/* A folder's games, counted; and under the list, what the one chosen game is. */
+.file-count {
+  display: flex;
   flex: none;
-  font-size: 0.84rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.3rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 0.6rem;
+  background: rgb(var(--fg) / 0.1);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.file-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin: 0.5rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.84rem;
+}
+
+.file-preview strong {
+  color: var(--text);
 }
 
 .file-tag {
@@ -2019,5 +2278,222 @@ input.wide {
 @media (prefers-reduced-motion: reduce) {
   .seat {
     transition: none;
+  }
+}
+
+/* ---- small screens ---------------------------------------------------
+ * A phone, upright or on its side (`store/screen.ts` asks the same question). The toolbar is one
+ * row with a menu, the panels are sheets put up from a dock at the foot, a pane is as wide as the
+ * screen, and what the table comes to is written above and below the ring instead of inside it.
+ */
+
+.toolbar[data-compact] {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.toolbar[data-compact] .tools {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 0.1rem;
+}
+
+.toolbar[data-compact] .tool-icon {
+  min-width: 2.6rem;
+  min-height: 2.6rem;
+  justify-content: center;
+}
+
+.game-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 2.6rem;
+  margin-right: auto;
+}
+
+.game-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0.4rem;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  min-width: 13rem;
+  padding: 0.3rem;
+  background: var(--panel);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px var(--shadow);
+}
+
+.menu button {
+  justify-content: flex-start;
+  padding: 0.7rem 0.8rem;
+  border: 0;
+  background: none;
+  font-size: 1.02rem;
+}
+
+.menu button[data-on] {
+  background: var(--accent-soft);
+}
+
+.dock {
+  flex: none;
+  display: flex;
+  background: var(--bar);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+  position: relative;
+  z-index: 7;
+}
+
+.dock button {
+  flex: 1;
+  justify-content: center;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.dock button[data-on] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 2px 0 var(--gold);
+}
+
+.panel[data-compact] {
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  max-width: none;
+  max-height: 72%;
+  border-width: 1px 0 0;
+  border-radius: 14px 14px 0 0;
+}
+
+.summary {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.6rem;
+  right: 0.6rem;
+  z-index: 1;
+  text-align: center;
+  pointer-events: none;
+}
+
+.summary-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem 0.6rem;
+}
+
+.summary h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--title);
+}
+
+.summary .tally {
+  margin: 0.2rem 0 0;
+  gap: 0.1rem 0.7rem;
+  font-size: 0.86rem;
+}
+
+.summary .setup {
+  margin: 0;
+  gap: 0.25rem;
+}
+
+.summary .setup span {
+  min-width: 1.5rem;
+  padding: 0 0.3rem;
+  font-size: 0.86rem;
+}
+
+.summary-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.5rem;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.summary-foot .night {
+  margin: 0;
+  background: var(--panel-soft);
+  pointer-events: auto;
+}
+
+/* On its side the ring is as tall as the screen, and the room is beside it. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .summary {
+    right: auto;
+    max-width: 24%;
+    text-align: left;
+  }
+
+  .summary-top,
+  .summary .tally {
+    justify-content: flex-start;
+  }
+
+  .summary-foot {
+    right: auto;
+    left: 0.6rem;
+  }
+}
+
+@media (max-width: 720px), (max-height: 520px) {
+  /* A pane lies between the toolbar and the dock, and scrolls inside itself. */
+  .backdrop {
+    padding: 3.4rem 0.5rem 3.5rem;
+  }
+
+  .pane,
+  .pane[data-size='wide'] {
+    width: 100%;
+    max-height: calc(100dvh - 6.9rem);
+  }
+
+  .pane:has(.token-box) {
+    width: fit-content;
+  }
+
+  .pane-body {
+    min-width: 0;
+  }
+
+  .edition {
+    flex: 1 1 100%;
+    padding: 0.55rem;
+  }
+}
+
+/* No keyboard, no keys to be told about. */
+@media (hover: none) {
+  kbd {
+    display: none;
   }
 }

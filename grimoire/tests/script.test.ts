@@ -10,7 +10,7 @@ import {
   lookupFor,
   npcChoices,
   scriptOf,
-  travellerChoices,
+  otherTravellers,
 } from '../src/game/script';
 
 const tb = scriptOf({ kind: 'edition', edition: 'tb' });
@@ -44,14 +44,12 @@ describe('looking a character up', () => {
   test('every official Fabled, Loric and Traveller can be brought in', () => {
     expect(npcChoices(tb).some((c) => c.team === 'fabled')).toBe(true);
     expect(npcChoices(tb).some((c) => c.team === 'loric')).toBe(true);
-    const travellers = travellerChoices(tb);
-    expect(
-      travellers
-        .slice(0, 5)
-        .map((c) => c.id)
-        .sort(),
-    ).toEqual(['beggar', 'bureaucrat', 'gunslinger', 'scapegoat', 'thief']);
-    expect(travellers.length).toBeGreaterThan(5);
+    // Trouble Brewing lists five Travellers of its own; the rest of the official ones are the others.
+    const own = tb.characters.filter((c) => c.team === 'traveler').map((c) => c.id);
+    const others = otherTravellers(tb);
+    expect(own.sort()).toEqual(['beggar', 'bureaucrat', 'gunslinger', 'scapegoat', 'thief']);
+    expect(others.length).toBeGreaterThan(5);
+    expect(others.every((c) => c.team === 'traveler' && !own.includes(c.id))).toBe(true);
   });
 });
 

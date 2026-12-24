@@ -220,6 +220,22 @@ export const Grim = () => {
       onPointerCancel={() => setDrag(null)}
       style={{ ['--token' as string]: `${ring.token}px`, ['--rtoken' as string]: `${reminderSize}px` }}
     >
+      {/* Over a picture, the middle of the ring is blurred (the stylesheet shows it only then). */}
+      {!compact && game.seats.length > 0 && (
+        <div
+          className="ring-blur"
+          style={{
+            left: ring.cx,
+            top: ring.cy,
+            width: Math.max(0, ring.rx - ring.token * 0.5) * 2,
+            height: Math.max(0, ring.ry - ring.token * 0.5) * 2,
+          }}
+        >
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
       {compact && game.seats.length > 0 ? (
         <>
           <div className="summary">

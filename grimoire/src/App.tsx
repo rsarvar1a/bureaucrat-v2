@@ -9,6 +9,7 @@ import { Toolbar } from './grim/Toolbar';
 import { useHotkeys } from './hotkeys/useHotkeys';
 import { Panes } from './panes/Panes';
 import { backgroundAssets } from './game/reduce';
+import { fontHref, themeVars } from './game/theme';
 import { pruneAssets } from './store/assets';
 import { useGame, useGames } from './store/games';
 import { useBackgroundUrl } from './store/hooks';
@@ -19,12 +20,51 @@ import { useSettings } from './store/settings';
 export const App = () => {
   useHotkeys();
   const theme = useSettings((state) => state.theme);
-  // The stylesheet is light as it comes; the root says when it is to be dark.
+  const custom = useSettings((state) => state.custom);
+  // The stylesheet is light as it comes; the root says when it is to be dark, and a theme of the
+  // user's own is its base with its colours laid over as custom properties.
   useEffect(() => {
-    document.documentElement.dataset['theme'] = theme;
-  }, [theme]);
+    const root = document.documentElement;
+    root.dataset['theme'] = theme === 'custom' ? custom.base : theme;
+    const vars = theme === 'custom' ? themeVars(custom) : {};
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+    return () => {
+      for (const name of Object.keys(vars)) root.style.removeProperty(name);
+    };
+  }, [theme, custom]);
+  // A font of the user's is a stylesheet from Google Fonts, asked for only while their theme is on.
+  const display = theme === 'custom' ? custom.fonts.display : undefined;
+  const body = theme === 'custom' ? custom.fonts.body : undefined;
+  useEffect(() => {
+    const links = [...new Set([display, body])]
+      .filter((name) => name !== undefined)
+      .map((name) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = fontHref(name);
+        // A family with no bold is refused when asked for one: ask again for what it has.
+        link.onerror = () => {
+          link.onerror = null;
+          link.href = fontHref(name, true);
+        };
+        document.head.append(link);
+        return link;
+      });
+    return () => links.forEach((link) => link.remove());
+  }, [display, body]);
   const compact = useCompact();
   const background = useBackgroundUrl(useGame().background);
+  // A game's picture lies under the whole page, toolbar and all, so it is the page's and not the stage's.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!background) return;
+    root.dataset['backed'] = '';
+    root.style.setProperty('--image', `url(${JSON.stringify(background)})`);
+    return () => {
+      delete root.dataset['backed'];
+      root.style.removeProperty('--image');
+    };
+  }, [background]);
   // A picture no game uses any more is dropped once, as the app starts: by then nothing can undo its way back to it.
   useEffect(() => {
     void pruneAssets(backgroundAssets(Object.values(useGames.getState().games))).catch(() => {});
@@ -33,11 +73,7 @@ export const App = () => {
     <>
       <TokenDefs />
       <Toolbar />
-      <div
-        className="stage"
-        data-backed={background ? true : undefined}
-        style={background ? { backgroundImage: `url(${JSON.stringify(background)})` } : undefined}
-      >
+      <div className="stage">
         <Grim />
         <TokensPanel />
         <NotesPanel />

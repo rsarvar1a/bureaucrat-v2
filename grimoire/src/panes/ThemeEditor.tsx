@@ -1,0 +1,526 @@
+import { useEffect, useRef, useState } from 'react';
+import { ColorPicker } from '../components/ColorPicker';
+import { Segmented } from '../components/Controls';
+import {
+  customFrom,
+  DEFAULTS,
+  freeName,
+  themeName,
+  ELEMENTS,
+  fontName,
+  isThemeImage,
+  MIN_PANE_OPACITY,
+  PANE_OPACITY,
+  reviveTheme,
+  themeFile,
+  touched,
+  type CustomTheme,
+  type FontKey,
+  type ImageKey,
+  type ThemeKey,
+} from '../game/theme';
+import { useSettings } from '../store/settings';
+
+const GROUPS = [...new Set(ELEMENTS.map((element) => element.group))];
+const IMAGES: { key: ImageKey; label: string }[] = [
+  { key: 'token', label: 'Tokens' },
+  { key: 'reminder', label: 'Reminders' },
+];
+/** Families at Google Fonts that suit each face; any other of its names may be typed. */
+const FONTS: { key: FontKey; label: string; own: string; ideas: string[] }[] = [
+  {
+    key: 'display',
+    label: 'Titles',
+    own: 'Dumbledor',
+    ideas: [
+      'Cinzel',
+      'IM Fell English SC',
+      'Uncial Antiqua',
+      'Pirata One',
+      'MedievalSharp',
+      'Cormorant Garamond',
+      'Playfair Display',
+      'Germania One',
+    ],
+  },
+  {
+    key: 'body',
+    label: 'Text',
+    own: 'Trade Gothic',
+    ideas: [
+      'Inter',
+      'Lato',
+      'Source Sans 3',
+      'Crimson Text',
+      'EB Garamond',
+      'Merriweather',
+      'Roboto Condensed',
+      'Oswald',
+    ],
+  },
+];
+
+/** A disc is small: a picture for one is cropped square and drawn down, so a theme's file stays light. */
+const SIDE = 512;
+const discImage = async (file: Blob): Promise<string | null> => {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const side = Math.min(bitmap.width, bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = Math.min(SIDE, side);
+    canvas
+      .getContext('2d')
+      ?.drawImage(
+        bitmap,
+        (bitmap.width - side) / 2,
+        (bitmap.height - side) / 2,
+        side,
+        side,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+    bitmap.close();
+    const url = canvas.toDataURL('image/webp', 0.85);
+    return isThemeImage(url) ? url : null;
+  } catch {
+    return null;
+  }
+};
+
+const Cross = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+/**
+ * The suggestions drawn each in itself. One stylesheet is asked of Google Fonts for all of them,
+ * cut down to the letters of their names, and its families are renamed on the way in so that a
+ * cut-down face can never stand in for the whole one a theme uses.
+ */
+const PREVIEW = 'Preview ';
+let previews: Promise<void> | null = null;
+const loadPreviews = (): Promise<void> =>
+  (previews ??= (async () => {
+    const names = FONTS.flatMap((font) => font.ideas);
+    const letters = [...new Set(names.join(''))].join('');
+    const query = names.map((name) => `family=${name.replace(/ /g, '+')}`).join('&');
+    const answer = await fetch(`https://fonts.googleapis.com/css2?${query}&text=${encodeURIComponent(letters)}`);
+    if (!answer.ok) throw new Error(String(answer.status));
+    const style = document.createElement('style');
+    style.textContent = (await answer.text()).replace(/font-family:\s*'([^']+)'/g, `font-family: '${PREVIEW}$1'`);
+    document.head.append(style);
+  })().catch(() => {
+    // Out of reach: the names are listed in the page's own type, and the next opening asks again.
+    previews = null;
+  }));
+
+type FontFieldProps = {
+  label: string;
+  /** What the face is while the field is empty. */
+  fallback: string;
+  ideas: string[];
+  value: string;
+  onChange: (name: string | null) => void;
+};
+
+/**
+ * A font by name: taken when one is picked, the field is left or Enter is pressed, so no
+ * half-typed name is fetched. The suggestions open under the field, narrowed by what is typed.
+ */
+const FontField = ({ label, fallback, ideas, value, onChange }: FontFieldProps) => {
+  const [typed, setTyped] = useState(value);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  useEffect(() => setTyped(value), [value]);
+
+  const commit = (text: string) => {
+    const name = fontName(text);
+    if (name !== (value || null)) onChange(name);
+    setTyped(name ?? '');
+    setOpen(false);
+    setActive(-1);
+  };
+  const wanted = typed.trim().toLowerCase();
+  // Untouched, the field shows every suggestion; typed in, those that match.
+  const shown = typed === value ? ideas : ideas.filter((idea) => idea.toLowerCase().includes(wanted));
+
+  return (
+    <label className="theme-row font-field">
+      <span>{label}</span>
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={`fonts-${label}`}
+        aria-autocomplete="list"
+        autoComplete="off"
+        placeholder={`${fallback} (default)`}
+        value={typed}
+        onFocus={() => {
+          setOpen(true);
+          void loadPreviews();
+        }}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          setOpen(true);
+          setActive(-1);
+        }}
+        onBlur={() => commit(typed)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') return commit(active >= 0 && shown[active] ? shown[active] : typed);
+          if (event.key === 'Escape' && open) {
+            event.stopPropagation();
+            return setOpen(false);
+          }
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          event.preventDefault();
+          setOpen(true);
+          const step = event.key === 'ArrowDown' ? 1 : -1;
+          setActive(shown.length ? (active + step + shown.length) % shown.length : -1);
+        }}
+      />
+      {open && shown.length > 0 && (
+        <ul className="font-list" id={`fonts-${label}`} role="listbox" aria-label={`${label} fonts`}>
+          {shown.map((idea, index) => (
+            <li
+              key={idea}
+              role="option"
+              aria-selected={idea === value}
+              data-active={index === active || undefined}
+              style={{ fontFamily: `'${PREVIEW}${idea}', var(--body)` }}
+              // Before the field loses the focus, or it would take what is typed instead.
+              onMouseDown={(event) => {
+                event.preventDefault();
+                commit(idea);
+              }}
+            >
+              {idea}
+            </li>
+          ))}
+        </ul>
+      )}
+    </label>
+  );
+};
+
+/**
+ * The user's own theme, part by part: what it is based on, a colour for each part, a picture for
+ * the tokens and the reminders, the two fonts, and how solid panels and panes are. A part left
+ * alone keeps its base's, so changing the base moves only those. It is applied as it is changed
+ * and kept in the browser under its name, among the others the user has made; any of them goes
+ * out to a file and comes back from one.
+ */
+export const ThemeEditor = () => {
+  const { custom, themes, themeId, set, addTheme, pickTheme, renameTheme, deleteTheme } = useSettings();
+  const name = themes.find((entry) => entry.id === themeId)?.name ?? '';
+  const names = themes.map((entry) => entry.name);
+  const [deleting, setDeleting] = useState(false);
+  // Folded away, the editor is its list of themes and no more: picking one is all most visits want.
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setDeleting(false), [themeId]);
+  const picker = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const change = (patch: Partial<CustomTheme>) => set({ custom: { ...custom, ...patch } });
+  /** One entry of a part set, or with null put back to the base's. */
+  const put = <Part extends 'colors' | 'images' | 'fonts'>(
+    part: Part,
+    key: keyof CustomTheme[Part],
+    value: string | null,
+  ) => {
+    const next = { ...custom[part] } as Record<string, string>;
+    if (value === null) delete next[key as string];
+    else next[key as string] = value;
+    change({ [part]: next });
+  };
+  const paint = (key: ThemeKey, color: string | null) => put('colors', key, color);
+
+  const save = () => {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(themeFile(custom, name), null, 2)], { type: 'application/json' }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    link.download = `${slug || 'grimoire-theme'}.theme.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const load = async (file: File) => {
+    let theme: CustomTheme | null = null;
+    let called: string | null = null;
+    try {
+      const raw: unknown = JSON.parse(await file.text());
+      theme = reviveTheme(raw);
+      called = themeName((raw as { name?: unknown } | null)?.name);
+    } catch {
+      /* said below */
+    }
+    if (!theme) return setError('That is not a saved theme.');
+    setError(null);
+    // A theme from a file is one more among those kept, under its own name or the file's.
+    const fallback = file.name.replace(/(\.theme)?\.json$/i, '');
+    addTheme(freeName(called ?? themeName(fallback) ?? 'Loaded theme', names), theme);
+  };
+
+  const picture = async (key: ImageKey, file: File) => {
+    const image = await discImage(file);
+    if (!image) return setError('That picture could not be read.');
+    setError(null);
+    put('images', key, image);
+  };
+
+  const opacity = custom.paneOpacity ?? PANE_OPACITY[custom.base];
+
+  return (
+    <section className="theme-editor" aria-label="Custom theme">
+      <div className="row theme-pick">
+        <select aria-label="Theme" value={themeId} onChange={(event) => pickTheme(event.target.value)}>
+          {themes.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.name}
+            </option>
+          ))}
+        </select>
+        {editing && (
+          <input
+            type="text"
+            aria-label="Theme name"
+            placeholder="Name"
+            maxLength={40}
+            value={name}
+            onChange={(event) => renameTheme(event.target.value)}
+            onBlur={() => renameTheme(themeName(name) ?? 'Untitled')}
+          />
+        )}
+        <span className="spacer" />
+        <button
+          className="ghost icon-button"
+          aria-label="New theme"
+          title="New theme"
+          onClick={() => {
+            addTheme(freeName('New theme', names), customFrom(custom.base));
+            setEditing(true);
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        <button
+          className="ghost icon-button"
+          aria-label="Duplicate this theme"
+          title="Duplicate this theme"
+          onClick={() => addTheme(freeName(`${name} copy`, names), custom)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+          </svg>
+        </button>
+        <button
+          className={`icon-button ${deleting ? 'danger' : 'ghost'}`}
+          disabled={themes.length < 2}
+          aria-label={deleting ? 'Delete this theme?' : 'Delete this theme'}
+          title={
+            themes.length < 2 ? 'The only theme there is' : deleting ? 'Press again to delete it' : 'Delete this theme'
+          }
+          onClick={() => {
+            if (deleting) deleteTheme();
+            setDeleting(!deleting);
+          }}
+          onBlur={() => setDeleting(false)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+          </svg>
+        </button>
+        <button
+          className="ghost icon-button"
+          aria-label="Edit this theme"
+          aria-pressed={editing}
+          data-on={editing || undefined}
+          title={editing ? 'Fold the editor away' : 'Edit this theme'}
+          onClick={() => setEditing(!editing)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5 4 20z" />
+            <path d="M14.5 6l3 3" />
+          </svg>
+        </button>
+        <span className="divider" />
+        <button
+          className="ghost icon-button"
+          aria-label="Load a theme from a JSON file"
+          title="Load a theme from a JSON file"
+          onClick={() => picker.current?.click()}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+          </svg>
+        </button>
+        <button
+          className="ghost icon-button"
+          aria-label="Save this theme to a JSON file"
+          title="Save this theme to a JSON file"
+          onClick={save}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
+            <path d="M8 4v5h7V4M8 20v-6h8v6" />
+          </svg>
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          hidden
+          accept=".json,application/json"
+          aria-label="Theme file"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void load(file);
+          }}
+        />
+      </div>
+      {editing && (
+        <>
+          <div className="row">
+            <span className="muted">Based on</span>
+            <Segmented
+              label="Based on"
+              value={custom.base}
+              onChange={(base) => change({ base })}
+              options={[
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+              ]}
+            />
+            <button
+              className="ghost icon-button"
+              disabled={!touched(custom)}
+              aria-label="Reset the theme"
+              title="Put everything back to the base's"
+              onClick={() => set({ custom: customFrom(custom.base) })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12a8 8 0 1 0 2.6-5.9" />
+                <path d="M4 4v4.5h4.5" />
+              </svg>
+            </button>
+          </div>
+
+          {GROUPS.map((group) => (
+            <div key={group} className="theme-group">
+              <h4>{group}</h4>
+              <div className="swatches">
+                {ELEMENTS.filter((element) => element.group === group).map(({ key, label }) => (
+                  <span key={key} className="swatch" data-set={custom.colors[key] ? true : undefined}>
+                    <ColorPicker
+                      label={label}
+                      value={custom.colors[key] ?? DEFAULTS[custom.base][key]}
+                      onChange={(color) => paint(key, color)}
+                    />
+                    <span>{label}</span>
+                    {custom.colors[key] && (
+                      <button
+                        className="ghost"
+                        aria-label={`Reset ${label}`}
+                        title="Back to the base's"
+                        onClick={() => paint(key, null)}
+                      >
+                        <Cross />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          <div className="theme-group">
+            <h4>Pictures</h4>
+            <div className="theme-rows">
+              {IMAGES.map(({ key, label }) => (
+                <div key={key} className="theme-row">
+                  <span>{label}</span>
+                  {custom.images[key] && (
+                    <span className="theme-thumb" style={{ ['--thumb' as string]: `url("${custom.images[key]}")` }} />
+                  )}
+                  <label className="button ghost">
+                    {custom.images[key] ? 'Change' : 'Choose a picture'}
+                    <input
+                      type="file"
+                      hidden
+                      accept="image/*"
+                      aria-label={`${label} picture`}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = '';
+                        if (file) void picture(key, file);
+                      }}
+                    />
+                  </label>
+                  {custom.images[key] && (
+                    <button
+                      className="ghost icon-button"
+                      aria-label={`Remove the ${label.toLowerCase()} picture`}
+                      title="Remove"
+                      onClick={() => put('images', key, null)}
+                    >
+                      <Cross />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="theme-group">
+            <h4>Fonts</h4>
+            <div className="theme-rows">
+              {FONTS.map(({ key, label, own, ideas }) => (
+                <FontField
+                  key={key}
+                  label={label}
+                  fallback={own}
+                  ideas={ideas}
+                  value={custom.fonts[key] ?? ''}
+                  onChange={(name) => put('fonts', key, name)}
+                />
+              ))}
+            </div>
+            <p className="muted small">Any family at Google Fonts, by name; it is fetched from there.</p>
+          </div>
+
+          <label className="slider">
+            <span>Panel and pane opacity</span>
+            <input
+              type="range"
+              min={MIN_PANE_OPACITY}
+              max={1}
+              step={0.01}
+              value={opacity}
+              onChange={(event) => change({ paneOpacity: Number(event.target.value) })}
+              onDoubleClick={() => change({ paneOpacity: null })}
+            />
+            <span className="muted">{Math.round(opacity * 100)}%</span>
+          </label>
+        </>
+      )}
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+};

@@ -203,19 +203,26 @@ export const ScriptPanel = () => {
   };
 
   return (
-    <FloatingPanel id="right" side="right" title={script.name ?? 'Custom script'} label="Script">
-      <div className="panel-tabs">
-        <Segmented
-          label="Script sheet"
-          value={tab}
-          onChange={choose}
-          options={[
-            { value: 'characters', label: tabLabel('Characters', keys.characters) },
-            { value: 'first', label: tabLabel('First night', keys.first) },
-            { value: 'other', label: tabLabel('Other nights', keys.other) },
-          ]}
-        />
-      </div>
+    <FloatingPanel
+      id="right"
+      side="right"
+      title={script.name ?? 'Custom script'}
+      label="Script"
+      bar={
+        <div className="panel-tabs">
+          <Segmented
+            label="Script sheet"
+            value={tab}
+            onChange={choose}
+            options={[
+              { value: 'characters', label: tabLabel('Characters', keys.characters) },
+              { value: 'first', label: tabLabel('First night', keys.first) },
+              { value: 'other', label: tabLabel('Other nights', keys.other) },
+            ]}
+          />
+        </div>
+      }
+    >
       {tab === 'characters' ? <Characters /> : <NightSheet night={tab} />}
     </FloatingPanel>
   );

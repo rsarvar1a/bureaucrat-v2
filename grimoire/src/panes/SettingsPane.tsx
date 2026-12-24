@@ -6,7 +6,9 @@ import { Modal } from '../components/Modal';
 import { ACTIONS, type ActionId } from '../hotkeys/actions';
 import { bindingOf, conflicts, formatBinding } from '../hotkeys/bindings';
 import { isMac, useBindings } from '../store/hooks';
+import { customFrom, touched } from '../game/theme';
 import { useSettings } from '../store/settings';
+import { ThemeEditor } from './ThemeEditor';
 import { useUi } from '../store/ui';
 
 const GROUPS = [...new Set(ACTIONS.map((action) => action.group))];
@@ -56,7 +58,7 @@ const Slider = ({ label, setting, min, max, initial = 1, format = percent }: Sli
 export const SettingsPane = () => {
   // Keys are for a keyboard: a touch screen is not shown a table of them.
   const touch = useTouch();
-  const { bindings: overrides, bind, resetBinding, resetBindings, theme, nightBadges, set } = useSettings();
+  const { bindings: overrides, bind, resetBinding, resetBindings, theme, custom, nightBadges, set } = useSettings();
   const setCapturing = useUi((state) => state.setCapturing);
   const bindings = useBindings();
   const clashes = useMemo(() => conflicts(bindings), [bindings]);
@@ -104,13 +106,22 @@ export const SettingsPane = () => {
         <Segmented
           label="Theme"
           value={theme}
-          onChange={(next) => set({ theme: next })}
+          // A theme of one's own starts from whichever was on, until it has been touched.
+          onChange={(next) =>
+            set(
+              next === 'custom' && theme !== 'custom' && !touched(custom)
+                ? { theme: next, custom: customFrom(theme) }
+                : { theme: next },
+            )
+          }
           options={[
             { value: 'light', label: 'Light' },
             { value: 'dark', label: 'Dark' },
+            { value: 'custom', label: 'Custom' },
           ]}
         />
       </Field>
+      {theme === 'custom' && <ThemeEditor />}
       <Field label="Tokens">
         <Slider label="Size" setting="tokenScale" min={0.6} max={1.4} />
         <Slider label="Spacing" setting="tokenSpacing" min={0.5} max={1} />

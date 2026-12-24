@@ -40,16 +40,23 @@
   --glow: #f8f2e2;
   /* A grain so faint it is felt more than seen. */
   --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.26 0 0 0 0 0.1 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E");
-  --panel: rgba(248, 242, 228, 0.93);
-  --panel-soft: rgba(246, 239, 223, 0.9);
+  /* Panels, panes and the toolbar are a colour and how solid it is, so a theme can set either. */
+  --panel-rgb: 248 242 228;
+  --soft-rgb: 246 239 223;
+  --pane-alpha: 0.93;
+  --bar-rgb: 233 223 199;
+  --bar-alpha: 0.88;
+  --panel: rgb(var(--panel-rgb) / var(--pane-alpha));
+  --panel-soft: rgb(var(--soft-rgb) / calc(var(--pane-alpha) * 0.97));
   --panel-solid: rgba(246, 239, 223, 0.98);
-  --bar: rgba(233, 223, 199, 0.88);
+  --bar: rgb(var(--bar-rgb) / var(--bar-alpha));
   --backdrop: rgba(70, 52, 22, 0.26);
   --tip: #fffaf0;
   --line: rgba(70, 48, 14, 0.22);
   --fg: 60 40 12;
   --field: rgba(255, 255, 255, 0.6);
-  --well: rgba(255, 255, 255, 0.4);
+  /* A box within a pane: a little more of a surface, in proportion to how solid the pane is. */
+  --well: rgb(255 255 255 / calc(0.43 * var(--pane-alpha)));
   --kbd: rgba(70, 48, 14, 0.07);
   --shadow: rgba(60, 40, 10, 0.32);
   --text: #231a10;
@@ -81,6 +88,9 @@
   --add-bg: rgba(255, 250, 238, 0.92);
   --parchment: #efe3c4;
   --ink: #2a2015;
+  /* A token's face and a reminder's; a theme may recolour either or lay a picture over it. */
+  --token-face: radial-gradient(circle at 34% 28%, #fbf3dc 0%, var(--parchment) 45%, #c9b386 100%);
+  --reminder-face: radial-gradient(circle at 34% 28%, #6a5596 0%, #3d2f63 55%, #251b40 100%);
   --token: 96px;
   --radius: 10px;
   --display: Dumbledor, 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
@@ -96,16 +106,18 @@
   --bg: #14101c;
   --glow: #2a2040;
   --texture: none;
-  --panel: rgba(30, 24, 44, 0.88);
-  --panel-soft: rgba(24, 19, 36, 0.82);
+  --panel-rgb: 30 24 44;
+  --soft-rgb: 24 19 36;
+  --pane-alpha: 0.88;
+  --bar-rgb: 12 9 18;
+  --bar-alpha: 0.72;
   --panel-solid: rgba(24, 19, 36, 0.96);
-  --bar: rgba(12, 9, 18, 0.72);
   --backdrop: rgba(8, 6, 12, 0.42);
   --tip: #0d0a16;
   --line: rgba(255, 255, 255, 0.12);
   --fg: 255 255 255;
   --field: rgba(0, 0, 0, 0.3);
-  --well: rgba(0, 0, 0, 0.2);
+  --well: rgb(0 0 0 / calc(0.23 * var(--pane-alpha)));
   --kbd: rgba(0, 0, 0, 0.35);
   --shadow: rgba(0, 0, 0, 0.55);
   --text: #ece6f5;
@@ -657,7 +669,9 @@ button.primary kbd {
   width: var(--token);
   height: var(--token);
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #fbf3dc 0%, var(--parchment) 45%, #c9b386 100%);
+  background:
+    var(--token-image, none) center / cover no-repeat,
+    var(--token-face);
   border: max(2px, calc(var(--token) * 0.028)) solid #54432a;
   box-shadow:
     0 calc(var(--token) * 0.04) calc(var(--token) * 0.1) var(--shadow),
@@ -755,18 +769,88 @@ button.primary kbd {
   display: flex;
 }
 
-/* A game's own background covers the paper; the words in the middle get a plate to be read on. */
-.stage[data-backed] {
-  background-size: cover;
-  background-position: center;
+/*
+ * A game's own background covers the paper, under the whole page. Over it the toolbar and the
+ * dock are a veil of the panels' colour and not bars of their own; and what is written on the
+ * table has no plate: the picture behind it is blurred, most where the words are and fading
+ * away to nothing around them.
+ */
+:root[data-backed] body {
+  background:
+    var(--image) center / cover no-repeat,
+    var(--bg);
 }
 
-.stage[data-backed] .centre {
-  padding: 0.7rem 1.1rem;
-  border-radius: var(--radius);
-  background: var(--panel-soft);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+:root[data-backed] .toolbar,
+:root[data-backed] .dock {
+  background: rgb(var(--panel-rgb) / 0.42);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  border-color: rgb(var(--fg) / 0.12);
+}
+
+/*
+ * Inside the ring the picture is blurred and nothing more: no tint. Three layers, each blurring
+ * harder and reaching less far, so it is strongest in the middle and eases away to nothing
+ * before it meets the tokens.
+ */
+.ring-blur {
+  display: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+:root[data-backed] .ring-blur {
+  display: block;
+}
+
+.ring-blur i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+  mask-image: radial-gradient(ellipse closest-side, #000 var(--full), transparent var(--none));
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 var(--full), transparent var(--none));
+}
+
+.ring-blur i:nth-child(1) {
+  --blur: 4px;
+  --full: 50%;
+  --none: 100%;
+}
+
+.ring-blur i:nth-child(2) {
+  --blur: 12px;
+  --full: 28%;
+  --none: 82%;
+}
+
+.ring-blur i:nth-child(3) {
+  --blur: 26px;
+  --full: 8%;
+  --none: 62%;
+}
+
+:root[data-backed] .centre .tally,
+:root[data-backed] .summary .tally,
+:root[data-backed] .centre .byline {
+  color: var(--text);
+}
+
+/* A small screen writes the summary above the ring: the same blur lies under it there. */
+:root[data-backed] .summary::before {
+  content: '';
+  position: absolute;
+  inset: -40% -10% -70%;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  mask-image: radial-gradient(ellipse closest-side, #000 25%, rgb(0 0 0 / 0.5) 60%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 25%, rgb(0 0 0 / 0.5) 60%, transparent 100%);
 }
 
 .grim {
@@ -1044,14 +1128,18 @@ button.primary kbd {
   width: var(--rtoken-size);
   height: var(--rtoken-size);
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #6a5596 0%, #3d2f63 55%, #251b40 100%);
+  background:
+    var(--reminder-image, none) center / cover no-repeat,
+    var(--reminder-face);
   border: max(1px, calc(var(--rtoken-size) * 0.035)) solid #9c88c9;
   box-shadow: 0 calc(var(--rtoken-size) * 0.05) calc(var(--rtoken-size) * 0.14) var(--shadow);
   flex: none;
 }
 
 .rtoken[data-custom] {
-  background: radial-gradient(circle at 34% 28%, #4f6a78 0%, #2c4350 55%, #1a2a33 100%);
+  background:
+    var(--reminder-image, none) center / cover no-repeat,
+    radial-gradient(circle at 34% 28%, #4f6a78 0%, #2c4350 55%, #1a2a33 100%);
   border-color: #8fb3c4;
 }
 
@@ -1066,7 +1154,7 @@ button.primary kbd {
 }
 
 .rtoken .token-name text {
-  fill: #fff;
+  fill: var(--reminder-ink, #fff);
   font-family: var(--body);
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -1093,7 +1181,7 @@ button.primary kbd {
   text-align: center;
   line-height: 1.08;
   font-weight: 700;
-  color: #fff;
+  color: var(--reminder-ink, #fff);
   overflow: hidden;
   overflow-wrap: anywhere;
 }
@@ -1481,13 +1569,10 @@ input.wide {
   gap: 0.4rem;
 }
 
+/* Above the body, not in it: the sheet scrolls beneath the tabs' edge and never behind them. */
 .panel-tabs {
-  position: sticky;
-  top: -0.5rem;
-  z-index: 1;
-  margin: -0.5rem -0.7rem 0.4rem;
-  padding: 0.5rem 0.7rem;
-  background: var(--panel-solid);
+  flex: none;
+  padding: 0.5rem 0.7rem 0.1rem;
 }
 
 .panel-tabs .segmented,
@@ -2279,6 +2364,308 @@ input.wide {
   .seat {
     transition: none;
   }
+}
+
+/* ---- a theme of one's own ---------------------------------------------- */
+
+.theme-editor {
+  margin: 0.2rem 0 0.9rem;
+  padding: 0.6rem 0.8rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+
+/* The list of themes, drawn as the other fields are and not as the browser would. */
+.theme-pick select {
+  flex: 0 1 13rem;
+  min-width: 7rem;
+  appearance: none;
+  padding: 0.45rem 1.9rem 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      right 0.55rem center / 0.9rem no-repeat,
+    var(--field);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.theme-pick select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.theme-pick option {
+  background: var(--tip);
+  color: var(--text);
+  font-weight: 400;
+}
+
+.theme-pick input {
+  flex: 0 1 13rem;
+  min-width: 6rem;
+}
+
+.theme-editor .row:first-child {
+  margin-top: 0;
+}
+
+.theme-group h4 {
+  margin: 0.6rem 0 0.3rem;
+  font: 700 0.72rem var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: 0.3rem 0.8rem;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+
+/* A colour as it is, to press: its picker opens from it. */
+.color-swatch {
+  flex: none;
+  width: 2.1rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px var(--tip);
+  cursor: pointer;
+}
+
+.color-swatch:hover,
+.color-swatch[data-open] {
+  border-color: var(--gold);
+}
+
+.color-picker {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  background: var(--tip);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px var(--shadow);
+}
+
+/* Saturation across, value down, over the hue it is set to. */
+.color-field {
+  position: relative;
+  height: 9.5rem;
+  border-radius: 6px;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(var(--hue) 100% 50%));
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.color-hue {
+  position: relative;
+  height: 0.8rem;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.color-field span,
+.color-hue span {
+  position: absolute;
+  width: 0.95rem;
+  height: 0.95rem;
+  translate: -50% -50%;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
+.color-hue span {
+  top: 50%;
+}
+
+.color-field:focus-visible,
+.color-hue:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.color-hex {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.color-hex input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.color-hex input[data-invalid] {
+  border-color: var(--danger);
+}
+
+/* A part that has been changed says so; one left alone is its base's. */
+.swatch[data-set] > span {
+  font-weight: 700;
+}
+
+.swatch button.ghost {
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+}
+
+.swatch svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.theme-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.4rem 0.8rem;
+}
+
+.theme-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.2rem;
+}
+
+.theme-row > span:first-child {
+  flex: none;
+  width: 5.2rem;
+}
+
+.theme-row input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The suggested fonts, under their field, each written in itself. */
+.font-field {
+  position: relative;
+}
+
+/* Upward: the fonts are near the foot of the pane, which would cut a list that fell below it. */
+.font-list {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 5.7rem;
+  right: 0;
+  z-index: 5;
+  max-height: 15rem;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--tip);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px var(--shadow);
+}
+
+.font-list li {
+  padding: 0.3rem 0.55rem;
+  border-radius: 5px;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.font-list li:hover,
+.font-list li[data-active] {
+  background: var(--accent-soft);
+}
+
+.font-list li[aria-selected='true'] {
+  color: var(--gold);
+}
+
+/* The picture as it will lie on the disc. */
+.theme-thumb {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--thumb) center / cover no-repeat;
+}
+
+.icon-button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  justify-content: center;
+}
+
+/* A toggle that is on, as the pencil is while the editor is open. */
+.icon-button[data-on] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--gold);
+}
+
+.theme-editor .theme-pick:only-child {
+  margin-bottom: 0;
+}
+
+/* Asked twice: the second press is the one that deletes. */
+.icon-button.danger {
+  color: var(--danger);
+  background: rgb(from var(--danger) r g b / 0.16);
+}
+
+/* Between the buttons that work on the list and the two that work on files. */
+.theme-pick .divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 0.25rem 0.15rem;
+  background: var(--line);
+}
+
+.icon-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-editor .slider {
+  margin-top: 0.7rem;
 }
 
 /* ---- small screens ---------------------------------------------------

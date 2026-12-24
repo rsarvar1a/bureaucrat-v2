@@ -10,7 +10,17 @@ export const withdrawn = (game: string) => `Your signup for **${game}** has been
 /** `/signups withdraw` by a member not yet seated. */
 export const left = (game: string, role: string) => `You have left **${game}**; you were a ${role}.`;
 
-/** The clocktower.live upload: what it took from the grimoire. */
+/**
+ * The town square's download: the game as a state the grimoire loads. `packed` is the state when it
+ * is short enough to read off the message; the file carries it either way.
+ */
+export const grimoireDownload = (packed: string | null, whole: boolean) =>
+  [
+    `${whole ? 'The whole grimoire, roles and all' : 'The town square'}: at <https://bureaucrat.app> press **State**, then paste this or drop the file.`,
+    ...(packed ? ['```', packed, '```'] : []),
+  ].join('\n');
+
+/** The grimoire upload: what it took from the grimoire. */
 export const liveApplied = (n: number) =>
   n === 0
     ? 'No seat was matched to a player, so nothing changed.'

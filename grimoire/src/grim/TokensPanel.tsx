@@ -14,7 +14,7 @@ export const TokensPanel = () => {
   if (!game.grimShown) return null;
 
   return (
-    <FloatingPanel side="left" title="Bluffs & Fabled" label="Bluffs">
+    <FloatingPanel id="left" side="left" title="Bluffs & Fabled" label="Bluffs">
       <h5>Demon bluffs</h5>
       <div className="panel-tokens">
         {game.bluffs.map((bluff, index) => {

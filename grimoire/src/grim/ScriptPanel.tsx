@@ -2,14 +2,14 @@ import { Fragment, useMemo } from 'react';
 import { describe, TEAM_LABEL, type Character } from '@clocktower/characters';
 import { jinxesFor, jinxesOwnedBy } from '@clocktower/jinxes';
 import { Ability } from '../components/Ability';
-import { Segmented } from '../components/Controls';
+import { Kbd, Segmented } from '../components/Controls';
 import { Icon } from '../components/Icon';
 import { heldIds, nightSheet } from '../game/night';
 import { seatLabel, setNight } from '../game/reduce';
 import { alignmentOf, groupByTeam, iconsOf } from '../game/script';
 import type { Night } from '../game/types';
 import { apply } from '../store/games';
-import { useTable } from '../store/hooks';
+import { useKey, useTable } from '../store/hooks';
 import { useSettings } from '../store/settings';
 import { FloatingPanel } from './FloatingPanel';
 
@@ -178,6 +178,13 @@ const NightSheet = ({ night }: { night: Night }) => {
 
 type Tab = 'characters' | Night;
 
+/** A tab's name with the key that opens it. */
+const tabLabel = (name: string, key: string) => (
+  <>
+    {name} <Kbd>{key}</Kbd>
+  </>
+);
+
 /**
  * The right panel: the loaded script as three tabs. The two night tabs are one setting and the
  * game's own `night`, so the tab that is open is always the night the tokens are numbered for.
@@ -188,22 +195,24 @@ export const ScriptPanel = () => {
   const set = useSettings((state) => state.set);
   const tab: Tab = scriptTab === 'characters' ? 'characters' : game.night;
 
+  const keys = { characters: useKey('sheet.characters'), first: useKey('sheet.first'), other: useKey('sheet.other') };
+
   const choose = (next: Tab) => {
     set({ scriptTab: next === 'characters' ? 'characters' : 'night' });
     if (next !== 'characters') apply((g) => setNight(g, next), false);
   };
 
   return (
-    <FloatingPanel side="right" title={script.name ?? 'Custom script'} label="Script">
+    <FloatingPanel id="right" side="right" title={script.name ?? 'Custom script'} label="Script">
       <div className="panel-tabs">
         <Segmented
           label="Script sheet"
           value={tab}
           onChange={choose}
           options={[
-            { value: 'characters', label: 'Characters' },
-            { value: 'first', label: 'First night' },
-            { value: 'other', label: 'Other nights' },
+            { value: 'characters', label: tabLabel('Characters', keys.characters) },
+            { value: 'first', label: tabLabel('First night', keys.first) },
+            { value: 'other', label: tabLabel('Other nights', keys.other) },
           ]}
         />
       </div>

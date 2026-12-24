@@ -3,6 +3,7 @@ import { nextAlignment } from '@clocktower/alignment';
 import { describe, type Character } from '@clocktower/characters';
 import type { TeamGroup } from '../game/script';
 import type { Alignment } from '../game/types';
+import { COMPACT } from '../store/screen';
 import { useAbilityTip } from './Ability';
 import { Token } from './Token';
 
@@ -63,7 +64,9 @@ const subscribe = (notify: () => void) => {
 const useRoom = (reserve: number): { width: number; height: number } => {
   const key = useSyncExternalStore(subscribe, () => `${window.innerWidth}x${window.innerHeight}`);
   const [w = 0, h = 0] = key.split('x').map(Number);
-  return { width: Math.min(928, w - 24) - 34, height: h - 74 - 34 - reserve };
+  // A small screen has a dock at its foot as well, which a pane keeps clear of.
+  const dock = window.matchMedia(COMPACT).matches ? 44 : 0;
+  return { width: Math.min(928, w - 24) - 34, height: h - 74 - 34 - dock - reserve };
 };
 
 type Props = {

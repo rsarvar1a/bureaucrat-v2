@@ -20,6 +20,15 @@ export type Seat = {
   reminders: Reminder[];
 };
 
+/**
+ * What is drawn behind the ring: a picture at an address, fetched as it is shown, or one kept in
+ * this browser (`store/assets.ts`), named by its id. The picture itself is never in the game.
+ */
+export type Background = { kind: 'url'; url: string } | { kind: 'asset'; id: string };
+
+/** A line the Storyteller keeps beside the game. */
+export type Note = { id: string; text: string };
+
 export const EDITIONS = ['tb', 'bmr', 'snv'] as const;
 export type EditionId = (typeof EDITIONS)[number];
 
@@ -32,7 +41,7 @@ export type Bluffs = [string | null, string | null, string | null];
 
 /**
  * Everything a Storyteller keeps for one game. `npcs` are the Fabled and Loric in play, `bag`
- * the characters picked in the selection pane and how many of each.
+ * the characters picked in the selection pane and how many of each, `notes` the Storyteller's own.
  */
 export type Game = {
   id: string;
@@ -44,6 +53,8 @@ export type Game = {
   npcs: string[];
   bluffs: Bluffs;
   bag: Record<string, number>;
+  notes: Note[];
+  background: Background | null;
   night: Night;
   grimShown: boolean;
 };

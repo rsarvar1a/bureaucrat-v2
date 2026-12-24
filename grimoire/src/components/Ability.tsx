@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { isTouch } from '../store/screen';
 import { createPortal } from 'react-dom';
 import { describe, type Character } from '@clocktower/characters';
 import { alignmentOf, iconsOf } from '../game/script';
@@ -81,7 +82,8 @@ export const useAbilityTip = (
     timer.current = window.setTimeout(() => setTip(null), TIP_OUT);
   };
   const over = (character: Character | null): Handlers | undefined => {
-    if (!character) return undefined;
+    // A finger has nothing to rest on a token with: a tap would leave the card up over whatever it opened.
+    if (!character || isTouch()) return undefined;
     const show = ({ currentTarget }: { currentTarget: HTMLElement }) => {
       clearTimeout(timer.current);
       const reveal = () => {

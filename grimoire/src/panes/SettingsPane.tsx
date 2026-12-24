@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTouch } from '../store/screen';
 import { Field, Segmented } from '../components/Controls';
 import { REMINDER_GAP } from '../game/layout';
 import { Modal } from '../components/Modal';
@@ -53,6 +54,8 @@ const Slider = ({ label, setting, min, max, initial = 1, format = percent }: Sli
 };
 
 export const SettingsPane = () => {
+  // Keys are for a keyboard: a touch screen is not shown a table of them.
+  const touch = useTouch();
   const { bindings: overrides, bind, resetBinding, resetBindings, theme, nightBadges, set } = useSettings();
   const setCapturing = useUi((state) => state.setCapturing);
   const bindings = useBindings();
@@ -127,51 +130,55 @@ export const SettingsPane = () => {
         </label>
       </Field>
 
-      <div className="row">
-        <h3 className="grow">Hotkeys</h3>
-        <button className="ghost" disabled={Object.keys(overrides).length === 0} onClick={resetBindings}>
-          Reset all
-        </button>
-      </div>
-      {GROUPS.map((group) => (
-        <section key={group}>
-          <h4>{group}</h4>
-          <table className="keys">
-            <tbody>
-              {ACTIONS.filter((action) => action.group === group).map((action) => {
-                const clash = clashes[action.id];
-                return (
-                  <tr key={action.id}>
-                    <td>{action.label}</td>
-                    <td>
-                      <button
-                        className="key"
-                        data-on={capturing === action.id || undefined}
-                        data-clash={!!clash || undefined}
-                        onClick={() => setCapture(capturing === action.id ? null : action.id)}
-                      >
-                        {capturing === action.id ? 'Press a key…' : formatBinding(bindings[action.id], isMac)}
-                      </button>
-                    </td>
-                    <td className="small">
-                      {clash && <span className="error">Also {clash.map((id) => LABEL[id]).join(', ')}</span>}
-                    </td>
-                    <td>
-                      <button
-                        className="ghost"
-                        disabled={!(action.id in overrides)}
-                        onClick={() => resetBinding(action.id)}
-                      >
-                        Reset
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
-      ))}
+      {!touch && (
+        <>
+          <div className="row">
+            <h3 className="grow">Hotkeys</h3>
+            <button className="ghost" disabled={Object.keys(overrides).length === 0} onClick={resetBindings}>
+              Reset all
+            </button>
+          </div>
+          {GROUPS.map((group) => (
+            <section key={group}>
+              <h4>{group}</h4>
+              <table className="keys">
+                <tbody>
+                  {ACTIONS.filter((action) => action.group === group).map((action) => {
+                    const clash = clashes[action.id];
+                    return (
+                      <tr key={action.id}>
+                        <td>{action.label}</td>
+                        <td>
+                          <button
+                            className="key"
+                            data-on={capturing === action.id || undefined}
+                            data-clash={!!clash || undefined}
+                            onClick={() => setCapture(capturing === action.id ? null : action.id)}
+                          >
+                            {capturing === action.id ? 'Press a key…' : formatBinding(bindings[action.id], isMac)}
+                          </button>
+                        </td>
+                        <td className="small">
+                          {clash && <span className="error">Also {clash.map((id) => LABEL[id]).join(', ')}</span>}
+                        </td>
+                        <td>
+                          <button
+                            className="ghost"
+                            disabled={!(action.id in overrides)}
+                            onClick={() => resetBinding(action.id)}
+                          >
+                            Reset
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+          ))}
+        </>
+      )}
     </Modal>
   );
 };

@@ -2,7 +2,7 @@ import { MAX_PLAYERS, setupCounts } from '@clocktower/setup';
 import type { ParsedScript } from '@clocktower/parse';
 import { newId } from './ids';
 import { CORE_TEAMS, isCore, type Lookup } from './script';
-import type { Alignment, Bluffs, Game, Night, Reminder, ScriptChoice, Seat } from './types';
+import type { Alignment, Bluffs, Game, Night, Reminder, ScriptChoice, Seat, Note, Background } from './types';
 
 /**
  * Every change to a game is one of these: a function from a game to the next one, touching
@@ -31,6 +31,8 @@ export const newGame = (name: string, now = Date.now()): Game => ({
   npcs: [],
   bluffs: [null, null, null],
   bag: {},
+  notes: [],
+  background: null,
   night: 'first',
   grimShown: true,
 });
@@ -142,13 +144,13 @@ export const moveReminder = (game: Game, fromSeat: string, reminderId: string, t
   });
 };
 
-/** A new script empties the bag and the bluffs, which were chosen from the old one; the seats keep their tokens. */
-export const setScript = (game: Game, script: ScriptChoice): Game => ({
-  ...game,
-  script,
-  bag: {},
-  bluffs: [null, null, null],
-});
+/**
+ * A different script clears the grimoire: the tokens, reminders, bluffs and bag were all chosen
+ * from the old one and may not be on the new one at all. The seats stay, as do the notes. The
+ * same script chosen again changes nothing.
+ */
+export const setScript = (game: Game, script: ScriptChoice): Game =>
+  JSON.stringify(script) === JSON.stringify(game.script) ? game : { ...clearTable(game), script };
 
 export const toggleNpc = (game: Game, id: string): Game => ({
   ...game,
@@ -172,6 +174,55 @@ export const toggleBluff = (game: Game, character: string, opened: number): Game
   const free = game.bluffs[opened] === null ? opened : game.bluffs.indexOf(null);
   return setBluff(game, free >= 0 ? free : opened, character);
 };
+
+/**
+ * The table taken down: every seat gone, and with them all that `clearTable` takes. The script, the
+ * Fabled, the notes and the background stay, since they are the evening's and not the table's.
+ */
+export const clearSeats = (game: Game): Game => ({ ...clearTable(game), seats: [] });
+
+export const setBackground = (game: Game, background: Background | null): Game => ({ ...game, background });
+
+/** A background read back from anywhere: an http(s) address or the id of a kept picture, else none. */
+export const reviveBackground = (raw: unknown): Background | null => {
+  const record = raw as { kind?: unknown; url?: unknown; id?: unknown } | null | undefined;
+  if (record?.kind === 'url' && typeof record.url === 'string' && /^https?:\/\//i.test(record.url))
+    return { kind: 'url', url: record.url };
+  if (record?.kind === 'asset' && typeof record.id === 'string' && record.id) return { kind: 'asset', id: record.id };
+  return null;
+};
+
+/** The kept pictures some games use, each once. */
+export const backgroundAssets = (games: Iterable<Game>): string[] => [
+  ...new Set([...games].flatMap((game) => (game.background?.kind === 'asset' ? [game.background.id] : []))),
+];
+
+/** Whether text is the address of a picture, by how it ends. */
+export const isImageUrl = (text: string): boolean =>
+  /^https?:\/\/\S+\.(png|jpe?g|webp|gif|avif|svg)(\?\S*)?(#\S*)?$/i.test(text.trim());
+
+/** The background a script names for itself in its `_meta`, if it does. */
+export const scriptBackground = (raw: readonly unknown[]): Background | null => {
+  const meta = raw.find((entry) => !!entry && typeof entry === 'object' && (entry as { id?: unknown }).id === '_meta');
+  const url = (meta as { background?: unknown } | undefined)?.background;
+  return reviveBackground({ kind: 'url', url });
+};
+
+/** A note at the foot of the list. */
+export const addNote = (game: Game, text: string): Game => ({
+  ...game,
+  notes: [...game.notes, { id: newId(), text }],
+});
+
+export const editNote = (game: Game, noteId: string, text: string): Game => ({
+  ...game,
+  notes: game.notes.map((note) => (note.id === noteId ? { ...note, text } : note)),
+});
+
+export const removeNote = (game: Game, noteId: string): Game => ({
+  ...game,
+  notes: game.notes.filter((note) => note.id !== noteId),
+});
 
 export const setNight = (game: Game, night: Night): Game => ({ ...game, night });
 
@@ -277,8 +328,15 @@ export const deal = (game: Game, lookup: Lookup, rng: Rng = Math.random): Game =
   };
 };
 
-/** Back to an undealt table: the seats and their names stay, everything a game put on them goes. */
-export const clearTable = (game: Game): Game => ({
+/**
+ * Back to an undealt table: the seats and their names stay, and everything a game put on them
+ * goes, with the bluffs and the bag. The script, the Fabled and the notes are not the table's.
+ */
+export function clearTable(game: Game): Game {
+  return clearedTable(game);
+}
+
+const clearedTable = (game: Game): Game => ({
   ...game,
   seats: game.seats.map((seat) => ({
     ...seat,
@@ -289,6 +347,7 @@ export const clearTable = (game: Game): Game => ({
     reminders: [],
   })),
   bluffs: [null, null, null],
+  bag: {},
   night: 'first',
 });
 
@@ -353,6 +412,12 @@ export const reviveGame = (raw: unknown): Game | null => {
       record.bag && typeof record.bag === 'object'
         ? Object.fromEntries(Object.entries(record.bag).filter(([, n]) => typeof n === 'number' && n > 0))
         : {},
+    notes: Array.isArray(record.notes)
+      ? record.notes
+          .filter((note): note is Note => !!note && typeof note === 'object' && typeof note.text === 'string')
+          .map((note) => ({ id: typeof note.id === 'string' ? note.id : newId(), text: note.text }))
+      : [],
+    background: reviveBackground(record.background),
     night: record.night === 'other' ? 'other' : 'first',
     grimShown: record.grimShown !== false,
   };

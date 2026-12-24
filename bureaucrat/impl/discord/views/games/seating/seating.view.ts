@@ -27,13 +27,13 @@ import { listParticipants } from '../../../../../drizzle/participants';
 import { listSeating, listUnseatedPlayers, type SeatedPlayer } from '../../../../../drizzle/seating';
 import { inGuild } from '../../../guards';
 import { storytells } from '../../../guards/game';
-import { matchLiveSeats, parseLiveGameState, rememberedMatch } from '../../../games/clocktower-live';
+import { matchLiveSeats, rememberedMatch } from '../../../games/clocktower-live';
+import { isStateUpload, parseGameState } from '../../../games/grimoire-state';
 import { applyLiveState } from '../../../games/live-seating';
 import { moveSeat, swapSeats, type LifeState } from '../../../games/seating';
 import { addEmptySeat, associate, reorder, seatPlayers, seatUnseated, setSeat, unseat } from '../../../games/seats';
 import { ensureStThreads, ensureStThreadsIfRunning } from '../../../games/st-threads';
 import { isPublished } from '../../../games/published';
-import { isJsonUpload } from '../../../games/script/paging';
 import { JSON_LIMIT, refusal } from '../../../games/script/upload';
 import { publishSeating } from '../../../games/town-square';
 import { displayNames } from '../../queue/members';
@@ -42,6 +42,7 @@ import { GameEvents } from '../events';
 import { roleLook, seatLabel, townSquare, seatMembers } from './render';
 import { characterChoices } from './roles';
 import { getScriptSummary } from '../../../../../drizzle/scripts';
+import { unpack } from '../../../../../../clocktower/pack';
 import { S } from '../../../../../strings';
 
 type Mode = null | 'add' | 'move' | 'swap' | 'associate';
@@ -74,26 +75,26 @@ const nicknameForm = modal<SeatingState>()({
   },
 });
 
-// A clocktower.live game state, attached as a file or pasted as text (the
-// site copies it to the clipboard and never saves it): its seats are read
+// A game state from the grimoire (bureaucrat.app: State, then Copy or Save), attached as a file or
+// pasted as text; one copied from clocktower.live is read too. Its seats are read
 // here and, when they are the seats matched last time, applied at once;
 // otherwise matched to players by name where the names agree and handed to
-// the matching pane to finish. Discord caps a text box at 4000 characters, so a
-// state too long to paste goes by file.
+// the matching pane to finish. Discord caps a text box at 4000 characters, which a packed state
+// rarely reaches; one that does goes by file.
 const liveForm = modal<SeatingState>()({
   action: 'live',
-  title: 'Upload a clocktower.live game state',
+  title: 'Upload a grimoire',
   fields: {
     file: field.file('Game state file', {
       required: false,
-      accept: ['application/json'],
+      accept: ['application/json', 'text/plain'],
       maxFiles: 1,
-      description: 'A .json file of the game state, if you saved one…',
+      description: 'A game state saved from bureaucrat.app, if you saved one…',
     }),
     paste: field.paragraph('…or the game state pasted', {
       required: false,
       maxLength: 4000,
-      placeholder: '{"bluffs":[…],"edition":{…},"players":[…]}',
+      placeholder: 'grim1.…',
     }),
   },
   async onSubmit(values, interaction, ctx) {
@@ -103,8 +104,8 @@ const liveForm = modal<SeatingState>()({
       await toast.ephemeral(interaction, S.errors.liveNothingGiven, { accent: accent.warning });
       return;
     }
-    if (upload && !isJsonUpload(upload)) {
-      await toast.ephemeral(interaction, S.errors.uploadWrongType('JSON file'), { accent: accent.warning });
+    if (upload && !isStateUpload(upload)) {
+      await toast.ephemeral(interaction, S.errors.uploadWrongType('game state'), { accent: accent.warning });
       return;
     }
 
@@ -114,21 +115,22 @@ const liveForm = modal<SeatingState>()({
     if (upload) {
       const fetched = await fetchUpload(upload, { maxBytes: JSON_LIMIT });
       if (!fetched.ok) {
-        await toast.ephemeral(interaction, refusal(fetched, 'JSON file', '1 MB'), { accent: accent.warning });
+        await toast.ephemeral(interaction, refusal(fetched, 'game state', '1 MB'), { accent: accent.warning });
         return;
       }
       source = fetched.bytes.toString('utf8');
     }
 
-    let raw: unknown;
-    try {
-      raw = JSON.parse(source);
-    } catch {
-      await toast.ephemeral(interaction, S.errors.liveInvalid('not valid JSON.'), { accent: accent.warning });
+    // Packed as the grimoire copies it, or plain JSON as either site saves it.
+    const raw = await unpack(source);
+    if (raw === null) {
+      await toast.ephemeral(interaction, S.errors.liveInvalid('it is neither a copied state nor JSON.'), {
+        accent: accent.warning,
+      });
       return;
     }
 
-    const parsed = parseLiveGameState(raw);
+    const parsed = parseGameState(raw);
     if (!parsed.ok) {
       await toast.ephemeral(interaction, S.errors.liveInvalid(parsed.reason), { accent: accent.warning });
       return;
@@ -328,7 +330,7 @@ export default createView<SeatingState>()({
           button(view.customId('add'), 'Add player', ButtonStyle.Secondary).setDisabled(unseated.length === 0),
           button(view.customId('add-empty'), 'Add empty', ButtonStyle.Secondary),
           button(view.customId('publish'), 'Publish', ButtonStyle.Success).setDisabled(published),
-          button(view.customId('live'), 'Upload clocktower.live', ButtonStyle.Secondary),
+          button(view.customId('live'), 'Upload grimoire', ButtonStyle.Secondary),
         ),
       );
       if (rows.length > 0) controls.push(seatSelect());

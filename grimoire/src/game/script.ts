@@ -81,14 +81,12 @@ export const npcChoices = (script: ParsedScript): Character[] => {
   return [...own, ...official];
 };
 
-/** Every Traveller there is to choose from: the script's first, then the rest of the official ones. */
-export const travellerChoices = (script: ParsedScript): Character[] => {
-  const own = script.characters.filter((c) => c.team === 'traveler');
-  const seen = new Set(own.map((c) => c.id));
-  const official = Object.entries(OFFICIAL)
+/** The official Travellers the script does not list: any of them may still arrive at the table. */
+export const otherTravellers = (script: ParsedScript): Character[] => {
+  const seen = new Set(script.characters.map((c) => c.id));
+  return Object.entries(OFFICIAL)
     .filter(([id, role]) => role.team === 'traveler' && !seen.has(id))
     .map(([id, role]) => ({ id, name: role.name, team: role.team }));
-  return [...own, ...official];
 };
 
 /** What a seat is: its override, else what its character's team starts as. */

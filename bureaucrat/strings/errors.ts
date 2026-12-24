@@ -93,7 +93,7 @@ export const lastStoryteller = 'A game needs at least one Storyteller.';
 export const nothingSeated = 'Seat some players before starting.';
 export const alreadyStarted = 'This game has already started.';
 export const incomingSeated = 'That player already has a seat.';
-export const liveInvalid = (reason: string) => `That is not a clocktower.live game state: ${reason}`;
+export const liveInvalid = (reason: string) => `That is not a game state: ${reason}`;
 export const liveNothingGiven = 'Attach the game state as a file, or paste it in the box.';
 
 /** Why a whisper cannot be proposed, by the rule it broke. */

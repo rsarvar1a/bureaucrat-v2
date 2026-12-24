@@ -43,14 +43,52 @@ describe('the ring', () => {
     }
   });
 
-  test('the ring is a circle however wide or tall the box', () => {
+  test('the ring is a circle however wide the box, and in a tall one while everyone sits comfortably', () => {
     for (const [width, height] of [
-      [1600, 700],
-      [600, 1100],
+      [1920, 900],
+      [1280, 720],
+      [1000, 1000],
     ] as const) {
-      const ring = ringLayout(10, width, height);
+      const ring = ringLayout(15, width, height);
       expect(ring.rx).toBe(ring.ry);
-      for (const seat of ring.seats) expect(Math.hypot(seat.x - ring.cx, seat.y - ring.cy)).toBeCloseTo(ring.rx);
+    }
+    const few = ringLayout(6, 390, 750);
+    expect(few.rx).toBe(few.ry);
+  });
+
+  test('a full table in a tall box is drawn out into an ellipse, as far as it takes and no further', () => {
+    const apart = (ring: ReturnType<typeof ringLayout>) =>
+      ring.seats.map((seat, index) => {
+        const next = ring.seats[(index + 1) % ring.seats.length]!;
+        return Math.hypot(seat.x - next.x, seat.y - next.y);
+      });
+    const round = ringLayout(15, 390, 390);
+    const drawn = ringLayout(15, 390, 750);
+    expect(drawn.ry).toBeGreaterThan(drawn.rx);
+    expect(drawn.token).toBeGreaterThan(round.token);
+    // Inside the box, the first seat still at the top, and nobody nearer a neighbour than the rest.
+    expect(drawn.seats[0]!.x).toBeCloseTo(195);
+    for (const seat of drawn.seats) {
+      expect(seat.y - drawn.token / 2).toBeGreaterThanOrEqual(0);
+      expect(seat.y + drawn.token / 2).toBeLessThanOrEqual(750);
+    }
+    expect(Math.max(...apart(drawn)) / Math.min(...apart(drawn))).toBeLessThan(1.25);
+    // Twelve need less of the height than fifteen do.
+    expect(ringLayout(12, 390, 750).ry).toBeLessThan(drawn.ry);
+    // Room kept above and below moves the middle and is not drawn into.
+    const kept = ringLayout(15, 390, 750, { top: 60, bottom: 60 });
+    expect(kept.cy).toBe(375);
+    expect(kept.ry).toBeLessThan(drawn.ry + 1);
+    expect(kept.seats[0]!.y - kept.token / 2).toBeGreaterThanOrEqual(60);
+  });
+
+  test('a seat dragged round an ellipse lands in the gap it is over', () => {
+    const ring = ringLayout(15, 390, 750);
+    for (const before of [2, 7, 11]) {
+      const one = ring.seats[before]!;
+      const two = ring.seats[before + 1]!;
+      const drop = dropTarget(ring, { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 }, 0);
+      expect(drop).toEqual({ kind: 'move', index: before });
     }
   });
 

@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Kbd } from '../components/Controls';
 import type { ActionId } from '../hotkeys/actions';
 import { run } from '../hotkeys/run';
 import { useGame, useGames } from '../store/games';
 import { useKey } from '../store/hooks';
+import { useCompact } from '../store/screen';
 import { useSettings } from '../store/settings';
 import { useUi, type Pane } from '../store/ui';
 
@@ -12,13 +13,31 @@ const Action = ({
   children,
   on,
   disabled,
+  icon,
 }: {
   action: ActionId;
   children: ReactNode;
   on?: boolean;
   disabled?: boolean;
+  /** Drawn in place of the words and the key, which go to the tooltip and the label instead. */
+  icon?: ReactNode;
 }) => {
   const key = useKey(action);
+  if (icon) {
+    const label = typeof children === 'string' ? children : undefined;
+    return (
+      <button
+        className="tool tool-icon"
+        data-on={on || undefined}
+        disabled={disabled}
+        onClick={() => run(action)}
+        aria-label={label}
+        title={key ? `${label} (${key})` : label}
+      >
+        {icon}
+      </button>
+    );
+  }
   return (
     <button className="tool" data-on={on || undefined} disabled={disabled} onClick={() => run(action)}>
       <span>{children}</span>
@@ -27,16 +46,134 @@ const Action = ({
   );
 };
 
+const UndoIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+  </svg>
+);
+
+const RedoIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
+  </svg>
+);
+
+const EyeIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+const EyeOffIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M4 4l16 16" />
+  </svg>
+);
+
+const GearIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </svg>
+);
+
 const isOpen = (pane: Pane | null, kind: Pane['kind']) => pane?.kind === kind;
 
 /** The bar along the top: the game, the five modes, and the rest. Every button is a hotkey's action. */
+const MenuIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+/** What the menu of a small screen holds: the panes the wide toolbar names one by one. */
+const MENU = [
+  { action: 'pane.seats', label: 'Seats', kind: 'seats' },
+  { action: 'pane.script', label: 'Script', kind: 'script' },
+  { action: 'pane.npcs', label: 'Fabled & Loric', kind: 'npcs' },
+  { action: 'pane.selection', label: 'Characters', kind: 'selection' },
+  { action: 'pane.state', label: 'Gamestate', kind: 'state' },
+  { action: 'grim.clear', label: 'Clear the grimoire', kind: 'clear' },
+  { action: 'pane.settings', label: 'Settings', kind: 'settings' },
+] as const;
+
 export const Toolbar = () => {
   const game = useGame();
   const pane = useUi((state) => state.pane);
   const panels = useSettings((state) => state.panels);
-  const scriptTab = useSettings((state) => state.scriptTab);
   const canUndo = useGames((state) => (state.history[state.currentId]?.past.length ?? 0) > 0);
   const canRedo = useGames((state) => (state.history[state.currentId]?.future.length ?? 0) > 0);
+
+  const compact = useCompact();
+  const [menu, setMenu] = useState(false);
+
+  const eye = (
+    <Action action="grim.toggle" on={!game.grimShown} icon={game.grimShown ? <EyeIcon /> : <EyeOffIcon />}>
+      {game.grimShown ? 'Hide the grimoire' : 'Show the grimoire'}
+    </Action>
+  );
+  const undo = (
+    <Action action="edit.undo" disabled={!canUndo} icon={<UndoIcon />}>
+      Undo
+    </Action>
+  );
+  const redo = (
+    <Action action="edit.redo" disabled={!canRedo} icon={<RedoIcon />}>
+      Redo
+    </Action>
+  );
+
+  // A small screen has one row: the game, what is pressed all evening, and a menu for the rest.
+  if (compact)
+    return (
+      <nav className="toolbar" data-compact>
+        <button
+          className="tool game-name"
+          data-on={isOpen(pane, 'games') || undefined}
+          onClick={() => run('pane.games')}
+        >
+          <strong>{game.name}</strong>
+        </button>
+        <div className="tools">
+          {eye}
+          {undo}
+          {redo}
+          <button
+            className="tool tool-icon"
+            aria-label="Menu"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            data-on={menu || undefined}
+            onClick={() => setMenu(!menu)}
+          >
+            <MenuIcon />
+          </button>
+        </div>
+        {menu && (
+          <>
+            <div className="menu-scrim" onPointerDown={() => setMenu(false)} />
+            <div className="menu" role="menu">
+              {MENU.map((item) => (
+                <button
+                  key={item.action}
+                  role="menuitem"
+                  data-on={isOpen(pane, item.kind) || undefined}
+                  onClick={() => {
+                    setMenu(false);
+                    run(item.action);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </nav>
+    );
 
   return (
     <nav className="toolbar">
@@ -66,20 +203,19 @@ export const Toolbar = () => {
         <Action action="panel.left" on={panels.left.open}>
           Bluffs
         </Action>
-        <Action action="pane.night" on={panels.right.open && scriptTab === 'night'}>
-          Night
+        <Action action="panel.notes" on={panels.notes.open}>
+          Notes
         </Action>
-        <Action action="pane.reference" on={panels.right.open && scriptTab === 'characters'}>
+        <Action action="sheet.characters" on={panels.right.open}>
           Sheet
         </Action>
-        <Action action="grim.toggle">{game.grimShown ? 'Hide' : 'Show'}</Action>
-        <Action action="edit.undo" disabled={!canUndo}>
-          Undo
+        <Action action="pane.state" on={isOpen(pane, 'state')}>
+          State
         </Action>
-        <Action action="edit.redo" disabled={!canRedo}>
-          Redo
-        </Action>
-        <Action action="pane.settings" on={isOpen(pane, 'settings')}>
+        {eye}
+        {undo}
+        {redo}
+        <Action action="pane.settings" on={isOpen(pane, 'settings')} icon={<GearIcon />}>
           Settings
         </Action>
       </div>

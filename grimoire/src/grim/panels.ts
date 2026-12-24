@@ -1,5 +1,5 @@
 /** How wide each side panel is until it is dragged wider or narrower, and the bounds of that. */
-export const PANEL_WIDTH = { left: 196, right: 320 } as const;
+export const PANEL_WIDTH = { left: 196, right: 320, notes: 232 } as const;
 export const MIN_PANEL_WIDTH = 150;
 /** The gap a panel keeps from the edges of the page. */
 export const PANEL_GAP = 12;

@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { defaultWinners, sideOf, winnersFrom } from '../../../impl/discord/games/outcome';
-import { teamLookup } from '../../../impl/discord/games/script/alignment';
+import { teamLookup } from '../../../../clocktower/alignment';
 import type { SeatedPlayer } from '../../../drizzle/seating';
 
 const teamOf = teamLookup(null);

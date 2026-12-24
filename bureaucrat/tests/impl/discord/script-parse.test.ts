@@ -1,6 +1,7 @@
 import { test, expect } from 'bun:test';
-import { normalizeId, OFFICIAL } from '../../../impl/discord/games/script/characters';
-import { byTeam, pageCount, pageOf, parseScript } from '../../../impl/discord/games/script/parse';
+import { normalizeId, OFFICIAL } from '../../../../clocktower/characters';
+import { byTeam, parseScript } from '../../../../clocktower/parse';
+import { pageCount, pageOf } from '../../../impl/discord/games/script/paging';
 
 test('every official id is normalised and every name is unique', () => {
   const ids = Object.keys(OFFICIAL);

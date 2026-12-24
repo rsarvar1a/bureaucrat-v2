@@ -1,0 +1,37 @@
+import type { ReactNode } from 'react';
+import { useUi } from '../store/ui';
+
+type Props = {
+  /** Left out, the pane has no header at all: it is a box of whatever is in it, closed by a click outside or the close key. */
+  title?: ReactNode;
+  size?: 'narrow' | 'wide';
+  footer?: ReactNode;
+  children: ReactNode;
+};
+
+/** A pane over the grimoire, which stays in sight behind it. A click outside closes it. */
+export const Modal = ({ title, size = 'narrow', footer, children }: Props) => {
+  const close = useUi((state) => state.close);
+  return (
+    <div className="backdrop" onPointerDown={(event) => event.target === event.currentTarget && close()}>
+      <section
+        className="pane"
+        data-size={size}
+        data-bare={title === undefined || undefined}
+        role="dialog"
+        aria-modal="true"
+      >
+        {title !== undefined && (
+          <header className="pane-head">
+            <h2>{title}</h2>
+            <button className="ghost" onClick={close} aria-label="Close">
+              ✕
+            </button>
+          </header>
+        )}
+        <div className="pane-body">{children}</div>
+        {footer && <footer className="pane-foot">{footer}</footer>}
+      </section>
+    </div>
+  );
+};

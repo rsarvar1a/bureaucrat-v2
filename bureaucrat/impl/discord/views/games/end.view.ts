@@ -21,7 +21,7 @@ import { storytells } from '../../guards/game';
 import { endGame } from '../../games/end';
 import type { Emote } from '../../games/emotes';
 import { colourTitle, defaultWinners, winnersFrom } from '../../games/outcome';
-import { ALIGNMENT_LABEL, teamLookup, type Alignment } from '../../games/script/alignment';
+import { ALIGNMENT_LABEL, teamLookup, type Alignment } from '../../../../../clocktower/alignment';
 import { offerVacancy } from '../../games/vacancy';
 import { displayNames } from '../queue/members';
 import { roleEmote, roleLook, seatLabel, seatMembers } from './seating/render';

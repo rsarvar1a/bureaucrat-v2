@@ -3,6 +3,9 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
+  "workspaces": [
+    "grimoire"
+  ],
   "devDependencies": {
     "@commitlint/cli": "^20.4.1",
     "@commitlint/config-conventional": "^20.4.1",
@@ -11,6 +14,7 @@
     "@types/pg": "^8.16.0",
     "drizzle-kit": "^1.0.0-beta.15-859cf75",
     "eslint": "^10.0.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.3.0",
     "husky": "^9.1.7",
     "jiti": "^2.6.1",
@@ -32,7 +36,7 @@
     "winston-daily-rotate-file": "^5.0.0"
   },
   "scripts": {
-    "check": "bunx tsc --noEmit",
+    "check": "bunx tsc --noEmit && bun run --cwd grimoire check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "prodsql": "bash ctl/prodsql",
@@ -45,6 +49,8 @@
     "logs": "docker compose logs -f bureaucrat",
     "prepare": "husky",
     "start": "bun run docker/entrypoint.ts",
-    "psql": "docker exec -it bureaucrat-v2-postgres-1 psql -U postgres -W"
+    "psql": "docker exec -it bureaucrat-v2-postgres-1 psql -U postgres -W",
+    "grimoire:dev": "bun run --cwd grimoire dev",
+    "grimoire:build": "bun run --cwd grimoire build"
   }
 }

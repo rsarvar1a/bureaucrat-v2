@@ -20,8 +20,9 @@ import type { InteractionHandler } from '../../../../../engine/discord/views/typ
 import { deleteScriptPages, getScript, replaceScriptPages, upsertScript } from '../../../../../drizzle/scripts';
 import { inGuild } from '../../../guards';
 import { storytells } from '../../../guards/game';
-import { parseNights } from '../../../games/script/night';
-import { isJsonUpload, isPdfUpload, parseScript } from '../../../games/script/parse';
+import { parseNights } from '../../../../../../clocktower/night';
+import { parseScript } from '../../../../../../clocktower/parse';
+import { isJsonUpload, isPdfUpload } from '../../../games/script/paging';
 import { renderAllPages } from '../../../games/script/pdf';
 import { JSON_LIMIT, PDF_LIMIT, refusal, safeName } from '../../../games/script/upload';
 import { GameEvents } from '../events';

@@ -1,0 +1,363 @@
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { setupCounts } from '@clocktower/setup';
+import { ReminderToken } from '../components/ReminderToken';
+import { useAbilityTip } from '../components/Ability';
+import { LifeIcon } from '../components/LifeIcon';
+import { Token } from '../components/Token';
+import {
+  dropTarget,
+  reminderDrop,
+  reminderHover,
+  reminderSpot,
+  ringLayout,
+  stackPreview,
+  type Point,
+} from '../game/layout';
+import { heldIds, wakeOrder } from '../game/night';
+import {
+  cycleLife,
+  lifeOf,
+  moveReminder,
+  moveSeat,
+  playerSeats,
+  removeReminder,
+  seatLabel,
+  setNight,
+  swapSeats,
+  tally,
+} from '../game/reduce';
+import { scriptName } from '../game/script';
+import { apply } from '../store/games';
+import { useTable } from '../store/hooks';
+import { useSettings } from '../store/settings';
+import { useUi } from '../store/ui';
+
+const DRAG_AFTER = 6;
+
+/** What is being dragged: a seat round the ring, or a reminder from one stack to a place in any. */
+type Drag = { pointer: number; from: Point; at: Point; moving: boolean } & (
+  | { kind: 'seat'; index: number }
+  | { kind: 'reminder'; seat: number; index: number; id: string }
+);
+
+/** The size of the element the ring is drawn in, kept current. */
+const useSize = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, size] as const;
+};
+
+/**
+ * The page: seats in a ring. With the grimoire shown, each seat carries its token, its reminders
+ * and its place in the night; hidden, it is the town square, where a seat shows only who is
+ * alive, dead, or dead with the vote spent, and nothing secret is drawn at all.
+ */
+export const Grim = () => {
+  const { game, script, lookup } = useTable();
+  const open = useUi((state) => state.open);
+  const pane = useUi((state) => state.pane);
+  const tokenScale = useSettings((state) => state.tokenScale);
+  const reminderScale = useSettings((state) => state.reminderScale);
+  const tokenSpacing = useSettings((state) => state.tokenSpacing);
+  const reminderGap = useSettings((state) => state.reminderGap);
+  const nightBadges = useSettings((state) => state.nightBadges);
+  const [ref, size] = useSize();
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragged = useRef(false);
+
+  const shown = game.grimShown;
+
+  // The ring is always in the middle of the page, whatever the side panels are doing: they lie
+  // over the room a circle leaves at the sides.
+  // On the ring a token is passed over on the way to another, so its card waits a moment.
+  const tip = useAbilityTip(450);
+  const ring = useMemo(
+    () =>
+      ringLayout(game.seats.length, size.width, size.height, {
+        scale: tokenScale,
+        reminders: reminderScale,
+        spacing: tokenSpacing,
+        gap: reminderGap,
+      }),
+    [game.seats.length, size.width, size.height, tokenScale, reminderScale, tokenSpacing, reminderGap],
+  );
+  const order = useMemo(
+    () => (shown && nightBadges ? wakeOrder(script, game.night, heldIds(game), lookup) : new Map<string, number>()),
+    [shown, nightBadges, script, game, lookup],
+  );
+  const counts = tally(game, lookup);
+  const setup = setupCounts(playerSeats(game, lookup).length);
+  const stacks = game.seats.map((seat) => seat.reminders.length);
+  const reminderSize = ring.reminder;
+
+  const seatDrop = drag?.moving && drag.kind === 'seat' ? dropTarget(ring, drag.at, drag.index) : null;
+  // While a reminder is dragged the stacks are drawn as they would stand were it let go here: its
+  // own closes up behind it, and the one it hangs over opens a place.
+  const carried = drag?.moving && drag.kind === 'reminder' ? drag : null;
+  const reminderOver = carried ? reminderHover(ring, stacks, carried.at, carried) : null;
+
+  const local = (event: ReactPointerEvent): Point => {
+    const box = ref.current!.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  };
+
+  const begin =
+    (what: { kind: 'seat'; index: number } | { kind: 'reminder'; seat: number; index: number; id: string }) =>
+    (event: ReactPointerEvent) => {
+      if (event.button !== 0 || (event.target as HTMLElement).closest('[data-nodrag]')) return;
+      event.stopPropagation();
+      const at = local(event);
+      setDrag({ ...what, pointer: event.pointerId, from: at, at, moving: false });
+    };
+
+  const move = (event: ReactPointerEvent) => {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const at = local(event);
+    const moving = drag.moving || Math.hypot(at.x - drag.from.x, at.y - drag.from.y) > DRAG_AFTER;
+    if (moving && !drag.moving) ref.current?.setPointerCapture(event.pointerId);
+    setDrag({ ...drag, at, moving });
+  };
+
+  const end = (event: ReactPointerEvent) => {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    if (drag.moving) {
+      const at = local(event);
+      if (drag.kind === 'seat') {
+        const seat = game.seats[drag.index];
+        const target = dropTarget(ring, at, drag.index);
+        if (seat && target?.kind === 'swap') apply((g) => swapSeats(g, seat.id, g.seats[target.index]!.id));
+        if (seat && target?.kind === 'move') apply((g) => moveSeat(g, seat.id, target.index));
+      } else {
+        const from = game.seats[drag.seat];
+        const target = reminderDrop(ring, stacks, at, drag);
+        const to = target && game.seats[target.seat];
+        if (from && target && to) apply((g) => moveReminder(g, from.id, drag.id, to.id, target.index));
+      }
+      // The click that follows a drag is the drag letting go, not a press on what was dragged.
+      dragged.current = true;
+      setTimeout(() => (dragged.current = false), 0);
+    }
+    setDrag(null);
+  };
+
+  const press = (action: () => void) => () => {
+    if (!dragged.current) action();
+  };
+
+  // The gap a moving seat would land in, as a point on the ring between its two neighbours.
+  const gap = (() => {
+    if (drag?.kind !== 'seat' || seatDrop?.kind !== 'move') return null;
+    const before = seatDrop.index >= drag.index ? seatDrop.index : seatDrop.index - 1;
+    const angle = ((before + 0.5) / game.seats.length) * 2 * Math.PI;
+    return { x: ring.cx + ring.rx * Math.sin(angle), y: ring.cy - ring.ry * Math.cos(angle) };
+  })();
+  const slot =
+    carried && reminderOver
+      ? reminderSpot(
+          ring,
+          ring.seats[reminderOver.seat]!,
+          reminderOver.index,
+          stackPreview(stacks[reminderOver.seat] ?? 0, reminderOver.seat, carried, reminderOver).count,
+        )
+      : null;
+
+  return (
+    <main
+      ref={ref}
+      className="grim"
+      data-shown={shown}
+      data-dragging={drag?.moving || undefined}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={() => setDrag(null)}
+      style={{ ['--token' as string]: `${ring.token}px`, ['--rtoken' as string]: `${reminderSize}px` }}
+    >
+      <div className="centre" style={{ left: ring.cx, top: ring.cy }}>
+        <h1>{scriptName(game.script)}</h1>
+        {script.author && <p className="byline">by {script.author}</p>}
+        {game.seats.length === 0 ? (
+          <button className="primary" onClick={() => open({ kind: 'seats' })}>
+            Seats
+          </button>
+        ) : (
+          <>
+            <p className="tally">
+              <span title="Players">{counts.players} players</span>
+              {counts.travellers > 0 && <span title="Travellers">+{counts.travellers}</span>}
+              <span title="Alive">{counts.alive} alive</span>
+              <span title="Votes left">{counts.votes} votes</span>
+              <span title="Votes needed to execute">{counts.majority} to execute</span>
+            </p>
+            {setup && (
+              <p className="setup" title="Townsfolk, Outsiders, Minions, Demons for this many players">
+                <span data-team="townsfolk">{setup.townsfolk}</span>
+                <span data-team="outsider">{setup.outsider}</span>
+                <span data-team="minion">{setup.minion}</span>
+                <span data-team="demon">{setup.demon}</span>
+              </p>
+            )}
+            {shown && nightBadges && (
+              <button
+                className="ghost night"
+                onClick={() => apply((g) => setNight(g, g.night === 'first' ? 'other' : 'first'), false)}
+                title="Which night the numbers on the tokens are for"
+              >
+                {game.night === 'first' ? 'First night' : 'Other nights'}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+
+      {game.seats.map((seat, index) => {
+        const home = ring.seats[index];
+        if (!home) return null;
+        const moving = drag?.moving && drag.kind === 'seat' && drag.index === index;
+        const at = moving ? drag.at : home;
+        const character = shown ? lookup(seat.character) : null;
+        const life = lifeOf(seat);
+        const shroud = (
+          <span className="shroud" aria-label={life === 'dead' ? 'Dead' : 'Dead, vote used'}>
+            {life === 'dead' && <span className="vote" title="Has a vote left" />}
+          </span>
+        );
+        const name = seatLabel(seat, index);
+        // The next free place in this seat's stack is where the + waits. It comes in from the middle
+        // of the ring, where nothing is, and stays while the menu it opened is choosing what fills it.
+        const stack = seat.reminders.length;
+        const next = reminderSpot(ring, home, stack, stack);
+        const inwards = Math.hypot(ring.cx - next.x, ring.cy - next.y) || 1;
+        const adding = pane?.kind === 'reminder' && pane.seatId === seat.id && !pane.reminderId;
+        const preview = carried ? stackPreview(stack, index, carried, reminderOver) : null;
+        return (
+          <div key={seat.id} className="seat-layer" data-moving={moving || undefined}>
+            {shown &&
+              !moving &&
+              seat.reminders.map((reminder, n) => {
+                const lifted = carried?.id === reminder.id;
+                const spot = lifted
+                  ? carried.at
+                  : reminderSpot(ring, home, preview?.places[n] ?? n, preview?.count ?? stack);
+                const custom = reminder.character === null;
+                return (
+                  <div
+                    key={reminder.id}
+                    className="reminder"
+                    style={{ left: spot.x, top: spot.y }}
+                    data-lifted={lifted || undefined}
+                    onPointerDown={begin({ kind: 'reminder', seat: index, index: n, id: reminder.id })}
+                    title={`${lookup(reminder.character)?.name ?? 'Custom'}: ${reminder.text}`}
+                  >
+                    <ReminderToken character={lookup(reminder.character)} text={reminder.text} />
+                    <button
+                      className="reminder-action trash"
+                      data-nodrag
+                      aria-label="Remove reminder"
+                      title="Remove"
+                      onClick={() => apply((g) => removeReminder(g, seat.id, reminder.id))}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
+                    {custom && (
+                      <button
+                        className="reminder-action edit"
+                        data-nodrag
+                        aria-label="Edit reminder"
+                        title="Edit"
+                        onClick={() => open({ kind: 'reminder', seatId: seat.id, reminderId: reminder.id })}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M4 20l1-5L16 4l4 4L9 19l-5 1zM14 6l4 4" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            {shown && !drag?.moving && (
+              <button
+                className="reminder-add"
+                style={{
+                  left: next.x,
+                  top: next.y,
+                  ['--from-x' as string]: `${((ring.cx - next.x) / inwards) * reminderSize * 0.9}px`,
+                  ['--from-y' as string]: `${((ring.cy - next.y) / inwards) * reminderSize * 0.9}px`,
+                }}
+                data-open={adding || undefined}
+                aria-label={`Add a reminder to ${name}`}
+                title="Add a reminder"
+                onClick={() => open({ kind: 'reminder', seatId: seat.id })}
+              >
+                <span>+</span>
+              </button>
+            )}
+            <div
+              className="seat"
+              style={{ left: at.x, top: at.y }}
+              data-life={life}
+              data-moving={moving || undefined}
+              data-target={(seatDrop?.kind === 'swap' && seatDrop.index === index) || undefined}
+              onPointerDown={begin({ kind: 'seat', index })}
+            >
+              {shown ? (
+                <button
+                  className="seat-token"
+                  onClick={press(() => open({ kind: 'token', seatId: seat.id }))}
+                  {...tip.over(character)}
+                >
+                  <Token
+                    character={character}
+                    alignment={seat.alignment}
+                    empty="+"
+                    badge={seat.character ? order.get(seat.character) : undefined}
+                  />
+                </button>
+              ) : (
+                <button
+                  className="seat-token"
+                  onClick={press(() => apply((g) => cycleLife(g, seat.id)))}
+                  title="Alive, dead, dead with the vote used"
+                >
+                  <LifeIcon
+                    life={life}
+                    fallback={
+                      <>
+                        <Token character={null} empty={index + 1} />
+                        {life !== 'alive' && shroud}
+                      </>
+                    }
+                  />
+                </button>
+              )}
+              {shown && life !== 'alive' && shroud}
+              <button
+                className="nameplate"
+                onClick={press(() =>
+                  shown ? open({ kind: 'seat', seatId: seat.id }) : apply((g) => cycleLife(g, seat.id)),
+                )}
+              >
+                <span className="name">{name}</span>
+                {seat.pronouns && <span className="pronouns">{seat.pronouns}</span>}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+
+      {gap && <span className="gap" style={{ left: gap.x, top: gap.y }} />}
+      {slot && <span className="slot" style={{ left: slot.x, top: slot.y }} />}
+      {tip.card}
+    </main>
+  );
+};

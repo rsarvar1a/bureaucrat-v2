@@ -15,7 +15,7 @@ import {
 } from '../../../../../engine/discord/elements';
 import { countScriptPages, getScript } from '../../../../../drizzle/scripts';
 import { inGuild } from '../../../guards';
-import { parseScript } from '../../../games/script/parse';
+import { parseScript } from '../../../../../../clocktower/parse';
 import { GameEvents } from '../events';
 import { S } from '../../../../../strings';
 

@@ -1,4 +1,4 @@
-import { normalizeId } from './script/characters';
+import { normalizeId } from '../../../../clocktower/characters';
 
 /** Bureaucrat's Office: the server whose emotes stand in when the game's own has none. */
 export const HOME_GUILD = '1226316580280078418';

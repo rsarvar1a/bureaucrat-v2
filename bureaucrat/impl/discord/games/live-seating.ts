@@ -2,7 +2,7 @@ import { updateGameSettings } from '../../../drizzle/game-settings';
 import { listParticipants } from '../../../drizzle/participants';
 import { getScriptSummary } from '../../../drizzle/scripts';
 import { liveSeatMemory, liveSeatPatch, type LiveMap, type LiveSeat } from './clocktower-live';
-import { byTeam, parseScript } from './script/parse';
+import { byTeam, parseScript } from '../../../../clocktower/parse';
 import { applyLiveSeats } from './seats';
 
 /**

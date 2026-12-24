@@ -4,6 +4,7 @@ import { Modal } from '../components/Modal';
 import { ReminderToken } from '../components/ReminderToken';
 import { addReminder, editReminder } from '../game/reduce';
 import { reminderChoices, type ReminderChoice } from '../game/reminders';
+import { onTable, tableOf } from '../game/reveal';
 import { apply } from '../store/games';
 import { useTable } from '../store/hooks';
 import { useUi } from '../store/ui';
@@ -62,7 +63,9 @@ const Custom = ({
  * reminder already placed, it is that reminder's words to rewrite.
  */
 export const ReminderPane = ({ seatId, reminderId }: { seatId: string; reminderId?: string }) => {
-  const { game, script, lookup } = useTable();
+  // In the reveal the seat, its reminders and the characters at the table are the reveal's own.
+  const { game: real, script, lookup } = useTable();
+  const game = useMemo(() => tableOf(real), [real]);
   const close = useUi((state) => state.close);
   const [box, setBox] = useState<'table' | 'other'>('table');
   const [writing, setWriting] = useState(false);
@@ -79,7 +82,7 @@ export const ReminderPane = ({ seatId, reminderId }: { seatId: string; reminderI
         <Custom
           initial={editing.text}
           onSave={(text) => {
-            apply((g) => editReminder(g, seat.id, editing.id, text));
+            apply(onTable((g) => editReminder(g, seat.id, editing.id, text)));
             close();
           }}
         />
@@ -88,13 +91,15 @@ export const ReminderPane = ({ seatId, reminderId }: { seatId: string; reminderI
   }
 
   const place = (choice: ReminderChoice | string) => {
-    apply((g) =>
-      addReminder(
-        g,
-        seat.id,
-        typeof choice === 'string'
-          ? { character: null, text: choice }
-          : { character: choice.character.id, text: choice.text },
+    apply(
+      onTable((g) =>
+        addReminder(
+          g,
+          seat.id,
+          typeof choice === 'string'
+            ? { character: null, text: choice }
+            : { character: choice.character.id, text: choice.text },
+        ),
       ),
     );
     close();

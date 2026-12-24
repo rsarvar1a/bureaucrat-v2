@@ -84,8 +84,14 @@ export const effective = <Id extends string>(
     actions.map((action) => [action.id, action.id in overrides ? (overrides[action.id] ?? null) : action.default]),
   ) as Record<Id, Binding | null>;
 
-/** The actions that share a binding with another, each mapped to the ones it collides with. */
-export const conflicts = <Id extends string>(bindings: Record<Id, Binding | null>): Partial<Record<Id, Id[]>> => {
+/**
+ * The actions that share a binding with another, each mapped to the ones it collides with. With
+ * `together`, two that are never live at once may share a key.
+ */
+export const conflicts = <Id extends string>(
+  bindings: Record<Id, Binding | null>,
+  together: (a: Id, b: Id) => boolean = () => true,
+): Partial<Record<Id, Id[]>> => {
   const byKey = new Map<string, Id[]>();
   for (const [id, binding] of Object.entries(bindings) as [Id, Binding | null][]) {
     if (!binding) continue;
@@ -94,15 +100,22 @@ export const conflicts = <Id extends string>(bindings: Record<Id, Binding | null
   const out: Partial<Record<Id, Id[]>> = {};
   for (const ids of byKey.values()) {
     if (ids.length < 2) continue;
-    for (const id of ids) out[id] = ids.filter((other) => other !== id);
+    for (const id of ids) {
+      const others = ids.filter((other) => other !== id && together(id, other));
+      if (others.length > 0) out[id] = others;
+    }
   }
   return out;
 };
 
-/** The first action bound to this key press. */
-export const actionFor = <Id extends string>(bindings: Record<Id, Binding | null>, pressed: Binding): Id | null => {
+/** The first action bound to this key press, of those `usable` just now. */
+export const actionFor = <Id extends string>(
+  bindings: Record<Id, Binding | null>,
+  pressed: Binding,
+  usable: (id: Id) => boolean = () => true,
+): Id | null => {
   for (const [id, binding] of Object.entries(bindings) as [Id, Binding | null][]) {
-    if (sameBinding(binding, pressed)) return id;
+    if (sameBinding(binding, pressed) && usable(id)) return id;
   }
   return null;
 };

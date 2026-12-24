@@ -37,16 +37,21 @@
 /* Light is the page as it comes: paper. `data-theme="dark"` on the root is the other. */
 :root {
   --bg: #efe6d1;
+  /* The page the reveal is told on: the paper at half its light. */
+  --reveal-bg: #787369;
   --glow: #f8f2e2;
   /* A grain so faint it is felt more than seen. */
   --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.26 0 0 0 0 0.1 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E");
   /* Panels, panes and the toolbar are a colour and how solid it is, so a theme can set either. */
   --panel-rgb: 248 242 228;
+  /* A pane over the page: the panels' colour until a theme gives it its own. */
+  --modal-rgb: 248 242 228;
   --soft-rgb: 246 239 223;
   --pane-alpha: 0.93;
   --bar-rgb: 233 223 199;
   --bar-alpha: 0.88;
   --panel: rgb(var(--panel-rgb) / var(--pane-alpha));
+  --modal: rgb(var(--modal-rgb) / var(--pane-alpha));
   --panel-soft: rgb(var(--soft-rgb) / calc(var(--pane-alpha) * 0.97));
   --panel-solid: rgba(246, 239, 223, 0.98);
   --bar: rgb(var(--bar-rgb) / var(--bar-alpha));
@@ -79,6 +84,7 @@
   --ok: #2e8b57;
   --error: #b3261e;
   --plate: #fcf7ea;
+  --note: #fcf7ea;
   --plate-line: #b7a583;
   --plate-lift: 1.03;
   --chip: #fcf7ea;
@@ -104,9 +110,11 @@
 
 :root[data-theme='dark'] {
   --bg: #14101c;
+  --reveal-bg: #0a080e;
   --glow: #2a2040;
   --texture: none;
   --panel-rgb: 30 24 44;
+  --modal-rgb: 30 24 44;
   --soft-rgb: 24 19 36;
   --pane-alpha: 0.88;
   --bar-rgb: 12 9 18;
@@ -138,6 +146,7 @@
   --ok: #6cc48a;
   --error: #ff9d98;
   --plate: #1b1526;
+  --note: #1b1526;
   --plate-line: #54486b;
   --plate-lift: 1.5;
   --chip: #2d2440;
@@ -655,6 +664,30 @@ button.primary kbd {
   border-color: var(--line);
 }
 
+/* Hidden by a setting: the bar floats over the top of the page, out of sight until a pointer finds the edge. */
+:root[data-hidebar] .toolbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(-100%);
+  transition: transform 0.18s ease;
+}
+
+:root[data-hidebar] .toolbar::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 12px;
+}
+
+:root[data-hidebar] .toolbar:hover,
+:root[data-hidebar] .toolbar:focus-within {
+  transform: none;
+}
+
 /* ---- tokens ---------------------------------------------------------- */
 
 .token-defs {
@@ -865,6 +898,263 @@ button.primary kbd {
 
 .grim[data-dragging] {
   cursor: grabbing;
+}
+
+/*
+ * ---- the reveal ----
+ * The end of the game is told on a page of its own colour, which a theme may choose.
+ */
+.grim[data-reveal] {
+  background: var(--reveal-bg);
+}
+
+/* A token not yet turned over is a blank of the theme's: its face, no picture, no name, a black edge. */
+.seat-token[data-face='down'] .token {
+  background:
+    var(--token-image, none) center / cover no-repeat,
+    var(--token-face);
+  border-color: #000;
+  border-style: solid;
+}
+
+/*
+ * Turned over, a token spins like a coin: four half turns, each a squeeze to its edge and back,
+ * so nothing is ever seen mirrored. Its back is always blank; see `token-blank`.
+ */
+.token {
+  --bloom: rgb(255 236 190 / 0.4);
+}
+
+.token[data-alignment='good'] {
+  --bloom: rgb(77 155 255 / 0.6);
+}
+
+.token[data-alignment='evil'] {
+  --bloom: rgb(255 77 66 / 0.6);
+}
+
+.seat-token[data-face='up'] .token {
+  animation:
+    token-spin 0.85s linear,
+    token-bloom 0.85s;
+}
+
+.seat-token[data-face='up'] .token::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * max(2px, var(--token) * 0.028));
+  border-radius: 50%;
+  border: max(2px, calc(var(--token) * 0.028)) solid #000;
+  background:
+    var(--token-image, none) center / cover no-repeat,
+    var(--token-face);
+  opacity: 0;
+  pointer-events: none;
+  animation: token-blank 0.85s linear;
+}
+
+@keyframes token-spin {
+  0% {
+    transform: scale(1, 1);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+
+  12.5% {
+    transform: scale(0.022, 1.08);
+    animation-timing-function: cubic-bezier(0.36, 0.5, 0.64, 1);
+  }
+
+  25% {
+    transform: scale(1.16, 1.16);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+
+  37.5% {
+    transform: scale(0.024, 1.22);
+    animation-timing-function: cubic-bezier(0.36, 0.5, 0.64, 1);
+  }
+
+  50% {
+    transform: scale(1.24, 1.24);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+
+  62.5% {
+    transform: scale(0.024, 1.2);
+    animation-timing-function: cubic-bezier(0.36, 0.5, 0.64, 1);
+  }
+
+  75% {
+    transform: scale(1.14, 1.14);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+
+  87.5% {
+    transform: scale(0.021, 1.06);
+    animation-timing-function: cubic-bezier(0.36, 0.5, 0.64, 1);
+  }
+
+  100% {
+    transform: scale(1, 1);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+}
+
+/*
+ * The blank over the face. The coin shows its front, back, front, back, front: the back is always
+ * blank, the middle front is where the blank fades off, and the last front is the token as it is.
+ * The two cuts fall where the coin is edge on.
+ */
+@keyframes token-blank {
+  from,
+  37.5% {
+    opacity: 1;
+  }
+
+  62.4% {
+    opacity: 0;
+  }
+
+  62.5%,
+  87.4% {
+    opacity: 1;
+  }
+
+  87.5%,
+  to {
+    opacity: 0;
+  }
+}
+
+/* A soft ring of its side that swells from nothing as the spin begins and is gone as it ends: one slow wave. */
+@keyframes token-bloom {
+  from,
+  to {
+    filter: drop-shadow(0 0 0 transparent);
+    animation-timing-function: ease-in-out;
+  }
+
+  50% {
+    filter: drop-shadow(0 0 calc(var(--token) * 0.1) var(--bloom));
+    animation-timing-function: ease-in-out;
+  }
+}
+
+/* Who won, in the middle of the ring. */
+.verdict {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  text-transform: uppercase;
+  pointer-events: none;
+  animation: verdict-in 0.9s ease-out;
+}
+
+.verdict strong {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1em;
+  letter-spacing: 0.04em;
+  padding-left: 0.04em;
+}
+
+.verdict span {
+  margin-top: 0.3em;
+  font-family: var(--display);
+  font-size: 0.16em;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  /* The spacing trails the last letter too: as much again before the first sets the line centred. */
+  padding-left: 0.3em;
+  color: #e9e4d6;
+}
+
+/*
+ * A hair round the letters, most of the way from the panels' colour to black, so it reads as an
+ * edge against their glow and is still of the theme.
+ */
+.verdict strong,
+.verdict span {
+  -webkit-text-stroke-color: color-mix(in srgb, rgb(var(--panel-rgb)), #000 80%);
+  paint-order: stroke fill;
+}
+
+.verdict strong {
+  -webkit-text-stroke-width: 0.018em;
+}
+
+/* The small line is a sixth the size, so its hair is more of an em to come out as wide. */
+.verdict span {
+  -webkit-text-stroke-width: 0.11em;
+}
+
+.verdict[data-side='good'] strong {
+  color: #6db4ff;
+  text-shadow: 0 0 0.35em rgb(60 140 255 / 0.55);
+}
+
+.verdict[data-side='evil'] strong {
+  color: #ff5a4d;
+  text-shadow: 0 0 0.35em rgb(255 50 40 / 0.55);
+}
+
+@keyframes verdict-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.25);
+    filter: blur(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-token[data-face='up'] .token,
+  .seat-token[data-face='up'] .token::after,
+  .verdict {
+    animation: none;
+  }
+}
+
+.result-choices {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.result-choice {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 1rem 0.6rem;
+  text-transform: uppercase;
+}
+
+.result-choice strong {
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+
+.result-choice span {
+  font-size: 0.7rem;
+  letter-spacing: 0.25em;
+  color: var(--muted);
+}
+
+.result-choice[data-side='good'] strong {
+  color: var(--good);
+}
+
+.result-choice[data-side='evil'] strong {
+  color: var(--evil);
+}
+
+.result-choice[data-on] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
 }
 
 .seat-layer {
@@ -1423,7 +1713,7 @@ input.wide {
   field-sizing: content;
   line-height: 1.3;
   font-size: 0.9rem;
-  background: var(--plate);
+  background: var(--note);
   border-radius: 8px;
   box-shadow: 0 1px 2px var(--shadow);
 }
@@ -1796,7 +2086,7 @@ input.wide {
   max-height: calc(100dvh - 4.6rem);
   display: flex;
   flex-direction: column;
-  background: var(--panel);
+  background: var(--modal);
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--line);
@@ -1804,8 +2094,16 @@ input.wide {
   box-shadow: 0 24px 60px var(--shadow);
 }
 
-.pane[data-size='wide'] {
+.pane[data-size='wide'],
+.pane[data-size='broad'] {
   width: min(58rem, 100%);
+}
+
+/* Settings has rows of colours to lay out: on a screen wider than it is tall it takes the room. */
+@media (orientation: landscape) {
+  .pane[data-size='broad'] {
+    width: min(76rem, 100%);
+  }
 }
 
 .pane-head {
@@ -2540,6 +2838,106 @@ input.wide {
   border-radius: 50%;
 }
 
+/*
+ * A colour's name takes the room there is, so what follows it lines up down the right of its
+ * column: the reset when there is one, and last the arrow, always in the same place.
+ */
+.swatch > span:not(.tie) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The arrow that ties one colour to another, and the list it opens. */
+.tie {
+  display: inline-flex;
+  order: 2;
+}
+
+/* The list hangs under the whole row, from its left edge, so it stays inside the editor. */
+.swatch {
+  position: relative;
+}
+
+.swatch .tie button {
+  opacity: 0.45;
+}
+
+.swatch:hover .tie button,
+.swatch .tie button:focus-visible,
+.swatch .tie button[aria-expanded='true'],
+.swatch .tie button[data-on] {
+  opacity: 1;
+}
+
+.swatch .tie button[data-on] {
+  color: var(--gold);
+  background: var(--accent-soft);
+}
+
+.swatch[data-tied] > span small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.tie-list {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  z-index: 6;
+  width: max-content;
+  min-width: 100%;
+  max-height: 15rem;
+  white-space: nowrap;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--tip);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px var(--shadow);
+}
+
+.tie-list[data-up] {
+  top: auto;
+  bottom: calc(100% + 3px);
+}
+
+.tie-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.28rem 0.45rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.tie-list li:hover {
+  background: var(--accent-soft);
+}
+
+.tie-list li[aria-selected='true'] {
+  color: var(--gold);
+}
+
+.tie-list li i {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+
+.tie-list li small {
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-right: 0.15rem;
+}
+
 .swatch svg {
   width: 0.7rem;
   height: 0.7rem;
@@ -2720,7 +3118,7 @@ input.wide {
   flex-direction: column;
   min-width: 13rem;
   padding: 0.3rem;
-  background: var(--panel);
+  background: var(--modal);
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--line);
@@ -2859,7 +3257,8 @@ input.wide {
   }
 
   .pane,
-  .pane[data-size='wide'] {
+  .pane[data-size='wide'],
+  .pane[data-size='broad'] {
     width: 100%;
     max-height: calc(100dvh - 6.9rem);
   }

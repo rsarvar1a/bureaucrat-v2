@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  colorOf,
   customFrom,
   DEFAULTS,
+  dimmed,
   ELEMENTS,
   fontHref,
   fontName,
@@ -9,6 +11,8 @@ import {
   reviveTheme,
   themeFile,
   themeVars,
+  tie,
+  tieable,
   freeName,
   reviveThemes,
   themeName,
@@ -17,6 +21,74 @@ import {
 } from '../src/game/theme';
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgo=';
+
+describe('tying one colour to another', () => {
+  test('a tied part is drawn as what it follows, and follows it when that changes', () => {
+    const tied = tie({ ...customFrom('light'), colors: { reveal: '#102030' } }, 'reveal', 'bg');
+    expect(tied.links).toEqual({ reveal: 'bg' });
+    // It keeps no colour of its own, and with nothing set it is the base's.
+    expect(tied.colors).toEqual({});
+    expect(colorOf(tied, 'reveal')).toBe(DEFAULTS.light.bg);
+    expect(themeVars(tied)).toEqual({ '--reveal-bg': DEFAULTS.light.bg });
+    const moved = { ...tied, colors: { bg: '#445566' } };
+    expect(themeVars(moved)).toMatchObject({ '--bg': '#445566', '--reveal-bg': '#445566' });
+    expect(colorOf({ ...moved, base: 'dark', colors: {} }, 'reveal')).toBe(DEFAULTS.dark.bg);
+    expect(touched(tied)).toBe(true);
+  });
+
+  test('ties follow one another, and none may close a circle', () => {
+    let theme = tie(customFrom('dark'), 'reveal', 'bar');
+    theme = tie(theme, 'bar', 'bg');
+    theme = { ...theme, colors: { bg: '#010203' } };
+    expect(colorOf(theme, 'reveal')).toBe('#010203');
+    expect(tieable(theme, 'bg')).not.toContain('bar');
+    expect(tieable(theme, 'bg')).not.toContain('reveal');
+    expect(tieable(theme, 'bg')).toContain('panel');
+    expect(tie(theme, 'bg', 'reveal')).toBe(theme);
+    expect(tie(theme, 'bg', 'bg')).toBe(theme);
+    expect(tie(theme, 'reveal', null).links).toEqual({ bar: 'bg' });
+  });
+
+  test('ties are saved with the theme and read back, junk and circles dropped', () => {
+    const theme = tie(customFrom('light'), 'reveal', 'bg');
+    expect(reviveTheme(JSON.parse(JSON.stringify(themeFile(theme, 'Tied'))))).toEqual(theme);
+    expect(reviveTheme({ base: 'light', links: { reveal: 'nothing', nothing: 'bg', bg: 7 } })!.links).toEqual({});
+    const round = reviveTheme({ base: 'light', links: { bg: 'bar', bar: 'bg' } })!;
+    expect(Object.keys(round.links)).toHaveLength(1);
+    expect(reviveTheme({ base: 'dark' })!.links).toEqual({});
+  });
+});
+
+describe('modals and notes have colours of their own', () => {
+  test('each sets its own property and leaves its old partner alone', () => {
+    expect(themeVars({ ...customFrom('light'), colors: { modal: '#010203', note: '#040506' } })).toEqual({
+      '--modal-rgb': '1 2 3',
+      '--note': '#040506',
+    });
+    const vars = themeVars({ ...customFrom('dark'), colors: { panel: '#101010', plate: '#202020' } });
+    expect(vars).not.toHaveProperty('--modal-rgb');
+    expect(vars).not.toHaveProperty('--note');
+    for (const base of ['light', 'dark'] as const) {
+      expect(DEFAULTS[base].modal).toBe(DEFAULTS[base].panel);
+      expect(DEFAULTS[base].note).toBe(DEFAULTS[base].plate);
+    }
+  });
+
+  test('a theme from before they were split keeps them together, by a tie', () => {
+    const old = reviveTheme({ base: 'dark', colors: { panel: '#101010', plate: '#202020', bg: '#000000' } })!;
+    expect(old.links).toEqual({ modal: 'panel', note: 'plate' });
+    expect(themeVars(old)).toMatchObject({ '--modal-rgb': '16 16 16', '--note': '#202020' });
+    // One that never touched them is left as it was, and one saved since is read as it says.
+    expect(reviveTheme({ base: 'dark', colors: { bg: '#000000' } })!.links).toEqual({});
+    expect(reviveTheme({ base: 'dark', colors: { panel: '#101010' }, links: {} })!.links).toEqual({});
+    expect(reviveTheme(JSON.parse(JSON.stringify(old)))).toEqual(old);
+  });
+});
+
+test('the reveal has a page of its own colour, half the light of the paper until changed', () => {
+  for (const base of ['light', 'dark'] as const) expect(DEFAULTS[base].reveal).toBe(dimmed(DEFAULTS[base].bg));
+  expect(themeVars({ ...customFrom('light'), colors: { reveal: '#102030' } })).toEqual({ '--reveal-bg': '#102030' });
+});
 
 describe("a theme of the user's own", () => {
   test('untouched, it sets nothing at all: it is its base', () => {
@@ -91,6 +163,7 @@ describe("a theme of the user's own", () => {
       base: 'dark' as const,
       paneOpacity: 0.6,
       colors: { bg: '#112233', good: '#abcdef' },
+      links: {},
       images: { reminder: PIXEL },
       fonts: { display: 'Cinzel' },
     };

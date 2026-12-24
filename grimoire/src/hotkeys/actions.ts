@@ -10,6 +10,7 @@ export const ACTIONS = [
   { id: 'pane.npcs', group: 'Panes', label: 'Fabled & Loric', default: { code: 'Digit3' } },
   { id: 'pane.selection', group: 'Panes', label: 'Character selection', default: { code: 'Digit4' } },
   { id: 'pane.grimoire', group: 'Panes', label: 'Grimoire (close everything)', default: { code: 'Digit5' } },
+  { id: 'pane.reveal', group: 'Panes', label: 'Reveal', default: { code: 'Digit6' } },
   { id: 'sheet.characters', group: 'Panels', label: 'Sheet: characters', default: { code: 'KeyS' } },
   { id: 'sheet.first', group: 'Panels', label: 'Sheet: first night', default: { code: 'KeyF' } },
   { id: 'sheet.other', group: 'Panels', label: 'Sheet: other nights', default: { code: 'KeyO' } },
@@ -28,6 +29,32 @@ export const ACTIONS = [
   { id: 'selection.assign', group: 'Character selection', label: 'Assign', default: { code: 'KeyD' } },
   { id: 'edit.undo', group: 'Editing', label: 'Undo', default: { code: 'KeyZ', mod: true } },
   { id: 'edit.redo', group: 'Editing', label: 'Redo', default: { code: 'KeyZ', mod: true, shift: true } },
+  { id: 'reveal.result', group: 'Reveal', label: 'Game result', default: { code: 'KeyE' } },
 ] as const satisfies readonly { id: string; group: string; label: string; default: Binding | null }[];
 
 export type ActionId = (typeof ACTIONS)[number]['id'];
+
+/** The keys that only mean anything in the reveal. */
+const REVEAL_ONLY: ReadonlySet<ActionId> = new Set(['reveal.result']);
+
+/** The keys of the game that the reveal keeps: the modes, settings, closing a pane, and undoing. */
+const REVEAL_KEEPS: ReadonlySet<ActionId> = new Set([
+  'pane.seats',
+  'pane.script',
+  'pane.npcs',
+  'pane.selection',
+  'pane.grimoire',
+  'pane.reveal',
+  'pane.settings',
+  'pane.close',
+  'edit.undo',
+  'edit.redo',
+]);
+
+/** Whether an action's key does anything: in the reveal only its own keys and the few it keeps, outside it all the rest. */
+export const usable = (id: ActionId, reveal: boolean): boolean =>
+  reveal ? REVEAL_ONLY.has(id) || REVEAL_KEEPS.has(id) : !REVEAL_ONLY.has(id);
+
+/** Whether two actions are ever live at once, and so whether sharing a key is a clash. */
+export const together = (a: ActionId, b: ActionId): boolean =>
+  [true, false].some((reveal) => usable(a, reveal) && usable(b, reveal));

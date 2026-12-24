@@ -28,6 +28,7 @@ src/
     layout.ts           #   the ring, and what dropping a dragged seat does
     library.ts          #   folders of games: move, copy, search, export and import
     night.ts            #   who wakes and in what order
+    reveal.ts           #   the reveal: a table of its own over the game's seats
     reminders.ts load.ts
   store/                # zustand: games (persisted, with undo), settings (persisted), ui (the open pane)
   hotkeys/              # actions.ts is the registry, bindings.ts the pure matching, run.ts what each does
@@ -97,6 +98,15 @@ tests/                  # bun test, pure modules only
 - **Hidden means not drawn.** With the grimoire hidden, `Grim` renders the town square: names,
   and alive / dead / dead with the vote used. Characters, reminders, bluffs and night numbers are
   not in the DOM at all, so a shared or mirrored screen has nothing to leak.
+- **The reveal is a table of its own.** Mode `6` tells the end of the game on a dimmed page: every token
+  a blank of the theme's, turned by a press, with no summary, no shrouds, no + and no ability cards. What is
+  done there lives on `Game.reveal` (`game/reveal.ts`) and never on the seats: `surfaceOf` lays it
+  over the seats as a game, so the ordinary changes run against it through `onTable`, which the
+  token and reminder panes use. A turned token's press changes what it is (a right click does on
+  either side); a name's press adds a reminder. A token still down is not looked up, so it is not
+  on the page. Leaving keeps the reveal; Start over in the toolbar wipes it, as does dealing or
+  clearing. Only the modes, settings, Escape, undo (which stops at the reveal's start) and the reveal's own
+  keys are live there (`usable` in `hotkeys/actions.ts`), which is how `E` can be two things.
 - **Storage is read defensively.** Whatever an older build left in `localStorage` goes through
   `reviveGame`, which fills in what is missing and drops what is not a game. A new field on
   `Game` or `Seat` needs a default there.
@@ -105,7 +115,8 @@ tests/                  # bun test, pure modules only
 
 Add a row to `ACTIONS` in `hotkeys/actions.ts` (id, group, label, default binding) and give the
 id something to do in `hotkeys/run.ts`; the compiler insists on the second. The settings pane
-draws its table from the list, and a test fails if two defaults share a key. Bindings match the
+draws its table from the list, and a test fails if two defaults that are ever live together share
+a key (a key for the reveal alone goes in `REVEAL_ONLY`). Bindings match the
 physical key (`event.code`), so they mean the same on any layout, and Ctrl and ⌘ are one modifier.
 
 ## Icons and data

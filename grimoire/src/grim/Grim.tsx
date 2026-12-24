@@ -26,6 +26,7 @@ import {
   swapSeats,
   tally,
 } from '../game/reduce';
+import { flip, onTable, surfaceOf, turnUp } from '../game/reveal';
 import { scriptName } from '../game/script';
 import { apply } from '../store/games';
 import { useTable } from '../store/hooks';
@@ -60,7 +61,9 @@ const useSize = () => {
 /**
  * The page: seats in a ring. With the grimoire shown, each seat carries its token, its reminders
  * and its place in the night; hidden, it is the town square, where a seat shows only who is
- * alive, dead, or dead with the vote spent, and nothing secret is drawn at all.
+ * alive, dead, or dead with the vote spent, and nothing secret is drawn at all. In the reveal it
+ * is the reveal's table, dimmed: tokens face down until pressed, no summary, nobody dead, and a
+ * token still down is not drawn as what it is.
  */
 export const Grim = () => {
   const { game, script, lookup } = useTable();
@@ -77,7 +80,9 @@ export const Grim = () => {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragged = useRef(false);
 
-  const shown = game.grimShown;
+  const reveal = game.reveal?.on ? game.reveal : null;
+  const table = useMemo(() => (reveal ? surfaceOf(game) : game), [reveal, game]);
+  const shown = game.grimShown || reveal !== null;
 
   // The ring is always in the middle of the page, whatever the side panels are doing: they lie
   // over the room a circle leaves at the sides.
@@ -96,12 +101,15 @@ export const Grim = () => {
     [game.seats.length, size.width, size.height, tokenScale, reminderScale, tokenSpacing, reminderGap, strips],
   );
   const order = useMemo(
-    () => (shown && nightBadges ? wakeOrder(script, game.night, heldIds(game), lookup) : new Map<string, number>()),
-    [shown, nightBadges, script, game, lookup],
+    () =>
+      shown && !reveal && nightBadges
+        ? wakeOrder(script, game.night, heldIds(game), lookup)
+        : new Map<string, number>(),
+    [shown, reveal, nightBadges, script, game, lookup],
   );
   const counts = tally(game, lookup);
   const setup = setupCounts(playerSeats(game, lookup).length);
-  const stacks = game.seats.map((seat) => seat.reminders.length);
+  const stacks = table.seats.map((seat) => seat.reminders.length);
   const reminderSize = ring.reminder;
 
   // What the table comes to. In the middle of the ring where there is room; on a small screen
@@ -123,7 +131,7 @@ export const Grim = () => {
       <span data-team="demon">{setup.demon}</span>
     </p>
   );
-  const nightButton = shown && nightBadges && (
+  const nightButton = shown && !reveal && nightBadges && (
     <button
       className="ghost night"
       onClick={() => apply((g) => setNight(g, g.night === 'first' ? 'other' : 'first'), false)}
@@ -148,6 +156,8 @@ export const Grim = () => {
     (what: { kind: 'seat'; index: number } | { kind: 'reminder'; seat: number; index: number; id: string }) =>
     (event: ReactPointerEvent) => {
       if (event.button !== 0 || (event.target as HTMLElement).closest('[data-nodrag]')) return;
+      // The seats are the game's, and the reveal moves nothing of the game.
+      if (reveal && what.kind === 'seat') return;
       event.stopPropagation();
       const at = local(event);
       setDrag({ ...what, pointer: event.pointerId, from: at, at, moving: false });
@@ -171,10 +181,10 @@ export const Grim = () => {
         if (seat && target?.kind === 'swap') apply((g) => swapSeats(g, seat.id, g.seats[target.index]!.id));
         if (seat && target?.kind === 'move') apply((g) => moveSeat(g, seat.id, target.index));
       } else {
-        const from = game.seats[drag.seat];
+        const from = table.seats[drag.seat];
         const target = reminderDrop(ring, stacks, at, drag);
-        const to = target && game.seats[target.seat];
-        if (from && target && to) apply((g) => moveReminder(g, from.id, drag.id, to.id, target.index));
+        const to = target && table.seats[target.seat];
+        if (from && target && to) apply(onTable((g) => moveReminder(g, from.id, drag.id, to.id, target.index)));
       }
       // The click that follows a drag is the drag letting go, not a press on what was dragged.
       dragged.current = true;
@@ -214,6 +224,7 @@ export const Grim = () => {
       ref={ref}
       className="grim"
       data-shown={shown}
+      data-reveal={reveal ? '' : undefined}
       data-dragging={drag?.moving || undefined}
       onPointerMove={move}
       onPointerUp={end}
@@ -221,7 +232,7 @@ export const Grim = () => {
       style={{ ['--token' as string]: `${ring.token}px`, ['--rtoken' as string]: `${reminderSize}px` }}
     >
       {/* Over a picture, the middle of the ring is blurred (the stylesheet shows it only then). */}
-      {!compact && game.seats.length > 0 && (
+      {!compact && !reveal && game.seats.length > 0 && (
         <div
           className="ring-blur"
           style={{
@@ -236,7 +247,23 @@ export const Grim = () => {
           <i />
         </div>
       )}
-      {compact && game.seats.length > 0 ? (
+      {reveal ? (
+        reveal.result && (
+          <div
+            key={reveal.result}
+            className="verdict"
+            data-side={reveal.result}
+            style={{
+              left: ring.cx,
+              top: ring.cy,
+              fontSize: Math.max(26, (Math.min(ring.rx, ring.ry) - ring.token * 0.5) * 0.46),
+            }}
+          >
+            <strong>{reveal.result === 'good' ? 'Good' : 'Evil'}</strong>
+            <span>has won</span>
+          </div>
+        )
+      ) : compact && game.seats.length > 0 ? (
         <>
           <div className="summary">
             <div className="summary-top">
@@ -265,12 +292,14 @@ export const Grim = () => {
         </div>
       )}
 
-      {game.seats.map((seat, index) => {
+      {table.seats.map((seat, index) => {
         const home = ring.seats[index];
         if (!home) return null;
         const moving = drag?.moving && drag.kind === 'seat' && drag.index === index;
         const at = moving ? drag.at : home;
-        const character = shown ? lookup(seat.character) : null;
+        // A token still face down in the reveal is not looked up, so what it is is nowhere on the page.
+        const up = reveal?.seats[seat.id]?.shown === true;
+        const character = (reveal ? up : shown) ? lookup(seat.character) : null;
         const life = lifeOf(seat);
         const shroud = (
           <span className="shroud" aria-label={life === 'dead' ? 'Dead' : 'Dead, vote used'}>
@@ -302,7 +331,7 @@ export const Grim = () => {
                     style={{ left: spot.x, top: spot.y }}
                     data-lifted={lifted || undefined}
                     onPointerDown={begin({ kind: 'reminder', seat: index, index: n, id: reminder.id })}
-                    title={`${lookup(reminder.character)?.name ?? 'Custom'}: ${reminder.text}`}
+                    title={reveal ? undefined : `${lookup(reminder.character)?.name ?? 'Custom'}: ${reminder.text}`}
                   >
                     <ReminderToken character={lookup(reminder.character)} text={reminder.text} />
                     <button
@@ -310,7 +339,7 @@ export const Grim = () => {
                       data-nodrag
                       aria-label="Remove reminder"
                       title="Remove"
-                      onClick={() => apply((g) => removeReminder(g, seat.id, reminder.id))}
+                      onClick={() => apply(onTable((g) => removeReminder(g, seat.id, reminder.id)))}
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
@@ -332,7 +361,7 @@ export const Grim = () => {
                   </div>
                 );
               })}
-            {shown && !drag?.moving && (
+            {shown && !reveal && !drag?.moving && (
               <button
                 className="reminder-add"
                 style={{
@@ -357,7 +386,25 @@ export const Grim = () => {
               data-target={(seatDrop?.kind === 'swap' && seatDrop.index === index) || undefined}
               onPointerDown={begin({ kind: 'seat', index })}
             >
-              {shown ? (
+              {reveal ? (
+                // Face down, a press turns it over as what the seat truly holds, and a right click chooses what it is first.
+                // Face up, a press changes what it is, and a right click turns it back down. Face up, a press (or a right click either way) changes what it is.
+                <button
+                  className="seat-token"
+                  data-face={up ? 'up' : 'down'}
+                  aria-label={up ? (character?.name ?? 'No character') : `Turn over ${name}`}
+                  onClick={press(() =>
+                    up ? open({ kind: 'token', seatId: seat.id }) : apply((g) => turnUp(g, seat.id)),
+                  )}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    if (up) apply((g) => flip(g, seat.id, false));
+                    else open({ kind: 'token', seatId: seat.id });
+                  }}
+                >
+                  <Token character={character} alignment={up ? seat.alignment : null} empty="" />
+                </button>
+              ) : shown ? (
                 <button
                   className="seat-token"
                   onClick={press(() => open({ kind: 'token', seatId: seat.id }))}
@@ -390,8 +437,13 @@ export const Grim = () => {
               {shown && life !== 'alive' && shroud}
               <button
                 className="nameplate"
+                // In the reveal a name is where its reminders are added: nothing else there needs a seat's pane.
                 onClick={press(() =>
-                  shown ? open({ kind: 'seat', seatId: seat.id }) : apply((g) => cycleLife(g, seat.id)),
+                  reveal
+                    ? open({ kind: 'reminder', seatId: seat.id })
+                    : shown
+                      ? open({ kind: 'seat', seatId: seat.id })
+                      : apply((g) => cycleLife(g, seat.id)),
                 )}
               >
                 <span className="name">{name}</span>
@@ -404,7 +456,7 @@ export const Grim = () => {
 
       {gap && <span className="gap" style={{ left: gap.x, top: gap.y }} />}
       {slot && <span className="slot" style={{ left: slot.x, top: slot.y }} />}
-      {tip.card}
+      {!reveal && tip.card}
     </main>
   );
 };

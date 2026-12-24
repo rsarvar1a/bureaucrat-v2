@@ -4,7 +4,8 @@ import { useUi } from '../store/ui';
 type Props = {
   /** Left out, the pane has no header at all: it is a box of whatever is in it, closed by a click outside or the close key. */
   title?: ReactNode;
-  size?: 'narrow' | 'wide';
+  /** `broad` is `wide` that, on a screen wider than it is tall, takes more of the width. */
+  size?: 'narrow' | 'wide' | 'broad';
   footer?: ReactNode;
   children: ReactNode;
 };

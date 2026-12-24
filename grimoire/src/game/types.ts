@@ -37,6 +37,21 @@ export type ScriptChoice = { kind: 'edition'; edition: EditionId } | { kind: 'cu
 
 export type Night = 'first' | 'other';
 
+/** One seat as the reveal tells it: a token that may differ from the true one, face down until flipped, and reminders of its own. */
+export type RevealSeat = {
+  character: string | null;
+  alignment: Alignment | null;
+  shown: boolean;
+  reminders: Reminder[];
+};
+
+/**
+ * The end of the game, told one token at a time on a table of its own: nothing done here touches
+ * the seats. `on` is whether the page is showing it; `result` is who is written in the middle as
+ * having won.
+ */
+export type Reveal = { on: boolean; seats: Record<string, RevealSeat>; result: Alignment | null };
+
 export type Bluffs = [string | null, string | null, string | null];
 
 /**
@@ -57,4 +72,5 @@ export type Game = {
   background: Background | null;
   night: Night;
   grimShown: boolean;
+  reveal: Reveal | null;
 };

@@ -3,6 +3,7 @@ import { Segmented } from '../components/Controls';
 import { Modal } from '../components/Modal';
 import { AlignmentCycle, FOOTER, TokenBox } from '../components/TokenBox';
 import { setAlignment, setCharacter } from '../game/reduce';
+import { flip, isFaceUp, onTable, revealing, tableOf } from '../game/reveal';
 import { groupByTeam, otherTravellers } from '../game/script';
 import { apply } from '../store/games';
 import { useTable } from '../store/hooks';
@@ -12,13 +13,15 @@ import { useUi } from '../store/ui';
  * What a click on a token opens: the box of characters to put on the seat. The button under it is
  * the seat's alignment, set at once and shown on every token in the box. The box is the script's
  * own characters, its Travellers among them; the official Travellers it leaves out are a second box.
+ * In the reveal it is the reveal's token that changes, and a second button turns it over.
  */
 const TABS = 46;
 
 export const TokenPane = ({ seatId }: { seatId: string }) => {
   const { game, script } = useTable();
   const close = useUi((state) => state.close);
-  const seat = game.seats.find((s) => s.id === seatId);
+  const reveal = revealing(game);
+  const seat = tableOf(game).seats.find((s) => s.id === seatId);
 
   const own = useMemo(
     () => groupByTeam(script.characters.filter((c) => c.team !== 'fabled' && c.team !== 'loric')),
@@ -33,7 +36,7 @@ export const TokenPane = ({ seatId }: { seatId: string }) => {
   if (!seat) return null;
 
   const pick = (character: string | null) => {
-    apply((g) => setCharacter(g, seat.id, character));
+    apply(onTable((g) => setCharacter(g, seat.id, character)));
     close();
   };
 
@@ -42,9 +45,20 @@ export const TokenPane = ({ seatId }: { seatId: string }) => {
       footer={
         <>
           <span className="spacer" />
+          {reveal && (
+            <button
+              className="ghost"
+              onClick={() => {
+                apply((g) => flip(g, seat.id));
+                close();
+              }}
+            >
+              {isFaceUp(game, seat.id) ? 'Face down' : 'Face up'}
+            </button>
+          )}
           <AlignmentCycle
             value={seat.alignment}
-            onChange={(alignment) => apply((g) => setAlignment(g, seat.id, alignment))}
+            onChange={(alignment) => apply(onTable((g) => setAlignment(g, seat.id, alignment)))}
           />
         </>
       }

@@ -197,6 +197,21 @@ describe('reminders, bluffs and non-players', () => {
     expect(setScript(game, { kind: 'edition', edition: 'tb' })).toBe(game);
   });
 
+  test('a Fabled the script brought leaves with it, and one the Storyteller chose stays', () => {
+    const homebrew = [
+      { id: '_meta', name: 'Mine' },
+      'chef',
+      'imp',
+      'djinn',
+      { id: 'mine_warden', name: 'Warden', team: 'fabled', ability: 'Something of its own.' },
+    ];
+    let game = setScript(table('A'), { kind: 'custom', raw: homebrew, source: 'test' });
+    for (const npc of ['djinn', 'mine_warden', 'doomsayer']) game = toggleNpc(game, npc);
+    expect(game.npcs).toEqual(['djinn', 'mine_warden', 'doomsayer']);
+    // The script's own two go; the official one picked beside them is still in the box, and stays.
+    expect(setScript(game, { kind: 'edition', edition: 'bmr' }).npcs).toEqual(['doomsayer']);
+  });
+
   test("clearing the seats takes the table down and leaves what is the evening's", () => {
     const played = addNote(setBackground(table(), { kind: 'asset', id: 'one' }), 'kept');
     const cleared = clearSeats(played);

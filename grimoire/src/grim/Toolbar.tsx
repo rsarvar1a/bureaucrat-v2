@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Kbd } from '../components/Controls';
 import type { ActionId } from '../hotkeys/actions';
 import { run } from '../hotkeys/run';
-import { useGame, useGames } from '../store/games';
+import { maySteps, restartReveal } from '../game/reveal';
+import { apply, useGame, useGames } from '../store/games';
 import { useKey } from '../store/hooks';
 import { useCompact } from '../store/screen';
 import { useSettings } from '../store/settings';
@@ -80,7 +81,20 @@ const GearIcon = () => (
   </svg>
 );
 
-const isOpen = (pane: Pane | null, kind: Pane['kind']) => pane?.kind === kind;
+const PinIcon = ({ off }: { off: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M9 3h6l-1 6 3.5 3.5v1.5h-11v-1.5L10 9 9 3zM12 14v7" />
+    {off && <path d="M4 4l16 16" />}
+  </svg>
+);
+
+const FlagIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M5 21V4M5 4h13l-3 4.5 3 4.5H5" />
+  </svg>
+);
+
+const isOpen = (pane: Pane | null, kind: Pane['kind'] | null) => pane?.kind === kind;
 
 /** The bar along the top: the game, the five modes, and the rest. Every button is a hotkey's action. */
 const MenuIcon = () => (
@@ -95,6 +109,7 @@ const MENU = [
   { action: 'pane.script', label: 'Script', kind: 'script' },
   { action: 'pane.npcs', label: 'Fabled & Loric', kind: 'npcs' },
   { action: 'pane.selection', label: 'Characters', kind: 'selection' },
+  { action: 'pane.reveal', label: 'Reveal', kind: null },
   { action: 'pane.state', label: 'Gamestate', kind: 'state' },
   { action: 'grim.clear', label: 'Clear the grimoire', kind: 'clear' },
   { action: 'pane.settings', label: 'Settings', kind: 'settings' },
@@ -104,15 +119,37 @@ export const Toolbar = () => {
   const game = useGame();
   const pane = useUi((state) => state.pane);
   const panels = useSettings((state) => state.panels);
-  const canUndo = useGames((state) => (state.history[state.currentId]?.past.length ?? 0) > 0);
-  const canRedo = useGames((state) => (state.history[state.currentId]?.future.length ?? 0) > 0);
+  const reveal = game.reveal?.on === true;
+  // In the reveal, undo and redo step through the reveal alone.
+  const canUndo = useGames((state) => maySteps(game, state.history[state.currentId]?.past.at(-1)));
+  const canRedo = useGames((state) => maySteps(game, state.history[state.currentId]?.future[0]));
 
+  const hideBar = useSettings((state) => state.hideBar);
+  const setSetting = useSettings((state) => state.set);
+  // Pinned, the bar stays; unpinned, it goes out of sight until the pointer is at the top of the page.
+  const pin = (
+    <button
+      className="tool tool-icon"
+      aria-pressed={!hideBar}
+      aria-label={hideBar ? 'Keep the toolbar in sight' : 'Hide the toolbar when not in use'}
+      title={hideBar ? 'Keep the toolbar in sight' : 'Hide the toolbar when not in use'}
+      data-on={!hideBar || undefined}
+      onClick={() => setSetting({ hideBar: !hideBar })}
+    >
+      <PinIcon off={hideBar} />
+    </button>
+  );
   const compact = useCompact();
   const [menu, setMenu] = useState(false);
 
   const eye = (
     <Action action="grim.toggle" on={!game.grimShown} icon={game.grimShown ? <EyeIcon /> : <EyeOffIcon />}>
       {game.grimShown ? 'Hide the grimoire' : 'Show the grimoire'}
+    </Action>
+  );
+  const result = (
+    <Action action="reveal.result" on={isOpen(pane, 'result')} icon={compact ? <FlagIcon /> : undefined}>
+      {compact ? 'Game result' : 'Result'}
     </Action>
   );
   const undo = (
@@ -130,6 +167,7 @@ export const Toolbar = () => {
   if (compact)
     return (
       <nav className="toolbar" data-compact>
+        {pin}
         <button
           className="tool game-name"
           data-on={isOpen(pane, 'games') || undefined}
@@ -138,7 +176,7 @@ export const Toolbar = () => {
           <strong>{game.name}</strong>
         </button>
         <div className="tools">
-          {eye}
+          {reveal ? result : eye}
           {undo}
           {redo}
           <button
@@ -160,7 +198,7 @@ export const Toolbar = () => {
                 <button
                   key={item.action}
                   role="menuitem"
-                  data-on={isOpen(pane, item.kind) || undefined}
+                  data-on={(item.kind === null ? reveal : isOpen(pane, item.kind)) || undefined}
                   onClick={() => {
                     setMenu(false);
                     run(item.action);
@@ -169,6 +207,17 @@ export const Toolbar = () => {
                   {item.label}
                 </button>
               ))}
+              {reveal && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    apply(restartReveal);
+                  }}
+                >
+                  Start the reveal over
+                </button>
+              )}
             </div>
           </>
         )}
@@ -178,6 +227,7 @@ export const Toolbar = () => {
   return (
     <nav className="toolbar">
       <div className="tools">
+        {pin}
         <Action action="pane.games" on={isOpen(pane, 'games')}>
           <strong>{game.name}</strong>
         </Action>
@@ -195,30 +245,47 @@ export const Toolbar = () => {
         <Action action="pane.selection" on={isOpen(pane, 'selection')}>
           Characters
         </Action>
-        <Action action="pane.grimoire" on={pane === null}>
+        <Action action="pane.grimoire" on={pane === null && !reveal}>
           Grimoire
         </Action>
-      </div>
-      <div className="tools">
-        <Action action="panel.left" on={panels.left.open}>
-          Bluffs
-        </Action>
-        <Action action="panel.notes" on={panels.notes.open}>
-          Notes
-        </Action>
-        <Action action="sheet.characters" on={panels.right.open}>
-          Sheet
-        </Action>
-        <Action action="pane.state" on={isOpen(pane, 'state')}>
-          State
-        </Action>
-        {eye}
-        {undo}
-        {redo}
-        <Action action="pane.settings" on={isOpen(pane, 'settings')} icon={<GearIcon />}>
-          Settings
+        <Action action="pane.reveal" on={reveal}>
+          Reveal
         </Action>
       </div>
+      {reveal ? (
+        <div className="tools">
+          {result}
+          <button className="tool" onClick={() => apply(restartReveal)} title="Every token face down again">
+            <span>Start over</span>
+          </button>
+          {undo}
+          {redo}
+          <Action action="pane.settings" on={isOpen(pane, 'settings')} icon={<GearIcon />}>
+            Settings
+          </Action>
+        </div>
+      ) : (
+        <div className="tools">
+          <Action action="panel.left" on={panels.left.open}>
+            Bluffs
+          </Action>
+          <Action action="panel.notes" on={panels.notes.open}>
+            Notes
+          </Action>
+          <Action action="sheet.characters" on={panels.right.open}>
+            Sheet
+          </Action>
+          <Action action="pane.state" on={isOpen(pane, 'state')}>
+            State
+          </Action>
+          {eye}
+          {undo}
+          {redo}
+          <Action action="pane.settings" on={isOpen(pane, 'settings')} icon={<GearIcon />}>
+            Settings
+          </Action>
+        </div>
+      )}
     </nav>
   );
 };

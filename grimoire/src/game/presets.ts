@@ -1,4 +1,4 @@
-import { customFrom, type BaseTheme, type NamedTheme } from './theme';
+import { customFrom, dimmed, type BaseTheme, type NamedTheme } from './theme';
 
 /**
  * Themes to begin with: palettes people already know from their editors and terminals, laid over
@@ -32,7 +32,9 @@ const preset = (id: string, name: string, base: BaseTheme, palette: Palette): Na
         glow: palette.surface,
         bar: palette.deep,
         panel: palette.surface,
+        modal: palette.surface,
         plate: base === 'dark' ? palette.deep : palette.surface,
+        note: base === 'dark' ? palette.deep : palette.surface,
         text: palette.text,
         muted: palette.muted,
         title: palette.title,
@@ -44,6 +46,7 @@ const preset = (id: string, name: string, base: BaseTheme, palette: Palette): Na
         minion,
         evil,
         traveler,
+        reveal: dimmed(palette.bg),
       },
     },
   };

@@ -1,9 +1,10 @@
 import { bagSize, deal, playerSeats, randomBag, setGrimShown, setNight, MAX_SEATS } from '../game/reduce';
+import { enterReveal, leaveReveal, maySteps, revealing } from '../game/reveal';
 import { lookupFor, scriptOf } from '../game/script';
 import { apply, currentGame, useGames } from '../store/games';
 import type { Night } from '../game/types';
 import { useSettings } from '../store/settings';
-import { useUi } from '../store/ui';
+import { useUi, type Pane } from '../store/ui';
 import type { ActionId } from './actions';
 
 /** Draws a random bag for the table. False when the table or the script cannot make one. */
@@ -46,13 +47,32 @@ const showSheet = (tab: 'characters' | Night) => {
   if (tab !== 'characters') apply((game) => setNight(game, tab), false);
 };
 
+/** One of the numbered modes: out of the reveal, which is kept as it stands, and onto a pane or none. */
+const mode = (pane: Pane | null) => {
+  apply(leaveReveal, false);
+  if (pane) ui().toggle(pane);
+  else ui().close();
+};
+
+/** Undo or redo, which in the reveal stops at the reveal's own beginning. */
+const step = (way: 'undo' | 'redo') => {
+  const { history, currentId } = useGames.getState();
+  const own = history[currentId];
+  const other = way === 'undo' ? own?.past.at(-1) : own?.future[0];
+  if (maySteps(currentGame(), other)) useGames.getState()[way]();
+};
+
 /** What each action does. A pane's own actions do nothing while another pane, or none, is open. */
 const RUN: Record<ActionId, () => void> = {
-  'pane.seats': () => ui().toggle({ kind: 'seats' }),
-  'pane.script': () => ui().toggle({ kind: 'script' }),
-  'pane.npcs': () => ui().toggle({ kind: 'npcs' }),
-  'pane.selection': () => ui().toggle({ kind: 'selection' }),
-  'pane.grimoire': () => ui().close(),
+  'pane.seats': () => mode({ kind: 'seats' }),
+  'pane.script': () => mode({ kind: 'script' }),
+  'pane.npcs': () => mode({ kind: 'npcs' }),
+  'pane.selection': () => mode({ kind: 'selection' }),
+  'pane.grimoire': () => mode(null),
+  'pane.reveal': () => {
+    ui().close();
+    apply(revealing(currentGame()) ? leaveReveal : enterReveal, false);
+  },
   'sheet.characters': () => showSheet('characters'),
   'sheet.first': () => showSheet('first'),
   'sheet.other': () => showSheet('other'),
@@ -78,8 +98,11 @@ const RUN: Record<ActionId, () => void> = {
   'selection.assign': () => {
     if (ui().pane?.kind === 'selection' && assignBag()) ui().close();
   },
-  'edit.undo': () => useGames.getState().undo(),
-  'edit.redo': () => useGames.getState().redo(),
+  'edit.undo': () => step('undo'),
+  'edit.redo': () => step('redo'),
+  'reveal.result': () => {
+    if (revealing(currentGame())) ui().toggle({ kind: 'result' });
+  },
 };
 
 export const run = (action: ActionId): void => RUN[action]();

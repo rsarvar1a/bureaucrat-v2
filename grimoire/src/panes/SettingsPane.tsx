@@ -3,7 +3,7 @@ import { useTouch } from '../store/screen';
 import { Field, Segmented } from '../components/Controls';
 import { REMINDER_GAP } from '../game/layout';
 import { Modal } from '../components/Modal';
-import { ACTIONS, type ActionId } from '../hotkeys/actions';
+import { ACTIONS, together, type ActionId } from '../hotkeys/actions';
 import { bindingOf, conflicts, formatBinding } from '../hotkeys/bindings';
 import { isMac, useBindings } from '../store/hooks';
 import { customFrom, touched } from '../game/theme';
@@ -58,10 +58,20 @@ const Slider = ({ label, setting, min, max, initial = 1, format = percent }: Sli
 export const SettingsPane = () => {
   // Keys are for a keyboard: a touch screen is not shown a table of them.
   const touch = useTouch();
-  const { bindings: overrides, bind, resetBinding, resetBindings, theme, custom, nightBadges, set } = useSettings();
+  const {
+    bindings: overrides,
+    bind,
+    resetBinding,
+    resetBindings,
+    theme,
+    custom,
+    nightBadges,
+    hideBar,
+    set,
+  } = useSettings();
   const setCapturing = useUi((state) => state.setCapturing);
   const bindings = useBindings();
-  const clashes = useMemo(() => conflicts(bindings), [bindings]);
+  const clashes = useMemo(() => conflicts(bindings, together), [bindings]);
   const [capturing, setCapture] = useState<ActionId | null>(null);
 
   // While a row waits for its key, every key press is that row's: Escape gives up, Backspace
@@ -92,7 +102,7 @@ export const SettingsPane = () => {
   return (
     <Modal
       title="Settings"
-      size="wide"
+      size="broad"
       footer={
         <p className="muted small">
           This is an unofficial tool. Blood on the Clocktower, its characters and their artwork are trademarks and
@@ -138,6 +148,13 @@ export const SettingsPane = () => {
             onChange={(event) => set({ nightBadges: event.target.checked })}
           />
           Number the tokens in the order they wake
+        </label>
+      </Field>
+
+      <Field label="Toolbar">
+        <label className="check">
+          <input type="checkbox" checked={hideBar} onChange={(event) => set({ hideBar: event.target.checked })} />
+          Hide it until the pointer is at the top of the page
         </label>
       </Field>
 

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ColorPicker } from '../components/ColorPicker';
 import { Segmented } from '../components/Controls';
 import {
+  colorOf,
   customFrom,
-  DEFAULTS,
   freeName,
   themeName,
   ELEMENTS,
@@ -13,6 +13,8 @@ import {
   PANE_OPACITY,
   reviveTheme,
   themeFile,
+  tie,
+  tieable,
   touched,
   type CustomTheme,
   type FontKey,
@@ -87,6 +89,98 @@ const discImage = async (file: Blob): Promise<string | null> => {
   } catch {
     return null;
   }
+};
+
+const LABEL = Object.fromEntries(ELEMENTS.map((element) => [element.key, element])) as Record<
+  ThemeKey,
+  (typeof ELEMENTS)[number]
+>;
+
+/**
+ * The arrow beside a colour: it opens a list of the other parts, and choosing one ties this colour
+ * to that one, to follow it from then on. The list opens upward when it is low on the screen.
+ */
+const TieMenu = ({ theme, at, onTie }: { theme: CustomTheme; at: ThemeKey; onTie: (to: ThemeKey | null) => void }) => {
+  const [open, setOpen] = useState<'down' | 'up' | null>(null);
+  const root = useRef<HTMLSpanElement>(null);
+  const tied = theme.links[at];
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setOpen(null);
+    };
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', escape, true);
+    return () => {
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('keydown', escape, true);
+    };
+  }, [open]);
+  const label = LABEL[at].label;
+  return (
+    <span className="tie" ref={root}>
+      <button
+        className="ghost"
+        aria-label={`Tie ${label} to another colour`}
+        aria-haspopup="listbox"
+        aria-expanded={open !== null}
+        data-on={tied ? true : undefined}
+        title={tied ? `Follows ${LABEL[tied].group}: ${LABEL[tied].label}` : 'Take this colour from another'}
+        onClick={(event) =>
+          setOpen(
+            open ? null : event.currentTarget.getBoundingClientRect().top > window.innerHeight * 0.55 ? 'up' : 'down',
+          )
+        }
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5M14 4h6v6M20 4l-9 9" />
+        </svg>
+      </button>
+      {open && (
+        <ul
+          className="tie-list"
+          role="listbox"
+          aria-label={`What ${label} follows`}
+          data-up={open === 'up' || undefined}
+        >
+          {tied && (
+            <li
+              role="option"
+              aria-selected={false}
+              onClick={() => {
+                onTie(null);
+                setOpen(null);
+              }}
+            >
+              <i />
+              <span>Its own colour</span>
+            </li>
+          )}
+          {tieable(theme, at).map((key) => (
+            <li
+              key={key}
+              role="option"
+              aria-selected={tied === key}
+              onClick={() => {
+                onTie(key);
+                setOpen(null);
+              }}
+            >
+              <i style={{ background: colorOf(theme, key) }} />
+              <span>
+                <small>{LABEL[key].group}</small> {LABEL[key].label}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </span>
+  );
 };
 
 const Cross = () => (
@@ -236,7 +330,14 @@ export const ThemeEditor = () => {
     else next[key as string] = value;
     change({ [part]: next });
   };
-  const paint = (key: ThemeKey, color: string | null) => put('colors', key, color);
+  // A colour chosen by hand is the part's own again: the tie, if it had one, is let go. So is one reset.
+  const paint = (key: ThemeKey, color: string | null) => {
+    const free = tie(custom, key, null);
+    const colors = { ...free.colors };
+    if (color === null) delete colors[key];
+    else colors[key] = color;
+    set({ custom: { ...free, colors } });
+  };
 
   const save = () => {
     const url = URL.createObjectURL(
@@ -422,14 +523,23 @@ export const ThemeEditor = () => {
               <h4>{group}</h4>
               <div className="swatches">
                 {ELEMENTS.filter((element) => element.group === group).map(({ key, label }) => (
-                  <span key={key} className="swatch" data-set={custom.colors[key] ? true : undefined}>
-                    <ColorPicker
-                      label={label}
-                      value={custom.colors[key] ?? DEFAULTS[custom.base][key]}
-                      onChange={(color) => paint(key, color)}
-                    />
-                    <span>{label}</span>
-                    {custom.colors[key] && (
+                  <span
+                    key={key}
+                    className="swatch"
+                    data-set={custom.colors[key] || custom.links[key] ? true : undefined}
+                    data-tied={custom.links[key] ? true : undefined}
+                  >
+                    <ColorPicker label={label} value={colorOf(custom, key)} onChange={(color) => paint(key, color)} />
+                    <span>
+                      {label}
+                      {custom.links[key] && (
+                        <small>
+                          {LABEL[custom.links[key]].group}: {LABEL[custom.links[key]].label}
+                        </small>
+                      )}
+                    </span>
+                    <TieMenu theme={custom} at={key} onTie={(to) => set({ custom: tie(custom, key, to) })} />
+                    {(custom.colors[key] || custom.links[key]) && (
                       <button
                         className="ghost"
                         aria-label={`Reset ${label}`}

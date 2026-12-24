@@ -41,6 +41,8 @@ type SettingsState = {
   reminderGap: number;
   /** Whether tokens carry their place in the night order. */
   nightBadges: boolean;
+  /** Whether the toolbar stays out of sight until the pointer goes to the top of the page. */
+  hideBar: boolean;
   panels: Record<PanelId, PanelState>;
   /** Which tab the script panel is on. Of the two night tabs, the game's own `night` says which. */
   scriptTab: ScriptTab;
@@ -66,6 +68,7 @@ type SettingsState = {
         | 'tokenSpacing'
         | 'reminderGap'
         | 'nightBadges'
+        | 'hideBar'
         | 'scriptTab'
       >
     >,
@@ -104,6 +107,7 @@ export const useSettings = create<SettingsState>()(
       tokenSpacing: 1,
       reminderGap: REMINDER_GAP,
       nightBadges: true,
+      hideBar: false,
       panels: { left: { open: roomy, at: null }, right: { open: roomy, at: null }, notes: { open: roomy, at: null } },
       scriptTab: 'characters',
 
@@ -171,6 +175,7 @@ export const useSettings = create<SettingsState>()(
         tokenSpacing,
         reminderGap,
         nightBadges,
+        hideBar,
         panels,
         scriptTab,
       }) => ({
@@ -185,6 +190,7 @@ export const useSettings = create<SettingsState>()(
         tokenSpacing,
         reminderGap,
         nightBadges,
+        hideBar,
         panels,
         scriptTab,
       }),

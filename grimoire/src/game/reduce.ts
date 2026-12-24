@@ -1,7 +1,8 @@
 import { MAX_PLAYERS, setupCounts } from '@clocktower/setup';
 import type { ParsedScript } from '@clocktower/parse';
 import { newId } from './ids';
-import { CORE_TEAMS, isCore, type Lookup } from './script';
+import { reviveReveal } from './reveal';
+import { CORE_TEAMS, isCore, npcChoices, scriptOf, type Lookup } from './script';
 import type { Alignment, Bluffs, Game, Night, Reminder, ScriptChoice, Seat, Note, Background } from './types';
 
 /**
@@ -35,6 +36,7 @@ export const newGame = (name: string, now = Date.now()): Game => ({
   background: null,
   night: 'first',
   grimShown: true,
+  reveal: null,
 });
 
 /** What a seat is called when it has no name yet. */
@@ -148,9 +150,21 @@ export const moveReminder = (game: Game, fromSeat: string, reminderId: string, t
  * A different script clears the grimoire: the tokens, reminders, bluffs and bag were all chosen
  * from the old one and may not be on the new one at all. The seats stay, as do the notes. The
  * same script chosen again changes nothing.
+ *
+ * A Fabled or Loric that the old script brought with it goes with it; so does any the new one
+ * could not offer, since one the box does not show could never be put back. One the Storyteller
+ * chose from the official ones stays.
  */
-export const setScript = (game: Game, script: ScriptChoice): Game =>
-  JSON.stringify(script) === JSON.stringify(game.script) ? game : { ...clearTable(game), script };
+export const setScript = (game: Game, script: ScriptChoice): Game => {
+  if (JSON.stringify(script) === JSON.stringify(game.script)) return game;
+  const brought = new Set(scriptOf(game.script).characters.map((character) => character.id));
+  const offered = new Set(npcChoices(scriptOf(script)).map((character) => character.id));
+  return {
+    ...clearTable(game),
+    script,
+    npcs: game.npcs.filter((id) => !brought.has(id) && offered.has(id)),
+  };
+};
 
 export const toggleNpc = (game: Game, id: string): Game => ({
   ...game,
@@ -320,6 +334,8 @@ export const deal = (game: Game, lookup: Lookup, rng: Rng = Math.random): Game =
   let next = 0;
   return {
     ...game,
+    // A reveal was of the tokens before these.
+    reveal: null,
     seats: game.seats.map((seat) => {
       if (!players.has(seat.id)) return seat;
       const token = tokens[next++];
@@ -349,6 +365,7 @@ const clearedTable = (game: Game): Game => ({
   bluffs: [null, null, null],
   bag: {},
   night: 'first',
+  reveal: null,
 });
 
 export type Tally = { players: number; travellers: number; alive: number; votes: number; majority: number };
@@ -420,5 +437,6 @@ export const reviveGame = (raw: unknown): Game | null => {
     background: reviveBackground(record.background),
     night: record.night === 'other' ? 'other' : 'first',
     grimShown: record.grimShown !== false,
+    reveal: reviveReveal(record.reveal),
   };
 };

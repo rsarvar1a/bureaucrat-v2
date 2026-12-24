@@ -52,8 +52,20 @@ export const App = () => {
       });
     return () => links.forEach((link) => link.remove());
   }, [display, body]);
+  // Hidden, the toolbar leaves the page to the table and comes back under a pointer at the top edge.
+  const hideBar = useSettings((state) => state.hideBar);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!hideBar) return;
+    root.dataset['hidebar'] = '';
+    return () => {
+      delete root.dataset['hidebar'];
+    };
+  }, [hideBar]);
   const compact = useCompact();
-  const background = useBackgroundUrl(useGame().background);
+  const game = useGame();
+  const reveal = game.reveal?.on === true;
+  const background = useBackgroundUrl(game.background);
   // A game's picture lies under the whole page, toolbar and all, so it is the page's and not the stage's.
   useEffect(() => {
     const root = document.documentElement;
@@ -75,11 +87,16 @@ export const App = () => {
       <Toolbar />
       <div className="stage">
         <Grim />
-        <TokensPanel />
-        <NotesPanel />
-        <ScriptPanel />
+        {/* The reveal is the ring and nothing beside it. */}
+        {!reveal && (
+          <>
+            <TokensPanel />
+            <NotesPanel />
+            <ScriptPanel />
+          </>
+        )}
       </div>
-      {compact && <Dock />}
+      {compact && !reveal && <Dock />}
       <Panes />
     </>
   );

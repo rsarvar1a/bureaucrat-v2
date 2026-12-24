@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ACTIONS } from '../src/hotkeys/actions';
+import { ACTIONS, together, usable } from '../src/hotkeys/actions';
 import { actionFor, bindingOf, conflicts, effective, formatBinding, sameBinding } from '../src/hotkeys/bindings';
 
 const key = (
@@ -45,16 +45,47 @@ describe('writing a binding out', () => {
 describe('the defaults', () => {
   const defaults = effective(ACTIONS, {});
 
-  test('the five modes are on the number keys', () => {
+  test('the modes are on the number keys', () => {
     expect(defaults['pane.seats']).toEqual({ code: 'Digit1' });
     expect(defaults['pane.script']).toEqual({ code: 'Digit2' });
     expect(defaults['pane.npcs']).toEqual({ code: 'Digit3' });
     expect(defaults['pane.selection']).toEqual({ code: 'Digit4' });
     expect(defaults['pane.grimoire']).toEqual({ code: 'Digit5' });
+    expect(defaults['pane.reveal']).toEqual({ code: 'Digit6' });
   });
 
   test('no two actions share a key out of the box', () => {
-    expect(conflicts(defaults)).toEqual({});
+    expect(conflicts(defaults, together)).toEqual({});
+  });
+
+  test('E is the gamestate in the game and the result in the reveal', () => {
+    expect(actionFor(defaults, { code: 'KeyE' }, (id) => usable(id, false))).toBe('pane.state');
+    expect(actionFor(defaults, { code: 'KeyE' }, (id) => usable(id, true))).toBe('reveal.result');
+  });
+
+  test('in the reveal only the modes, its own keys, settings, closing and undoing are live', () => {
+    const live = ACTIONS.map((action) => action.id).filter((id) => usable(id, true));
+    expect(live).toEqual([
+      'pane.seats',
+      'pane.script',
+      'pane.npcs',
+      'pane.selection',
+      'pane.grimoire',
+      'pane.reveal',
+      'pane.settings',
+      'pane.close',
+      'edit.undo',
+      'edit.redo',
+      'reveal.result',
+    ]);
+    expect(actionFor(defaults, { code: 'KeyG' }, (id) => usable(id, true))).toBeNull();
+  });
+
+  test('a reveal key moved onto a key the reveal keeps is a clash; onto one it does not, is not', () => {
+    expect(conflicts(effective(ACTIONS, { 'reveal.result': { code: 'Digit1' } }), together)['reveal.result']).toEqual([
+      'pane.seats',
+    ]);
+    expect(conflicts(effective(ACTIONS, { 'reveal.result': { code: 'KeyG' } }), together)).toEqual({});
   });
 
   test('a key finds its action', () => {

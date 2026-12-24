@@ -4,6 +4,7 @@ import { ClearPane } from './ClearPane';
 import { GamesPane } from './GamesPane';
 import { NpcsPane } from './NpcsPane';
 import { ReminderPane } from './ReminderPane';
+import { ResultPane } from './ResultPane';
 import { ScriptPane } from './ScriptPane';
 import { SeatPane } from './SeatPane';
 import { AddSeatPane, SeatsPane } from './SeatsPane';
@@ -34,6 +35,8 @@ export const Panes = () => {
       return <ClearPane />;
     case 'state':
       return <StatePane />;
+    case 'result':
+      return <ResultPane />;
     case 'seat':
       return <SeatPane key={pane.seatId} seatId={pane.seatId} />;
     case 'token':

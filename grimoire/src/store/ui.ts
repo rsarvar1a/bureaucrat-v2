@@ -13,6 +13,8 @@ export type Pane =
   | { kind: 'clear' }
   // The game as text, to copy out or to lay another over it.
   | { kind: 'state' }
+  // In the reveal: who is written in the middle as having won.
+  | { kind: 'result' }
   | { kind: 'seat'; seatId: string }
   | { kind: 'token'; seatId: string }
   | { kind: 'bluff'; index: number }

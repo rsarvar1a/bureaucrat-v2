@@ -1,0 +1,12 @@
+// The grimoire as a Cloudflare Worker with nothing in it but static assets: what `grimoire:build`
+// leaves in dist/. Deployed by Workers Builds from the repository root with
+// `npx wrangler deploy --config grimoire/wrangler.jsonc`; `name` must be the project's name there.
+{
+  "name": "bureaucrat-v2",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // One page: any path that is not a file is the app.
+    "not_found_handling": "single-page-application"
+  }
+}

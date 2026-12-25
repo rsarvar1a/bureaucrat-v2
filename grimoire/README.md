@@ -164,6 +164,21 @@ the id of the pack a game is a game of.
   `localStorage` cannot hold), with a small index in `localStorage` so the list draws at once. The
   pack of the game on the table is read at startup and on switching; its `data:` pictures become
   blob addresses once, so a token costs no decoding of base64.
+- **A theme may carry a stylesheet.** `CustomTheme.css` is appended to the page as a `<style>` while
+  the theme is on, after everything else. It is edited in Monaco (`components/CssEditor.tsx`),
+  imported lazily and piece by piece (CSS only, no other language) through the `monaco-vs` alias, so
+  none of it is in the main bundle; where it cannot be fetched a plain field stands in. A theme
+  file from someone else can therefore restyle anything, and its `url()`s are fetched.
+- **Bold inside a sentence is `<b className="stress">`**, never `strong`: a `strong` is a name and is
+  styled as one (the in-play colour on the sheet, the title face on a card).
+- **State is said in `data-` attributes**, for a stylesheet of the user's own to key on: the table on
+  the root (`data-pack`, `data-script`, `data-night`, `data-players`, `data-grim`), a character
+  wherever one is drawn (`marks` in `components/paint.ts`: `data-character`, `data-team`,
+  `data-alignment`, `data-turned`, `data-setup`), a seat's `data-life`, `data-seat`, `data-named`,
+  `data-vacant` and `data-reminders`, a pane's `data-pane`, a panel's `data-panel`, a toolbar
+  button's `data-action`. One our own stylesheet has no rule for is listed in `HOOKS`
+  (`game/stylesheet.ts`) so the CSS editor offers it. An attribute may only say what its element
+  already shows: a seat says nothing of its character while the grimoire is hidden or it lies face down.
 - **Saving a file asks where.** Every export goes through `saveFile` (`store/save.ts`), which opens
   the browser's save dialogue and falls back to a plain download where there is none (Firefox,
   Safari). Never build a download link in a pane.

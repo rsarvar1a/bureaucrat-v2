@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { ColorPicker } from '../components/ColorPicker';
 import { Segmented } from '../components/Controls';
 import {
+  MAX_CSS_CHARS,
   colorOf,
   customFrom,
   freeName,
@@ -316,6 +317,31 @@ const FontField = ({ label, fallback, ideas, value, onChange }: FontFieldProps) 
   );
 };
 
+/** Monaco is large and wanted by few: it is fetched when the editor is first unfolded. */
+const CssEditor = lazy(() => import('../components/CssEditor').catch(() => ({ default: PlainCssEditor })));
+
+/** What the stylesheet is edited in where Monaco could not be fetched (the page opened with no network): a plain field. */
+const PlainCssEditor = ({
+  value,
+  label,
+  onChange,
+}: {
+  value: string;
+  surface: string;
+  label: string;
+  values?: Record<string, readonly string[]>;
+  onChange: (value: string) => void;
+}) => (
+  <textarea
+    className="css-editor mono"
+    aria-label={label}
+    spellCheck={false}
+    defaultValue={value}
+    onChange={(event) => onChange(event.target.value)}
+    onKeyDown={(event) => event.stopPropagation()}
+  />
+);
+
 /**
  * The user's own theme, part by part: what it is based on, a colour for each part, a picture for
  * the tokens and the reminders, the two fonts, and how solid panels and panes are. A part left
@@ -391,6 +417,17 @@ export const ThemeEditor = () => {
   };
 
   const opacity = custom.paneOpacity ?? PANE_OPACITY[custom.base];
+  const pack = usePack();
+  const hookValues = useMemo(
+    () => ({
+      'data-pack': [pack.id],
+      'data-script': [...pack.scripts.map((script) => script.id), 'custom'],
+      'data-character': pack.characters.map((character) => character.id),
+      'data-team': pack.types.map((type) => type.id),
+      'data-alignment': pack.alignments.map((alignment) => alignment.id),
+    }),
+    [pack],
+  );
 
   return (
     <section className="theme-editor" aria-label="Custom theme">
@@ -623,7 +660,7 @@ export const ThemeEditor = () => {
                 />
               ))}
             </div>
-            <p className="muted small">Any family at Google Fonts, by name; it is fetched from there.</p>
+            <p className="muted small">Compatible with Google Fonts!</p>
           </div>
 
           <label className="slider">
@@ -639,6 +676,25 @@ export const ThemeEditor = () => {
             />
             <span className="muted">{Math.round(opacity * 100)}%</span>
           </label>
+
+          <div className="theme-group">
+            <h4>Custom CSS</h4>
+            <Suspense fallback={<div className="css-editor" aria-busy="true" />}>
+              <CssEditor
+                key={themeId}
+                label="Custom CSS"
+                value={custom.css}
+                surface={colorOf(custom, 'modal')}
+                values={hookValues}
+                onChange={(css) => {
+                  // Read afresh: this is called a moment after the typing, when the theme may have moved on.
+                  const now = useSettings.getState();
+                  if (now.themeId === themeId && now.custom.css !== css)
+                    now.set({ custom: { ...now.custom, css: css.slice(0, MAX_CSS_CHARS) } });
+                }}
+              />
+            </Suspense>
+          </div>
         </>
       )}
 

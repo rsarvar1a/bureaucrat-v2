@@ -493,6 +493,13 @@ textarea {
   outline: none;
 }
 
+/* Weight within a sentence (an ability's setup text, a reminder's stress): the sentence's own type, bold. */
+.stress {
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+}
+
 .mono {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 0.82rem;
@@ -2699,17 +2706,81 @@ input.wide {
   min-height: 15rem;
 }
 
-.keys {
+/* The groups of hotkeys: one column, and two where the pane is wide enough to hold them. */
+/* The space over a heading is the group's own padding: a margin is dropped at the top of a column, and the two would not line up. */
+.key-groups section {
+  break-inside: avoid;
+  padding-top: 0.9rem;
+}
+
+.key-groups section h4 {
+  margin-top: 0;
+}
+
+@media (min-width: 1100px) {
+  .key-groups {
+    columns: 2;
+    column-gap: 2.5rem;
+  }
+}
+
+/*
+ * A row is what the key does, then (pushed to the far edge) what else has that key, the key and
+ * Reset. Laid out as a row, not as a table's columns: the key is as wide as its binding and ends
+ * where Reset begins, so a long one reaches left and everything else is the label's.
+ */
+.keys,
+.keys tbody {
+  display: block;
   width: 100%;
-  border-collapse: collapse;
+}
+
+.keys tr {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0;
 }
 
 .keys td {
-  padding: 0.2rem 0.4rem 0.2rem 0;
+  padding: 0;
 }
 
 .keys td:first-child {
-  width: 45%;
+  flex: 1;
+  min-width: 0;
+}
+
+/* What else has the key stands before it, so nothing comes between the key and Reset. */
+.keys td:nth-child(3) {
+  order: 1;
+  text-align: right;
+}
+
+.keys td:nth-child(2) {
+  order: 2;
+}
+
+.keys td:nth-child(4) {
+  order: 3;
+}
+
+.keys .key {
+  min-width: 4.5rem;
+}
+
+/* The key is set in a smaller face than Reset, so each is made as tall as its row, and so as the other. */
+.keys tr {
+  align-items: stretch;
+}
+
+.keys td {
+  display: flex;
+  align-items: center;
+}
+
+.keys td > button {
+  height: 100%;
 }
 
 .key {
@@ -3365,4 +3436,27 @@ input.wide {
   kbd {
     display: none;
   }
+}
+
+/* ---- a stylesheet of the user's own ------------------------------------ */
+
+.css-editor {
+  height: 18rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  /* The colour the editor is given, while it is still on its way. */
+  background: rgb(var(--modal-rgb));
+}
+
+.css-editor .monaco-editor,
+.css-editor .monaco-editor .overflow-guard {
+  border-radius: 6px;
+}
+
+textarea.css-editor {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  resize: vertical;
 }

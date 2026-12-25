@@ -30,6 +30,8 @@ export const ReminderToken = ({
       className="rtoken"
       style={size ? ({ '--rtoken': `${size}px` } as CSSProperties) : undefined}
       data-custom={character === null || undefined}
+      data-character={character?.id}
+      data-team={character?.team}
     >
       {character && <Icon sources={iconsOf(pack, character, alignmentOf(pack, character, null))} />}
       {curved ? (

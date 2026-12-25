@@ -108,6 +108,7 @@ export const FloatingPanel = ({ id, side, dock, title, label, children, bar }: P
     <aside
       ref={ref}
       className="panel"
+      data-panel={id}
       data-side={side}
       data-dock={dock}
       data-floating={panel.at ? true : undefined}

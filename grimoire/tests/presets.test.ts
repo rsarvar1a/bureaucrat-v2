@@ -21,7 +21,11 @@ describe('the themes to begin with', () => {
     expect(new Set(PRESETS.map((entry) => entry.name)).size).toBe(PRESETS.length);
     // Read back as the browser would keep them, nothing is dropped: every colour is one.
     expect(reviveThemes(JSON.parse(JSON.stringify(PRESETS)))).toEqual(PRESETS);
-    const painted = ELEMENTS.filter((element) => element.group !== 'Tokens').map((element) => element.key);
+    // The finer parts are left to the base, which draws each see-through over whatever the preset made of its surface.
+    const left = new Set(['well', 'field', 'tip', 'kbd', 'backdrop', 'line', 'danger']);
+    const painted = ELEMENTS.filter((element) => element.group !== 'Tokens' && !left.has(element.key)).map(
+      (element) => element.key,
+    );
     for (const { theme } of PRESETS) expect(Object.keys(theme.colors).sort()).toEqual([...painted].sort());
   });
 

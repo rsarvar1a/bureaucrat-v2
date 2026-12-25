@@ -14,12 +14,19 @@ export const ELEMENTS = [
   { key: 'modal', label: 'Modals', group: 'Surfaces' },
   { key: 'plate', label: 'Nameplates', group: 'Surfaces' },
   { key: 'note', label: 'Notes', group: 'Surfaces' },
+  { key: 'well', label: 'Boxes in a pane', group: 'Surfaces' },
+  { key: 'field', label: 'Fields', group: 'Surfaces' },
+  { key: 'tip', label: 'Cards and menus', group: 'Surfaces' },
+  { key: 'kbd', label: 'Key caps', group: 'Surfaces' },
+  { key: 'backdrop', label: 'Behind a pane', group: 'Surfaces' },
   { key: 'text', label: 'Text', group: 'Text' },
   { key: 'muted', label: 'Quiet text', group: 'Text' },
   { key: 'title', label: 'Titles', group: 'Text' },
+  { key: 'line', label: 'Lines', group: 'Text' },
   { key: 'accent', label: 'Accent', group: 'Accent' },
   { key: 'onAccent', label: 'Text on the accent', group: 'Accent' },
   { key: 'held', label: 'In play', group: 'Accent' },
+  { key: 'danger', label: 'Danger', group: 'Accent' },
   // Five colours a rulepack's types and alignments wear (its `tone`s). The editor names each by
   // whatever of the pack in use wears it; these are what they are called when nothing does.
   { key: 'good', label: 'First', group: 'Teams' },
@@ -31,6 +38,7 @@ export const ELEMENTS = [
   { key: 'tokenInk', label: 'Token lettering', group: 'Tokens' },
   { key: 'reminder', label: 'Reminders', group: 'Tokens' },
   { key: 'reminderInk', label: 'Reminder lettering', group: 'Tokens' },
+  { key: 'emptySeat', label: 'Empty seats', group: 'Tokens' },
   { key: 'reveal', label: 'Background', group: 'Reveal' },
 ] as const;
 
@@ -46,7 +54,8 @@ export type FontKey = 'display' | 'body';
  * and nothing that was not. A part in `links` takes its colour from another part, whatever that
  * is at the time, and follows it when it changes. `paneOpacity` is how solid panels and panes are (null: the base's);
  * an image is a `data:` address, so a theme is whole in its one file; a font is the name of a
- * family at Google Fonts.
+ * family at Google Fonts. `css` is a stylesheet of the user's own, laid over everything else the
+ * theme does.
  */
 export type CustomTheme = {
   base: BaseTheme;
@@ -55,6 +64,7 @@ export type CustomTheme = {
   paneOpacity: number | null;
   images: Partial<Record<ImageKey, string>>;
   fonts: Partial<Record<FontKey, string>>;
+  css: string;
 };
 
 /** What each part is until it is changed: the stylesheet's own values, for the pickers to start from. */
@@ -67,6 +77,15 @@ export const DEFAULTS: Record<BaseTheme, Record<ThemeKey, string>> = {
     modal: '#f8f2e4',
     plate: '#fcf7ea',
     note: '#fcf7ea',
+    // These five are drawn see-through over whatever they lie on; here they are as they look on a pane.
+    well: '#fbf7ef',
+    field: '#fcfaf4',
+    tip: '#fffaf0',
+    kbd: '#ece4d5',
+    backdrop: '#463416',
+    line: '#d1c7b5',
+    danger: '#c5423d',
+    emptySeat: '#e9dfc8',
     text: '#231a10',
     muted: '#74654e',
     title: '#231a10',
@@ -92,6 +111,14 @@ export const DEFAULTS: Record<BaseTheme, Record<ThemeKey, string>> = {
     modal: '#1e182c',
     plate: '#1b1526',
     note: '#1b1526',
+    well: '#181323',
+    field: '#15111f',
+    tip: '#0d0a16',
+    kbd: '#14101d',
+    backdrop: '#08060c',
+    line: '#393445',
+    danger: '#c5423d',
+    emptySeat: '#4a3f63',
     text: '#ece6f5',
     muted: '#a79fb8',
     title: '#d9b45f',
@@ -121,11 +148,13 @@ export const customFrom = (base: BaseTheme): CustomTheme => ({
   paneOpacity: null,
   images: {},
   fonts: {},
+  css: '',
 });
 
 /** Whether anything of the theme is its user's and not its base's. */
 export const touched = (theme: CustomTheme): boolean =>
   theme.paneOpacity !== null ||
+  theme.css.trim() !== '' ||
   [theme.colors, theme.links, theme.images, theme.fonts].some((part) => Object.keys(part).length > 0);
 
 /** The type the grimoire falls back to, behind a font of the user's. */
@@ -170,11 +199,25 @@ const sourceOf = (theme: Pick<CustomTheme, 'links'>, key: ThemeKey): ThemeKey =>
   return at;
 };
 
+/**
+ * A part that, left alone, is another's once that other has been given a colour: cards and menus
+ * were the panels' before they had a colour of their own, and a theme from then still looks so.
+ */
+const FOLLOWS: Partial<Record<ThemeKey, ThemeKey>> = { tip: 'panel' };
+
 /** The colour a part is drawn in: its own, or that of the part it is tied to, or the base's. */
 export const colorOf = (theme: CustomTheme, key: ThemeKey): string => {
   const source = sourceOf(theme, key);
-  return theme.colors[source] ?? DEFAULTS[theme.base][source];
+  const lead = FOLLOWS[source];
+  const led = lead ? theme.colors[sourceOf(theme, lead)] : undefined;
+  return theme.colors[source] ?? led ?? DEFAULTS[theme.base][source];
 };
+
+/** How much of the page shows through what is laid behind an open pane. */
+const BACKDROP_ALPHA: Record<BaseTheme, number> = { light: 0.26, dark: 0.42 };
+
+/** How long a stylesheet of the user's may be: far more than one is, far less than would fill the browser's store. */
+export const MAX_CSS_CHARS = 100_000;
 
 /** The parts `key` could be tied to: every other one that does not, by its own ties, come back to it. */
 export const tieable = (theme: Pick<CustomTheme, 'links'>, key: ThemeKey): ThemeKey[] =>
@@ -232,6 +275,9 @@ export const themeVars = (theme: CustomTheme): Record<string, string> => {
     glow: ['--glow'],
     plate: ['--plate', '--chip'],
     note: ['--note'],
+    field: ['--field'],
+    kbd: ['--kbd'],
+    danger: ['--danger'],
     muted: ['--muted'],
     title: ['--title'],
     onAccent: ['--on-accent'],
@@ -254,7 +300,16 @@ export const themeVars = (theme: CustomTheme): Record<string, string> => {
     vars['--panel-rgb'] = rgb;
     vars['--soft-rgb'] = rgb;
     vars['--panel-solid'] = `rgb(${rgb} / 0.98)`;
-    vars['--tip'] = colors.panel;
+  }
+  const tip = colorOf(theme, 'tip');
+  if (tip !== DEFAULTS[theme.base].tip) vars['--tip'] = tip;
+  // A box in a pane is as solid as the pane is.
+  if (colors.well) vars['--well'] = `rgb(${triplet(colors.well)} / var(--pane-alpha))`;
+  if (colors.backdrop) vars['--backdrop'] = `rgb(${triplet(colors.backdrop)} / ${BACKDROP_ALPHA[theme.base]})`;
+  if (colors.emptySeat) {
+    vars['--empty-a'] = colors.emptySeat;
+    vars['--empty-b'] = `color-mix(in srgb, ${colors.emptySeat}, #000 14%)`;
+    vars['--empty-line'] = `color-mix(in srgb, ${colors.emptySeat}, var(--text) 35%)`;
   }
   if (colors.text) {
     const rgb = triplet(colors.text);
@@ -263,6 +318,8 @@ export const themeVars = (theme: CustomTheme): Record<string, string> => {
     vars['--fg'] = rgb;
     vars['--line'] = `rgb(${rgb} / 0.22)`;
   }
+  // After the text, whose hairlines these are until they are given a colour.
+  if (colors.line) vars['--line'] = colors.line;
   if (colors.accent) {
     const rgb = triplet(colors.accent);
     vars['--gold'] = colors.accent;
@@ -313,7 +370,7 @@ export const reviveThemes = (raw: unknown): NamedTheme[] => {
 /** A theme read back from anywhere: a saved file or the settings. Null if it is not one; what is not what it should be is dropped. */
 export const reviveTheme = (raw: unknown): CustomTheme | null => {
   const record = raw as Record<
-    'format' | 'base' | 'colors' | 'links' | 'paneOpacity' | 'images' | 'fonts',
+    'format' | 'base' | 'colors' | 'links' | 'paneOpacity' | 'images' | 'fonts' | 'css',
     unknown
   > | null;
   if (!record || typeof record !== 'object') return null;
@@ -346,6 +403,7 @@ export const reviveTheme = (raw: unknown): CustomTheme | null => {
     const name = typeof font === 'string' ? fontName(font) : null;
     if (name) theme.fonts[key] = name;
   }
+  if (typeof record.css === 'string') theme.css = record.css.slice(0, MAX_CSS_CHARS);
   if (typeof record.paneOpacity === 'number' && Number.isFinite(record.paneOpacity))
     theme.paneOpacity = Math.min(1, Math.max(MIN_PANE_OPACITY, record.paneOpacity));
   return theme;

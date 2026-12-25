@@ -34,6 +34,16 @@ export const App = () => {
       for (const name of Object.keys(vars)) root.style.removeProperty(name);
     };
   }, [theme, custom]);
+  // A stylesheet of the user's own comes last on the page, so it has the last word.
+  const sheet = theme === 'custom' ? custom.css : '';
+  useEffect(() => {
+    if (!sheet.trim()) return;
+    const style = document.createElement('style');
+    style.dataset['theme'] = 'custom';
+    style.textContent = sheet;
+    document.head.append(style);
+    return () => style.remove();
+  }, [sheet]);
   // A font of the user's is a stylesheet from Google Fonts, asked for only while their theme is on.
   const display = theme === 'custom' ? custom.fonts.display : undefined;
   const body = theme === 'custom' ? custom.fonts.body : undefined;
@@ -66,6 +76,24 @@ export const App = () => {
   }, [hideBar]);
   const compact = useCompact();
   const game = useGame();
+  // The table's own state, said on the root for a stylesheet of the user's own: which game and
+  // script it is, which night, how many sit, and whether the grimoire is open. None of it is secret.
+  const script = game.script.kind === 'edition' ? game.script.edition : 'custom';
+  const revealing = game.reveal?.on === true;
+  useEffect(() => {
+    const root = document.documentElement;
+    const said: Record<string, string | undefined> = {
+      pack: game.pack || undefined,
+      script,
+      night: game.night,
+      players: String(game.seats.length),
+      grim: revealing ? 'reveal' : game.grimShown ? 'shown' : 'hidden',
+    };
+    for (const [name, value] of Object.entries(said)) {
+      if (value === undefined) delete root.dataset[name];
+      else root.dataset[name] = value;
+    }
+  }, [game.pack, script, game.night, game.seats.length, game.grimShown, revealing]);
   // The game on the table is of a rulepack, which is read from this browser's store when the game is.
   useEffect(() => {
     void usePacks.getState().ensure(game.pack);

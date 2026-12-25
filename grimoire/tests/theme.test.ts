@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  MAX_CSS_CHARS,
   colorOf,
   customFrom,
   DEFAULTS,
@@ -166,6 +167,7 @@ describe("a theme of the user's own", () => {
       links: {},
       images: { reminder: PIXEL },
       fonts: { display: 'Cinzel' },
+      css: '.toolbar { outline: 1px solid red; }',
     };
     expect(reviveTheme(JSON.parse(JSON.stringify(themeFile(theme))))).toEqual(theme);
   });
@@ -214,5 +216,41 @@ describe("a theme of the user's own", () => {
     expect(reviveTheme({ base: 'dark' })).toEqual(customFrom('dark'));
     expect(isThemeImage(PIXEL)).toBe(true);
     expect(isThemeImage('data:image/png;base64,' + 'A'.repeat(700_000))).toBe(false);
+  });
+
+  test('the parts added later: each sets what it colours, and cards follow the panels until given their own', () => {
+    const base = customFrom('light');
+    expect(themeVars(base)).toEqual({});
+    const panelled = { ...base, colors: { panel: '#102030' } };
+    expect(themeVars(panelled)['--tip']).toBe('#102030');
+    expect(colorOf(panelled, 'tip')).toBe('#102030');
+    expect(themeVars({ ...panelled, colors: { panel: '#102030', tip: '#405060' } })['--tip']).toBe('#405060');
+    const vars = themeVars({
+      ...base,
+      colors: {
+        text: '#000000',
+        line: '#111111',
+        well: '#222222',
+        field: '#333333',
+        backdrop: '#444444',
+        kbd: '#555555',
+        danger: '#666666',
+        emptySeat: '#777777',
+      },
+    });
+    expect(vars['--line']).toBe('#111111');
+    expect(vars['--well']).toBe('rgb(34 34 34 / var(--pane-alpha))');
+    expect(vars['--field']).toBe('#333333');
+    expect(vars['--backdrop']).toBe('rgb(68 68 68 / 0.26)');
+    expect(vars['--kbd']).toBe('#555555');
+    expect(vars['--danger']).toBe('#666666');
+    expect(vars['--empty-a']).toBe('#777777');
+  });
+
+  test("a stylesheet of the user's own is kept, counts as a change, and is cut where it is too long", () => {
+    expect(touched({ ...customFrom('dark'), css: ' \n' })).toBe(false);
+    expect(touched({ ...customFrom('dark'), css: 'a{}' })).toBe(true);
+    expect(reviveTheme({ base: 'dark', css: 7 })?.css).toBe('');
+    expect(reviveTheme({ base: 'dark', css: 'x'.repeat(MAX_CSS_CHARS + 5) })?.css.length).toBe(MAX_CSS_CHARS);
   });
 });

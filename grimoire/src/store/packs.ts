@@ -102,10 +102,11 @@ type PacksState = {
   ensure: (id: string) => Promise<void>;
   /**
    * Keeps a pack, beside any other printing of it and in place of one of the same variant, and
-   * draws with it from now on. False if this browser would not keep it: it is then here until the
-   * page is closed.
+   * draws with it from now on; `beside`, a pack that already has a printing in use goes on being
+   * drawn with that one. False if this browser would not keep it: it is then here until the page
+   * is closed.
    */
-  install: (pack: Rulepack) => Promise<boolean>;
+  install: (pack: Rulepack, beside?: boolean) => Promise<boolean>;
   /** Draws a pack with another of its printings. A game of it is the same game, drawn differently. */
   use: (key: string) => Promise<void>;
   remove: (key: string) => Promise<void>;
@@ -151,16 +152,21 @@ export const usePacks = create<PacksState>()(
         return pending;
       },
 
-      install: async (pack) => {
+      install: async (pack, beside = false) => {
         const info = infoOf(pack);
-        const missing = { ...get().missing };
-        delete missing[pack.id];
-        set({
-          loaded: { ...get().loaded, [pack.id]: drawable(pack) },
-          installed: [...get().installed.filter((other) => other.key !== info.key), info],
-          using: { ...get().using, [pack.id]: info.key },
-          missing,
-        });
+        const installed = [...get().installed.filter((other) => other.key !== info.key), info];
+        const other = keyInUse(get(), pack.id);
+        if (beside && other && other !== info.key) set({ installed });
+        else {
+          const missing = { ...get().missing };
+          delete missing[pack.id];
+          set({
+            loaded: { ...get().loaded, [pack.id]: drawable(pack) },
+            installed,
+            using: { ...get().using, [pack.id]: info.key },
+            missing,
+          });
+        }
         try {
           await run('readwrite', (store) => store.put(pack, info.key));
           return true;

@@ -43,6 +43,8 @@ type SettingsState = {
   nightBadges: boolean;
   /** Whether the toolbar stays out of sight until the pointer goes to the top of the page. */
   hideBar: boolean;
+  /** Whether a game exported, or copied as a gamestate, carries its rulepack with it. */
+  carryPack: boolean;
   panels: Record<PanelId, PanelState>;
   /** Which tab the script panel is on. Of the two night tabs, the game's own `night` says which. */
   scriptTab: ScriptTab;
@@ -69,6 +71,7 @@ type SettingsState = {
         | 'reminderGap'
         | 'nightBadges'
         | 'hideBar'
+        | 'carryPack'
         | 'scriptTab'
       >
     >,
@@ -108,6 +111,7 @@ export const useSettings = create<SettingsState>()(
       reminderGap: REMINDER_GAP,
       nightBadges: true,
       hideBar: false,
+      carryPack: false,
       panels: { left: { open: roomy, at: null }, right: { open: roomy, at: null }, notes: { open: roomy, at: null } },
       scriptTab: 'characters',
 
@@ -176,6 +180,7 @@ export const useSettings = create<SettingsState>()(
         reminderGap,
         nightBadges,
         hideBar,
+        carryPack,
         panels,
         scriptTab,
       }) => ({
@@ -191,6 +196,7 @@ export const useSettings = create<SettingsState>()(
         reminderGap,
         nightBadges,
         hideBar,
+        carryPack,
         panels,
         scriptTab,
       }),

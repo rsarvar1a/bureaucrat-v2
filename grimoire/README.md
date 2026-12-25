@@ -164,6 +164,11 @@ the id of the pack a game is a game of.
   `localStorage` cannot hold), with a small index in `localStorage` so the list draws at once. The
   pack of the game on the table is read at startup and on switching; its `data:` pictures become
   blob addresses once, so a token costs no decoding of base64.
+- **A game may carry its pack.** One checkbox (`carryPack` in settings, shown in Games beside
+  Export and in State) puts the rulepack a game is drawn with into what leaves the browser: an
+  exported file under `packs`, a gamestate under `rulepack` (`store/carried.ts`). Reading either
+  keeps the pack beside those already here, so the game opens in a browser that never had it. It
+  is megabytes with pictures, which is why it is asked for. The bot passes over `rulepack`.
 - **A game whose pack is not here** is not drawn. `PackGate` lists the packs there are to choose,
   add or import, and for a game that names one says which it is waiting for (a pack of another
   id added meanwhile is kept and the game left alone; only a press on it changes the game).

@@ -16,7 +16,9 @@ import {
 import type { Game } from '../game/types';
 import { backgroundAssets } from '../game/reduce';
 import { scriptTitle } from '../game/script';
+import { keepCarried, packsFor } from '../store/carried';
 import { usePacks } from '../store/packs';
+import { useSettings } from '../store/settings';
 import { exportAssets, importAssets } from '../store/assets';
 import { useGames } from '../store/games';
 import { useUi } from '../store/ui';
@@ -190,16 +192,26 @@ export const GamesPane = () => {
   };
 
   // A file carries the pictures its games use, so a background goes wherever the game does.
+  const carryPack = useSettings((state) => state.carryPack);
+  const setSetting = useSettings((state) => state.set);
   const exportOut = async () => {
     const game = one?.kind === 'game' ? games[one.id] : undefined;
-    if (game) return save(game.name, { ...game, assets: await exportAssets(backgroundAssets([game])) });
+    // And, if asked, the rulepacks they are games of, so the file opens anywhere.
+    const carried = async (of: Game[]) => (carryPack ? { packs: await packsFor(of.map((item) => item.pack)) } : {});
+    if (game)
+      return save(game.name, {
+        ...game,
+        assets: await exportAssets(backgroundAssets([game])),
+        ...(await carried([game])),
+      });
     const name = one?.name ?? path.at(-1)?.name ?? 'Games';
     const file = one
       ? bundleOf(library, games, one.id, name)
       : picked.length
         ? bundleOfItems(library, games, picked, name)
         : bundleOf(library, games, here, name);
-    save(name, { ...file, assets: await exportAssets(backgroundAssets(gamesOfBundle(file))) });
+    const within = gamesOfBundle(file);
+    save(name, { ...file, assets: await exportAssets(backgroundAssets(within)), ...(await carried(within)) });
   };
 
   const importIn = async (files: File[]) => {
@@ -210,6 +222,7 @@ export const GamesPane = () => {
       try {
         const raw: unknown = JSON.parse(await file.text());
         await importAssets(raw).catch(() => {});
+        await keepCarried(raw).catch(() => 0);
         count = store.importInto(raw, here);
       } catch {
         /* counted below */
@@ -297,6 +310,17 @@ export const GamesPane = () => {
           <button className="ghost" onClick={() => void exportOut()}>
             {picked.length ? 'Export' : path.length ? 'Export folder' : 'Export all'}
           </button>
+          <label
+            className="check small"
+            title="An exported file then opens in a browser that does not have the rulepack. It is much larger."
+          >
+            <input
+              type="checkbox"
+              checked={carryPack}
+              onChange={(event) => setSetting({ carryPack: event.target.checked })}
+            />
+            with rulepack
+          </label>
           <input
             ref={picker}
             type="file"

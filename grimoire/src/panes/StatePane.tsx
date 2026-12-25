@@ -4,14 +4,24 @@ import { pack, unpack } from '@clocktower/pack';
 import { Kbd } from '../components/Controls';
 import { Modal } from '../components/Modal';
 import { loadState, stateOf } from '../game/state';
+import type { Rulepack } from '../pack/types';
+import { keepCarried, packsFor } from '../store/carried';
 import { apply, useGame } from '../store/games';
+import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 
 /**
  * The game on the table as one line of text, to copy somewhere else (the bot keeps one for a
  * game), and the way back: a paste, a drop or a file lays a state over this game. Undo takes a
- * load back.
+ * load back. Asked to, the line carries the game's rulepack too (megabytes of it, with pictures),
+ * and a state that carries one has it kept on loading.
  */
+const size = (length: number) =>
+  length < 1024 * 1024 ? `${Math.max(1, Math.round(length / 1024))} KB` : `${(length / 1024 / 1024).toFixed(1)} MB`;
+
+/** A line too long to be worth putting in a field whole is shown by its start. */
+const SHOWN = 4000;
+
 export const StatePane = () => {
   const game = useGame();
   const close = useUi((state) => state.close);
@@ -21,14 +31,28 @@ export const StatePane = () => {
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const touch = useTouch();
-
+  const carryPack = useSettings((state) => state.carryPack);
+  const setSetting = useSettings((state) => state.set);
+  // The pack is read once for the pane, not on every change to the game.
+  const [carried, setCarried] = useState<Rulepack | null>(null);
   useEffect(() => {
     let live = true;
-    void pack(stateOf(game)).then((packed) => live && setText(packed));
+    if (!carryPack) return setCarried(null);
+    void packsFor([game.pack]).then(([found]) => live && setCarried(found ?? null));
     return () => {
       live = false;
     };
-  }, [game]);
+  }, [carryPack, game.pack]);
+
+  useEffect(() => {
+    let live = true;
+    if (carryPack && !carried) return;
+    const state = carried ? { ...stateOf(game), rulepack: carried } : stateOf(game);
+    void pack(state).then((packed) => live && setText(packed));
+    return () => {
+      live = false;
+    };
+  }, [game, carryPack, carried]);
 
   const copy = async () => {
     try {
@@ -50,8 +74,10 @@ export const StatePane = () => {
   };
 
   const load = async (given: string) => {
-    const next = loadState(game, await unpack(given));
+    const raw = await unpack(given);
+    const next = loadState(game, raw);
     if (!next) return setError('That is not a game from a grimoire.');
+    await keepCarried(raw).catch(() => 0);
     apply(() => next);
     close();
   };
@@ -87,7 +113,7 @@ export const StatePane = () => {
         <input
           readOnly
           className="grow mono"
-          value={text}
+          value={text.length > SHOWN ? `${text.slice(0, 80)}… (${size(text.length)})` : text}
           aria-label="This game, as text"
           onFocus={(event) => event.target.select()}
         />
@@ -98,6 +124,17 @@ export const StatePane = () => {
           Save
         </button>
       </div>
+      <label
+        className="check"
+        title="The line then opens in a browser that does not have the rulepack. It is much larger."
+      >
+        <input
+          type="checkbox"
+          checked={carryPack}
+          onChange={(event) => setSetting({ carryPack: event.target.checked })}
+        />
+        Include the rulepack{carryPack && text.length > SHOWN ? ` (${size(text.length)})` : ''}
+      </label>
 
       <h3>Load</h3>
       <button

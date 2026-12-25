@@ -16,18 +16,14 @@ const GROUPS = [...new Set(ACTIONS.map((action) => action.group))];
 const COFFEE = 'https://www.buymeacoffee.com/rsarvaria';
 
 /**
- * The last of the pane: what this is, whose game the rulepack in use is, and a cup of coffee. The
- * button is drawn here in the text face of the theme, so showing it asks nothing of anyone else's
- * server; only a press goes there.
+ * The last of the pane: whose game the rulepack in use is, in the pack's own words, and a cup of
+ * coffee. The button is drawn here in the text face of the theme, so showing it asks nothing of
+ * anyone else's server; only a press goes there.
  */
 const About = () => {
   const pack = usePack();
   return (
     <div className="about">
-      <p className="muted small">
-        This is an unofficial tool for running hidden-role games at your own table. It knows no game of its own: each
-        comes from a rulepack, and a game's names, rules and art belong to whoever made it.
-      </p>
       {pack.notice && (
         <p className="muted small">
           <strong>{pack.name}.</strong> {pack.notice}

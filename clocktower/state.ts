@@ -31,6 +31,11 @@ export type StateScript = { kind: 'edition'; edition: string } | { kind: 'custom
 export type GrimoireState = {
   format: 'grimoire.state';
   version: 1;
+  /**
+   * The rulepack the game is of, whole, when whoever made the state asked for it to go along: the
+   * grimoire keeps it on reading. The bot makes none and passes over one.
+   */
+  rulepack?: unknown;
   game: {
     name: string;
     /**

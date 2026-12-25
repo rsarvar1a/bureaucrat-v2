@@ -86,8 +86,11 @@ export const labelOf = (id: ActionId, has: Has): string => {
   return LABELS[id];
 };
 
-/** The keys that still work while a game's rulepack is not in this browser: enough to fetch it or go elsewhere. */
-const GATE_KEEPS: ReadonlySet<ActionId> = new Set(['pane.games', 'pane.settings', 'pane.close']);
+/**
+ * The keys that still work while a game's rulepack is not in this browser: enough to fetch it, go
+ * elsewhere, or load a game that carries its own (a file in Games, a gamestate in State).
+ */
+const GATE_KEEPS: ReadonlySet<ActionId> = new Set(['pane.games', 'pane.state', 'pane.settings', 'pane.close']);
 
 export const keptAtGate = (id: ActionId): boolean => GATE_KEEPS.has(id);
 

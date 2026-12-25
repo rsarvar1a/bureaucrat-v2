@@ -32,6 +32,7 @@ const Action = ({
     return (
       <button
         className="tool tool-icon"
+        data-action={action}
         data-on={on || undefined}
         disabled={disabled}
         onClick={() => run(action)}
@@ -43,7 +44,13 @@ const Action = ({
     );
   }
   return (
-    <button className="tool" data-on={on || undefined} disabled={disabled} onClick={() => run(action)}>
+    <button
+      className="tool"
+      data-action={action}
+      data-on={on || undefined}
+      disabled={disabled}
+      onClick={() => run(action)}
+    >
       <span>{children}</span>
       <Kbd>{key}</Kbd>
     </button>

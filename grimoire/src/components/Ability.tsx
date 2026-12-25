@@ -6,14 +6,21 @@ import type { Character } from '../pack/types';
 import { usePack } from '../store/hooks';
 import { Icon } from './Icon';
 
-/** An ability as it is written everywhere: its `[setup text]` in bold. */
+/**
+ * An ability as it is written everywhere: its `[setup text]` in bold. A `b` and not a `strong`,
+ * which is what a name is and is styled as one wherever it stands: this is only its sentence, heavier.
+ */
 export const Ability = ({ text }: { text: string }) => (
   <>
-    {text
-      .split(/(\[[^\]]*\])/)
-      .map((part, index) =>
-        index % 2 ? <strong key={index}>{part}</strong> : <Fragment key={index}>{part}</Fragment>,
-      )}
+    {text.split(/(\[[^\]]*\])/).map((part, index) =>
+      index % 2 ? (
+        <b key={index} className="stress">
+          {part}
+        </b>
+      ) : (
+        <Fragment key={index}>{part}</Fragment>
+      ),
+    )}
   </>
 );
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { ReminderToken } from '../components/ReminderToken';
 import { useAbilityTip } from '../components/Ability';
 import { LifeIcon } from '../components/LifeIcon';
-import { sideStyle, teamStyle } from '../components/paint';
+import { marks, sideStyle, teamStyle } from '../components/paint';
 import { Token } from '../components/Token';
 import {
   dropTarget,
@@ -308,6 +308,7 @@ export const Grim = () => {
         const up = reveal?.seats[seat.id]?.shown === true;
         const character = (reveal ? up : shown) ? lookup(seat.character) : null;
         const life = lifeOf(seat);
+        const known = reveal ? up : shown;
         const shroud = (
           <span className="shroud" aria-label={life === 'dead' ? 'Dead' : 'Dead, vote used'}>
             {life === 'dead' && <span className="vote" title="Has a vote left" />}
@@ -337,6 +338,8 @@ export const Grim = () => {
                     className="reminder"
                     style={{ left: spot.x, top: spot.y }}
                     data-lifted={lifted || undefined}
+                    data-character={reminder.character ?? undefined}
+                    data-custom={custom || undefined}
                     onPointerDown={begin({ kind: 'reminder', seat: index, index: n, id: reminder.id })}
                     title={reveal ? undefined : `${lookup(reminder.character)?.name ?? 'Custom'}: ${reminder.text}`}
                   >
@@ -389,6 +392,12 @@ export const Grim = () => {
               className="seat"
               style={{ left: at.x, top: at.y }}
               data-life={life}
+              data-seat={index + 1}
+              data-named={seat.name.trim() ? true : undefined}
+              // What the seat holds is said only where it is shown: not in the town square, not face down.
+              {...(known ? marks(pack, character, seat.alignment) : {})}
+              data-vacant={(known && !character) || undefined}
+              data-reminders={(known && seat.reminders.length) || undefined}
               data-moving={moving || undefined}
               data-target={(seatDrop?.kind === 'swap' && seatDrop.index === index) || undefined}
               onPointerDown={begin({ kind: 'seat', index })}

@@ -2,7 +2,7 @@ import { Fragment, useMemo } from 'react';
 import { Ability } from '../components/Ability';
 import { Kbd, Segmented } from '../components/Controls';
 import { Icon } from '../components/Icon';
-import { teamStyle } from '../components/paint';
+import { marks, teamStyle } from '../components/paint';
 import { hasNight, heldIds, nightSheet } from '../game/night';
 import { seatLabel, setNight } from '../game/reduce';
 import { groupByTeam } from '../game/script';
@@ -18,11 +18,15 @@ import { FloatingPanel } from './FloatingPanel';
 /** A reminder with its `*EMPHASIS*` drawn as such. */
 const Emphasised = ({ text }: { text: string }) => (
   <>
-    {text
-      .split('*')
-      .map((part, index) =>
-        index % 2 ? <strong key={index}>{part}</strong> : <Fragment key={index}>{part}</Fragment>,
-      )}
+    {text.split('*').map((part, index) =>
+      index % 2 ? (
+        <b key={index} className="stress">
+          {part}
+        </b>
+      ) : (
+        <Fragment key={index}>{part}</Fragment>
+      ),
+    )}
   </>
 );
 
@@ -56,9 +60,16 @@ const Characters = () => {
   const ruler = rulesHead && (rules.length > 0 || has(rulesHead)) ? lookup(rulesHead) : null;
   // Who holds what is the Storyteller's to know: nothing is marked while the grimoire is hidden.
   const held = new Set(game.grimShown ? game.seats.map((seat) => seat.character) : []);
+  // A character is dead here when nobody who holds it is alive.
+  const dead = new Set([...held].filter((id) => game.seats.every((seat) => seat.character !== id || seat.dead)));
 
   const row = (character: Character) => (
-    <li key={character.id} data-held={held.has(character.id) || undefined}>
+    <li
+      key={character.id}
+      {...marks(pack, character)}
+      data-held={held.has(character.id) || undefined}
+      data-dead={dead.has(character.id) || undefined}
+    >
       <span className="sheet-icon">
         <Picture character={character} />
       </span>
@@ -154,6 +165,9 @@ const NightSheet = ({ night }: { night: Night }) => {
               <li
                 key={entry.id}
                 data-marker={entry.marker || undefined}
+                {...marks(pack, character)}
+                data-held={seats.length > 0 || undefined}
+                data-dead={(seats.length > 0 && seats.every(({ seat }) => seat.dead)) || undefined}
                 data-absent={(!secret && !entry.marker && !held.includes(entry.id)) || undefined}
               >
                 <span className="sheet-icon">

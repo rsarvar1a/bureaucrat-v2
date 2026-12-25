@@ -13,10 +13,12 @@ type Props = {
 /** A pane over the grimoire, which stays in sight behind it. A click outside closes it. */
 export const Modal = ({ title, size = 'narrow', footer, children }: Props) => {
   const close = useUi((state) => state.close);
+  const kind = useUi((state) => state.pane?.kind);
   return (
     <div className="backdrop" onPointerDown={(event) => event.target === event.currentTarget && close()}>
       <section
         className="pane"
+        data-pane={kind}
         data-size={size}
         data-bare={title === undefined || undefined}
         role="dialog"

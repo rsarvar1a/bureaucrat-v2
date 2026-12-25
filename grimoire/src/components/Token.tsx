@@ -3,7 +3,7 @@ import { alignmentOf, iconsOf } from '../pack/rules';
 import type { Alignment, Character } from '../pack/types';
 import { usePack } from '../store/hooks';
 import { Icon } from './Icon';
-import { sideStyle } from './paint';
+import { marks, sideStyle } from './paint';
 
 /** The arc every token writes its name along; drawn once, at the root, and referred to by id. */
 export const TokenDefs = () => (
@@ -34,6 +34,7 @@ export const Token = ({ character, alignment = null, size, badge, setup, empty, 
   const pack = usePack();
   const shown = alignmentOf(pack, character, alignment);
   const side = sideStyle(pack, shown);
+  const state = marks(pack, character, alignment);
   const style = { ...side, ...(size ? ({ '--token': `${size}px` } as CSSProperties) : {}) };
   return (
     <span
@@ -41,6 +42,10 @@ export const Token = ({ character, alignment = null, size, badge, setup, empty, 
       style={style}
       data-empty={!character || undefined}
       data-alignment={side ? (shown ?? undefined) : undefined}
+      data-character={character?.id}
+      data-team={character?.team}
+      data-turned={state['data-turned']}
+      data-setup={state['data-setup']}
     >
       {character ? (
         <>

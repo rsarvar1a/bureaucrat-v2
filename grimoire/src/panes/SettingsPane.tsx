@@ -176,14 +176,14 @@ export const SettingsPane = () => {
             checked={nightBadges}
             onChange={(event) => set({ nightBadges: event.target.checked })}
           />
-          Number the tokens in the order they wake
+          Show the night order in the grimoire
         </label>
       </Field>
 
       <Field label="Toolbar">
         <label className="check">
           <input type="checkbox" checked={hideBar} onChange={(event) => set({ hideBar: event.target.checked })} />
-          Hide it until the pointer is at the top of the page
+          Auto-hide the toolbar
         </label>
       </Field>
 
@@ -195,47 +195,50 @@ export const SettingsPane = () => {
               Reset all
             </button>
           </div>
-          {GROUPS.map((group) => (
-            <section key={group}>
-              <h4>{group}</h4>
-              <table className="keys">
-                <tbody>
-                  {ACTIONS.filter((action) => action.group === group && offered(action.id, has)).map((action) => {
-                    const clash = clashes[action.id];
-                    return (
-                      <tr key={action.id}>
-                        <td>{labelOf(action.id, has)}</td>
-                        <td>
-                          <button
-                            className="key"
-                            data-on={capturing === action.id || undefined}
-                            data-clash={!!clash || undefined}
-                            onClick={() => setCapture(capturing === action.id ? null : action.id)}
-                          >
-                            {capturing === action.id ? 'Press a key…' : formatBinding(bindings[action.id], isMac)}
-                          </button>
-                        </td>
-                        <td className="small">
-                          {clash && (
-                            <span className="error">Also {clash.map((id) => labelOf(id, has)).join(', ')}</span>
-                          )}
-                        </td>
-                        <td>
-                          <button
-                            className="ghost"
-                            disabled={!(action.id in overrides)}
-                            onClick={() => resetBinding(action.id)}
-                          >
-                            Reset
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </section>
-          ))}
+          {/* Side by side where there is the width for it; a group is never split between the two. */}
+          <div className="key-groups">
+            {GROUPS.map((group) => (
+              <section key={group}>
+                <h4>{group}</h4>
+                <table className="keys">
+                  <tbody>
+                    {ACTIONS.filter((action) => action.group === group && offered(action.id, has)).map((action) => {
+                      const clash = clashes[action.id];
+                      return (
+                        <tr key={action.id}>
+                          <td>{labelOf(action.id, has)}</td>
+                          <td>
+                            <button
+                              className="key"
+                              data-on={capturing === action.id || undefined}
+                              data-clash={!!clash || undefined}
+                              onClick={() => setCapture(capturing === action.id ? null : action.id)}
+                            >
+                              {capturing === action.id ? 'Press a key…' : formatBinding(bindings[action.id], isMac)}
+                            </button>
+                          </td>
+                          <td className="small">
+                            {clash && (
+                              <span className="error">Also {clash.map((id) => labelOf(id, has)).join(', ')}</span>
+                            )}
+                          </td>
+                          <td>
+                            <button
+                              className="ghost"
+                              disabled={!(action.id in overrides)}
+                              onClick={() => resetBinding(action.id)}
+                            >
+                              Reset
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </section>
+            ))}
+          </div>
         </>
       )}
     </Modal>

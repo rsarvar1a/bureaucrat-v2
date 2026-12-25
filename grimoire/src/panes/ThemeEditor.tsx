@@ -23,6 +23,7 @@ import {
 } from '../game/theme';
 import { wearersOf } from '../pack/rules';
 import { usePack } from '../store/hooks';
+import { KINDS, saveFile } from '../store/save';
 import { useSettings } from '../store/settings';
 
 const GROUPS = [...new Set(ELEMENTS.map((element) => element.group))];
@@ -356,18 +357,13 @@ export const ThemeEditor = () => {
   };
 
   const save = () => {
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(themeFile(custom, name), null, 2)], { type: 'application/json' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
     const slug = name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
-    link.download = `${slug || 'grimoire-theme'}.theme.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    void saveFile(`${slug || 'grimoire-theme'}.theme.json`, KINDS.theme, () =>
+      JSON.stringify(themeFile(custom, name), null, 2),
+    );
   };
 
   const load = async (file: File) => {

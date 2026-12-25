@@ -21,16 +21,13 @@ import { usePacks } from '../store/packs';
 import { useSettings } from '../store/settings';
 import { exportAssets, importAssets } from '../store/assets';
 import { useGames } from '../store/games';
+import { KINDS, saveFile } from '../store/save';
 import { useUi } from '../store/ui';
 
-const save = (name: string, data: unknown) => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${name.replace(/[^\w.-]+/g, '_') || 'games'}.grimoire.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-};
+const save = (name: string, make: () => Promise<unknown>) =>
+  saveFile(`${name.replace(/[^\w.-]+/g, '_') || 'games'}.grimoire.json`, KINDS.games, async () =>
+    JSON.stringify(await make(), null, 2),
+  );
 
 const keyOf = (item: Item) => `${item.kind}:${item.id}`;
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
@@ -199,11 +196,11 @@ export const GamesPane = () => {
     // And, if asked, the rulepacks they are games of, so the file opens anywhere.
     const carried = async (of: Game[]) => (carryPack ? { packs: await packsFor(of.map((item) => item.pack)) } : {});
     if (game)
-      return save(game.name, {
+      return save(game.name, async () => ({
         ...game,
         assets: await exportAssets(backgroundAssets([game])),
         ...(await carried([game])),
-      });
+      }));
     const name = one?.name ?? path.at(-1)?.name ?? 'Games';
     const file = one
       ? bundleOf(library, games, one.id, name)
@@ -211,7 +208,11 @@ export const GamesPane = () => {
         ? bundleOfItems(library, games, picked, name)
         : bundleOf(library, games, here, name);
     const within = gamesOfBundle(file);
-    save(name, { ...file, assets: await exportAssets(backgroundAssets(within)), ...(await carried(within)) });
+    return save(name, async () => ({
+      ...file,
+      assets: await exportAssets(backgroundAssets(within)),
+      ...(await carried(within)),
+    }));
   };
 
   const importIn = async (files: File[]) => {

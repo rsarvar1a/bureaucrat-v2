@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { setPack } from '../game/reduce';
-import { packKey, packTitle, readPack, type PackInfo } from '../pack/revive';
+import { packTitle, readPack, type PackInfo } from '../pack/revive';
 import type { Rulepack } from '../pack/types';
 import { apply, useGame } from '../store/games';
+import { KINDS, saveFile } from '../store/save';
 import { bundledPacks, fetchBundled, keyInUse, usePacks, type Bundled } from '../store/packs';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -43,15 +44,6 @@ export const importPack = async (
   const read = readPack(text);
   if (!read.ok) return { pack: null, note: { error: true, text: read.reason } };
   return { pack: read.pack, note: await keepPack(read.pack) };
-};
-
-const save = (pack: Rulepack) => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(pack, null, 1)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${packKey(pack).replace('~', '-')}.rulepack.json`;
-  link.click();
-  URL.revokeObjectURL(url);
 };
 
 /**
@@ -120,10 +112,15 @@ export const Rulepacks = ({
     setBusy(null);
   };
 
-  const exportPack = async (key: string) => {
-    const pack = await usePacks.getState().file(key);
-    if (pack) save(pack);
-    else onNote({ error: true, text: 'That rulepack could not be read back.' });
+  // Asked where to save before the pack is read back, which for one with pictures takes a moment.
+  const exportPack = async (info: PackInfo) => {
+    let found = true;
+    const saved = await saveFile(`${info.key.replace('~', '-')}.rulepack.json`, KINDS.rulepack, async () => {
+      const pack = await usePacks.getState().file(info.key);
+      found = pack !== null;
+      return pack ? JSON.stringify(pack, null, 1) : '';
+    });
+    if (saved && !found) onNote({ error: true, text: 'That rulepack could not be read back.' });
   };
 
   return (
@@ -134,7 +131,7 @@ export const Rulepacks = ({
             <strong>{packTitle(info)}</strong>
             <span className="muted">{detail(info)}</span>
           </button>
-          <button className="ghost" title="Save this rulepack as a file" onClick={() => void exportPack(info.key)}>
+          <button className="ghost" title="Save this rulepack as a file" onClick={() => void exportPack(info)}>
             Export
           </button>
           {

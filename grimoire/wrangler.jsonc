@@ -7,6 +7,6 @@
   "assets": {
     "directory": "./dist",
     // One page: any path that is not a file is the app.
-    "not_found_handling": "single-page-application"
-  }
+    "not_found_handling": "single-page-application",
+  },
 }

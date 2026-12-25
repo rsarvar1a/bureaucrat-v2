@@ -7,6 +7,7 @@ import { loadState, stateOf } from '../game/state';
 import type { Rulepack } from '../pack/types';
 import { keepCarried, packsFor } from '../store/carried';
 import { apply, useGame } from '../store/games';
+import { KINDS, saveFile } from '../store/save';
 import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 
@@ -64,14 +65,8 @@ export const StatePane = () => {
     }
   };
 
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${game.name.replace(/[^\w.-]+/g, '_') || 'game'}.grimoire`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const save = () =>
+    void saveFile(`${game.name.replace(/[^\w.-]+/g, '_') || 'game'}.grimoire`, KINDS.state, () => text);
 
   const load = async (given: string) => {
     const raw = await unpack(given);

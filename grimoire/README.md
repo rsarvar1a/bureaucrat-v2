@@ -164,6 +164,9 @@ the id of the pack a game is a game of.
   `localStorage` cannot hold), with a small index in `localStorage` so the list draws at once. The
   pack of the game on the table is read at startup and on switching; its `data:` pictures become
   blob addresses once, so a token costs no decoding of base64.
+- **Saving a file asks where.** Every export goes through `saveFile` (`store/save.ts`), which opens
+  the browser's save dialogue and falls back to a plain download where there is none (Firefox,
+  Safari). Never build a download link in a pane.
 - **A game may carry its pack.** One checkbox (`carryPack` in settings, shown in Games beside
   Export and in State) puts the rulepack a game is drawn with into what leaves the browser: an
   exported file under `packs`, a gamestate under `rulepack` (`store/carried.ts`). Reading either

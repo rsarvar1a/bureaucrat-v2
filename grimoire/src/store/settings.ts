@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { DEFAULT_SORT, type Sort } from '../game/library';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { REMINDER_GAP } from '../game/layout';
 import { PRESETS_VERSION, withPresets } from '../game/presets';
@@ -6,13 +7,17 @@ import { customFrom, reviveTheme, reviveThemes, type CustomTheme, type NamedThem
 import type { Binding, Overrides } from '../hotkeys/bindings';
 
 export type Side = 'left' | 'right';
-/** The panels there are: the bluffs at the left, the script at the right, the notes below the bluffs. */
-export type PanelId = Side | 'notes';
+/**
+ * The panels there are: the extras and under them the bluffs at the left, the script at the right,
+ * the notes at the foot of the left.
+ */
+export type PanelId = 'extras' | 'bluffs' | 'right' | 'notes';
 /**
  * A side panel: shown or folded away, where it was dragged to (null: docked at its own edge), and
- * how wide it was dragged (unset: its own width). Folding one away keeps the other two.
+ * how wide and how tall it was dragged (unset: its own width, and as tall as what is in it).
+ * Folding one away keeps the others.
  */
-export type PanelState = { open: boolean; at: { x: number; y: number } | null; width?: number };
+export type PanelState = { open: boolean; at: { x: number; y: number } | null; width?: number; height?: number };
 export type ScriptTab = 'characters' | 'night';
 export type Theme = 'light' | 'dark' | 'custom';
 
@@ -45,6 +50,19 @@ type SettingsState = {
   hideBar: boolean;
   /** Whether a game exported, or copied as a gamestate, carries its rulepack with it. */
   carryPack: boolean;
+  /** How the Games pane lists a folder's games. */
+  gamesSort: Sort;
+  /** Whether the middle of the ring says what is being played and how the table stands, and how large. */
+  summaryShown: boolean;
+  summaryScale: number;
+  /** How far the ring is moved to one side of the page, as a share of its width: below nought is left. */
+  ringShift: number;
+  /** Whether what moves on the page is stilled: on as well wherever the system asks for less motion. */
+  reduceMotion: boolean;
+  /** Whether a type and a side are told apart by a shape and a rim as well as by colour. */
+  shapes: boolean;
+  /** Whether panes are solid, lines strong and quiet words less quiet: on as well wherever the system asks for more contrast. */
+  highContrast: boolean;
   panels: Record<PanelId, PanelState>;
   /** Which tab the script panel is on. Of the two night tabs, the game's own `night` says which. */
   scriptTab: ScriptTab;
@@ -72,10 +90,30 @@ type SettingsState = {
         | 'nightBadges'
         | 'hideBar'
         | 'carryPack'
+        | 'gamesSort'
+        | 'summaryShown'
+        | 'summaryScale'
+        | 'ringShift'
+        | 'reduceMotion'
+        | 'shapes'
+        | 'highContrast'
         | 'scriptTab'
       >
     >,
   ) => void;
+};
+
+/**
+ * The panels as they were saved. The bluffs and the extras were one panel once, called `left`:
+ * the bluffs keep where and how it was, and the extras are open or folded as it was.
+ */
+const panelsFrom = (saved: unknown, current: Record<PanelId, PanelState>): Record<PanelId, PanelState> => {
+  const { left, ...rest } = (saved ?? {}) as Partial<Record<PanelId | 'left', PanelState>>;
+  return {
+    ...current,
+    ...(left ? { bluffs: left, extras: { open: left.open, at: null } } : {}),
+    ...rest,
+  };
 };
 
 const FIRST = 'first';
@@ -112,7 +150,19 @@ export const useSettings = create<SettingsState>()(
       nightBadges: true,
       hideBar: false,
       carryPack: false,
-      panels: { left: { open: roomy, at: null }, right: { open: roomy, at: null }, notes: { open: roomy, at: null } },
+      gamesSort: DEFAULT_SORT,
+      summaryShown: true,
+      summaryScale: 1,
+      ringShift: 0,
+      reduceMotion: false,
+      shapes: false,
+      highContrast: false,
+      panels: {
+        extras: { open: roomy, at: null },
+        bluffs: { open: roomy, at: null },
+        right: { open: roomy, at: null },
+        notes: { open: roomy, at: null },
+      },
       scriptTab: 'characters',
 
       setPanel: (id, patch) => set({ panels: { ...get().panels, [id]: { ...get().panels[id], ...patch } } }),
@@ -164,7 +214,7 @@ export const useSettings = create<SettingsState>()(
           ...current,
           ...saved,
           ...kept(saved, current),
-          panels: { ...current.panels, ...saved.panels },
+          panels: panelsFrom(saved.panels, current.panels),
         };
       },
       partialize: ({
@@ -181,6 +231,13 @@ export const useSettings = create<SettingsState>()(
         nightBadges,
         hideBar,
         carryPack,
+        gamesSort,
+        summaryShown,
+        summaryScale,
+        ringShift,
+        reduceMotion,
+        shapes,
+        highContrast,
         panels,
         scriptTab,
       }) => ({
@@ -197,6 +254,13 @@ export const useSettings = create<SettingsState>()(
         nightBadges,
         hideBar,
         carryPack,
+        gamesSort,
+        summaryShown,
+        summaryScale,
+        ringShift,
+        reduceMotion,
+        shapes,
+        highContrast,
         panels,
         scriptTab,
       }),

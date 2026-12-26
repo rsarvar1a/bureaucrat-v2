@@ -119,6 +119,7 @@ export const revivePack = (raw: unknown): Revived => {
         tone: tone(entry['tone']),
         color: hex(entry['color']),
         icons: icons(entry['icons']),
+        symbol: picture(entry['symbol']),
         aliases: texts(entry['aliases']),
       }),
     );

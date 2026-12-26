@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Modal } from '../components/Modal';
 import { TokenBox } from '../components/TokenBox';
-import { toggleNpc } from '../game/reduce';
+import { clearNpcs, toggleNpc } from '../game/reduce';
 import { groupByTeam, npcChoices } from '../game/script';
 import { apply } from '../store/games';
 import { useTable } from '../store/hooks';
@@ -16,6 +16,9 @@ export const NpcsPane = () => {
         groups={groups}
         picked={(character) => game.npcs.includes(character.id)}
         onPick={(character) => apply((g) => toggleNpc(g, character.id))}
+        // Every extra the game holds goes, whether or not this script still offers it: one set by an
+        // older script has no token here to press.
+        onClear={game.npcs.length ? () => apply(clearNpcs) : null}
       />
     </Modal>
   );

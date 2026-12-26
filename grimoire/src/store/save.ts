@@ -10,6 +10,7 @@ export const KINDS = {
   state: { description: 'Grimoire gamestate', type: 'text/plain', extension: '.grimoire' },
   rulepack: { description: 'Grimoire rulepack', type: 'application/json', extension: '.json' },
   theme: { description: 'Grimoire theme', type: 'application/json', extension: '.json' },
+  picture: { description: 'Picture', type: 'image/png', extension: '.png' },
 } satisfies Record<string, Kind>;
 
 type Writable = { write: (data: Blob) => Promise<void>; close: () => Promise<void> };
@@ -32,9 +33,16 @@ const download = (name: string, blob: Blob) => {
  * contents made after, since a browser lets a page open one only in the moment after a press, and
  * making a file can take longer than that. Answers false if the user thought better of it.
  */
-export const saveFile = async (name: string, kind: Kind, make: () => string | Promise<string>): Promise<boolean> => {
+export const saveFile = async (
+  name: string,
+  kind: Kind,
+  make: () => string | Blob | Promise<string | Blob>,
+): Promise<boolean> => {
   const picker = (window as { showSaveFilePicker?: Picker }).showSaveFilePicker;
-  const blob = async () => new Blob([await make()], { type: kind.type });
+  const blob = async () => {
+    const made = await make();
+    return made instanceof Blob ? made : new Blob([made], { type: kind.type });
+  };
   if (picker) {
     try {
       const handle = await picker({

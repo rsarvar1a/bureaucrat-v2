@@ -17,7 +17,16 @@ const useMedia = (query: string): boolean =>
 
 export const useCompact = (): boolean => useMedia(COMPACT);
 export const useTouch = (): boolean => useMedia(TOUCH);
+/** Whether the system asks for more contrast than a page has of itself. */
+export const useMoreContrast = (): boolean => useMedia('(prefers-contrast: more)');
 export const isTouch = (): boolean => window.matchMedia(TOUCH).matches;
+
+/**
+ * Whether what moves should be still: the setting says so on the root (`data-still`, which the
+ * stylesheet obeys), or the system does. Asked by the few things that move by a timer and not by a style.
+ */
+export const motionReduced = (): boolean =>
+  'still' in document.documentElement.dataset || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What is on the clipboard as text, for a screen with no Ctrl+V; null when the browser will not say. */
 export const readClipboard = async (): Promise<string | null> => {

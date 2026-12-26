@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useTouch } from '../store/screen';
+import { MAX_SHIFT } from '../game/layout';
+import { useCompact, useTouch } from '../store/screen';
 import { Field, Segmented } from '../components/Controls';
 import { REMINDER_GAP } from '../game/layout';
 import { Modal } from '../components/Modal';
@@ -53,7 +54,13 @@ const About = () => {
 };
 
 /** Settings: the keys, first of all. Click a key and press another to rebind it. */
-type Sized = 'tokenScale' | 'reminderScale' | 'tokenSpacing' | 'reminderGap';
+type Sized = 'tokenScale' | 'reminderScale' | 'tokenSpacing' | 'reminderGap' | 'summaryScale' | 'ringShift';
+
+/** Where the middle of the ring is, across the page. */
+const aside = (value: number) => {
+  const amount = Math.round(value * 100);
+  return amount === 0 ? 'Centred' : amount > 0 ? `${amount}% right` : `${-amount}% left`;
+};
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 /** A gap reads as what it is: how far apart, touching, or how far over one another. */
@@ -70,10 +77,11 @@ type SliderProps = {
   /** What a double click puts it back to. */
   initial?: number;
   format?: (value: number) => string;
+  step?: number;
 };
 
 /** One of the ring's measures. */
-const Slider = ({ label, setting, min, max, initial = 1, format = percent }: SliderProps) => {
+const Slider = ({ label, setting, min, max, initial = 1, format = percent, step = 0.05 }: SliderProps) => {
   const value = useSettings((state) => state[setting]);
   const set = useSettings((state) => state.set);
   return (
@@ -83,7 +91,7 @@ const Slider = ({ label, setting, min, max, initial = 1, format = percent }: Sli
         type="range"
         min={min}
         max={max}
-        step={0.05}
+        step={step}
         value={value}
         onChange={(event) => set({ [setting]: Number(event.target.value) })}
         onDoubleClick={() => set({ [setting]: initial })}
@@ -96,6 +104,7 @@ const Slider = ({ label, setting, min, max, initial = 1, format = percent }: Sli
 export const SettingsPane = () => {
   // Keys are for a keyboard: a touch screen is not shown a table of them.
   const touch = useTouch();
+  const compact = useCompact();
   const {
     bindings: overrides,
     bind,
@@ -105,6 +114,10 @@ export const SettingsPane = () => {
     custom,
     nightBadges,
     hideBar,
+    summaryShown,
+    reduceMotion,
+    shapes,
+    highContrast,
     set,
   } = useSettings();
   const setCapturing = useUi((state) => state.setCapturing);
@@ -169,6 +182,30 @@ export const SettingsPane = () => {
         <Slider label="Size" setting="reminderScale" min={0.6} max={1.6} />
         <Slider label="Spacing" setting="reminderGap" min={-0.5} max={0.6} initial={REMINDER_GAP} format={gap} />
       </Field>
+      {!compact && (
+        <Field label="Ring">
+          <Slider
+            label="Position"
+            setting="ringShift"
+            min={-MAX_SHIFT}
+            max={MAX_SHIFT}
+            step={0.01}
+            initial={0}
+            format={aside}
+          />
+        </Field>
+      )}
+      <Field label="Summary">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={summaryShown}
+            onChange={(event) => set({ summaryShown: event.target.checked })}
+          />
+          Show the script and the counts in the middle of the grimoire
+        </label>
+        {summaryShown && <Slider label="Size" setting="summaryScale" min={0.7} max={1.8} />}
+      </Field>
       <Field label="Night order">
         <label className="check">
           <input
@@ -180,12 +217,15 @@ export const SettingsPane = () => {
         </label>
       </Field>
 
-      <Field label="Toolbar">
-        <label className="check">
-          <input type="checkbox" checked={hideBar} onChange={(event) => set({ hideBar: event.target.checked })} />
-          Auto-hide the toolbar
-        </label>
-      </Field>
+      {/* Only a pointer can hover at the top edge to bring a hidden bar back. */}
+      {!touch && !compact && (
+        <Field label="Toolbar">
+          <label className="check">
+            <input type="checkbox" checked={hideBar} onChange={(event) => set({ hideBar: event.target.checked })} />
+            Auto-hide the toolbar
+          </label>
+        </Field>
+      )}
 
       {!touch && (
         <>
@@ -241,6 +281,36 @@ export const SettingsPane = () => {
           </div>
         </>
       )}
+
+      <h3>Accessibility</h3>
+      <Field label="Colour">
+        <label className="check">
+          <input type="checkbox" checked={shapes} onChange={(event) => set({ shapes: event.target.checked })} />
+          Colour vision deficiency mode
+        </label>
+        <p className="muted small">Adds visual indicators for character types and alignments</p>
+      </Field>
+      <Field label="Contrast">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={highContrast}
+            onChange={(event) => set({ highContrast: event.target.checked })}
+          />
+          High contrast
+        </label>
+      </Field>
+      <Field label="Motion">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={reduceMotion}
+            onChange={(event) => set({ reduceMotion: event.target.checked })}
+          />
+          Reduce motion
+        </label>
+        <p className="muted small">Removes louder animations such as token flips and nudges</p>
+      </Field>
     </Modal>
   );
 };

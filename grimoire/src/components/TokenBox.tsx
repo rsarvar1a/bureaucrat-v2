@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { TeamGroup } from '../game/script';
 import { alignmentLabel, describe, nextAlignment } from '../pack/rules';
 import type { Alignment, Character } from '../pack/types';
@@ -13,6 +13,23 @@ const GAP = 14;
 const BLOCK_GAP = 26;
 const MIN_SIZE = 60;
 const MAX_SIZE = 124;
+/** A box of at least this many characters has a field to search them by; the field takes this much height. */
+const SEARCH_FROM = 8;
+const SEARCH_HEIGHT = 46;
+
+/** The characters whose name has every word of what was typed, in their groups; all of them for nothing typed. */
+export const searchGroups = (groups: TeamGroup[], query: string): TeamGroup[] => {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return groups;
+  return groups.map((group) => ({
+    ...group,
+    characters: group.characters.filter((character) => {
+      const name = character.name.toLowerCase();
+      return words.every((word) => name.includes(word));
+    }),
+  }));
+};
+
 /** The shape a box tries for, width over height. */
 const ASPECT = 1.6;
 
@@ -79,6 +96,8 @@ type Props = {
   alignment?: Alignment | null | ((character: Character) => Alignment | null);
   /** A last token, in a group of its own, that means none of them. */
   none?: { label: string; onPick: () => void };
+  /** Given, the box has a button that takes every choice back; null while there is nothing to take back. */
+  onClear?: (() => void) | null;
   /** How much of the pane's height something else takes: a footer. */
   reserve?: number;
 };
@@ -88,21 +107,81 @@ type Props = {
  * of its own, centred and as near a rectangle as its number allows, with a gap between blocks; the
  * box as a whole keeps a pleasant shape (`boxLayout`). A token under the pointer says what it does.
  */
-export const TokenBox = ({ groups, picked, onPick, alignment = null, none, reserve = 0 }: Props) => {
+export const TokenBox = ({ groups, picked, onPick, alignment = null, none, onClear, reserve = 0 }: Props) => {
   const pack = usePack();
-  const room = useRoom(reserve);
+  const total = groups.reduce((sum, group) => sum + group.characters.length, 0);
+  const searchable = total >= SEARCH_FROM;
+  const [query, setQuery] = useState('');
+  const tools = searchable || onClear !== undefined;
+  const room = useRoom(reserve + (tools ? SEARCH_HEIGHT : 0));
   const { over, card } = useAbilityTip(300);
-  const shown = groups.filter((group) => group.characters.length > 0);
-  const layout = boxLayout(
-    [...shown.map((group) => group.characters.length), ...(none ? [1] : [])],
-    room.width,
-    room.height,
-  );
+  const shown = searchGroups(groups, searchable ? query : '').filter((group) => group.characters.length > 0);
+  const found = shown.flatMap((group) => group.characters);
+  const sized = (of: TeamGroup[]) =>
+    boxLayout([...of.map((group) => group.characters.length), ...(none ? [1] : [])], room.width, room.height);
+  // While a search narrows it the box keeps the size it had whole, and its tokens theirs, so the
+  // field stays under the hand that is typing in it and nothing jumps about as letters are added.
+  const whole = sized(groups.filter((group) => group.characters.length > 0));
+  const searching = searchable && query.trim() !== '';
+  const fitted = sized(shown);
+  const layout = searching
+    ? { ...whole, columns: shown.map((group) => columnsFor(group.characters.length, Math.max(1, ...whole.columns))) }
+    : fitted;
   const { size } = layout;
+  // How tall the box stood before the search began, as it was drawn.
+  const box = useRef<HTMLDivElement>(null);
+  const boxHeight = useRef(0);
+  useLayoutEffect(() => {
+    if (!searching && box.current) boxHeight.current = box.current.offsetHeight;
+  });
   const widthOf = (columns: number) => columns * size + (columns - 1) * GAP;
 
   return (
-    <div className="token-box" style={{ gap: BLOCK_GAP, width: layout.width }}>
+    <div
+      ref={box}
+      className="token-box"
+      style={{
+        gap: BLOCK_GAP,
+        width: Math.max(layout.width, searchable ? 220 : 0),
+        minHeight: searching ? boxHeight.current : undefined,
+      }}
+    >
+      {tools && (
+        <div className="token-tools">
+          {onClear !== undefined && (
+            <button
+              className="ghost icon-button"
+              aria-label="Clear"
+              title="Clear them all"
+              disabled={!onClear}
+              onClick={() => onClear?.()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+              </svg>
+            </button>
+          )}
+          {searchable && (
+            <input
+              type="search"
+              className="token-search"
+              placeholder={`Search ${total} characters`}
+              aria-label="Search the characters"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                // Esc empties the field before it closes the pane; Enter takes the one character left.
+                if (event.key === 'Escape' && query) {
+                  event.stopPropagation();
+                  setQuery('');
+                }
+                if (event.key === 'Enter' && found.length === 1) onPick(found[0]!, { shift: event.shiftKey });
+              }}
+            />
+          )}
+        </div>
+      )}
+      {searchable && query.trim() && found.length === 0 && <p className="muted">No character is called that.</p>}
       {shown.map((group, index) => (
         <div
           key={group.team}

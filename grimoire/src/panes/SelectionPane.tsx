@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Kbd } from '../components/Controls';
 import { Modal } from '../components/Modal';
 import { teamStyle } from '../components/paint';
+import { TypeMark } from '../components/TypeMark';
 import { AlignmentCycle, FOOTER, TokenBox } from '../components/TokenBox';
 import {
   bagCounts,
@@ -61,6 +62,7 @@ export const SelectionPane = () => {
                 title={typeLabel(pack, team)}
                 data-off={(wanted && chosen[team] !== wanted[team]) || undefined}
               >
+                <TypeMark team={team} />
                 {chosen[team] ?? 0}
                 {wanted ? `/${wanted[team] ?? 0}` : ''}
               </span>

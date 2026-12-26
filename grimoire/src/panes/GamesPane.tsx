@@ -12,6 +12,9 @@ import {
   within,
   type Folder,
   type Item,
+  orderDiffers,
+  SORTS,
+  type SortBy,
 } from '../game/library';
 import type { Game } from '../game/types';
 import { backgroundAssets } from '../game/reduce';
@@ -28,6 +31,13 @@ const save = (name: string, make: () => Promise<unknown>) =>
   saveFile(`${name.replace(/[^\w.-]+/g, '_') || 'games'}.grimoire.json`, KINDS.games, async () =>
     JSON.stringify(await make(), null, 2),
   );
+
+const SORT_LABEL: Record<SortBy, string> = {
+  name: 'By name',
+  created: 'By date created',
+  updated: 'By last played',
+  custom: 'Custom order',
+};
 
 const keyOf = (item: Item) => `${item.kind}:${item.id}`;
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
@@ -73,6 +83,11 @@ export const GamesPane = () => {
   const [clipboard, setClipboard] = useState<{ cut: boolean; items: Item[] } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [over, setOver] = useState<string | null>(null);
+  // Where among the games a dragged one would be set down: beside which, and on which side of it.
+  const [slot, setSlot] = useState<{ id: string; after: boolean } | null>(null);
+  const sort = useSettings((state) => state.gamesSort);
+  // Whether the list as sorted is some other order than the one kept by hand: only then is there anything to save.
+  const unsaved = useMemo(() => sort.by !== 'custom' && orderDiffers(library, games, sort), [library, games, sort]);
   const [note, setNote] = useState<{ error: boolean; text: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const anchor = useRef<string | null>(null);
@@ -116,17 +131,21 @@ export const GamesPane = () => {
     }
     // A folder that is unfolded has what is in it listed beneath it, a step in.
     const list = (parent: string | null, depth: number): Row[] => [
-      ...foldersIn(library, parent).flatMap((item) => [
+      ...foldersIn(library, parent, sort).flatMap((item) => [
         folderRow(item, depth),
         ...(unfolded.includes(item.id) && depth < 32 ? list(item.id, depth + 1) : []),
       ]),
-      ...gamesIn(library, games, parent).map((item) => gameRow(item, depth)),
+      ...gamesIn(library, games, parent, sort).map((item) => gameRow(item, depth)),
     ];
     return list(here, 0);
-  }, [library, games, here, query, searching, currentId, unfolded, installed]);
+  }, [library, games, here, query, searching, currentId, unfolded, installed, sort]);
 
   const picked = rows.filter((row) => chosen.includes(keyOf(row)));
   const one = picked.length === 1 ? picked[0]! : null;
+  // What the preview under the list says: the one chosen game, or the last one while the preview eases shut.
+  const shown = one?.kind === 'game' ? one : null;
+  const [told, setTold] = useState(shown);
+  if (shown && (told?.id !== shown.id || told.name !== shown.name || told.detail !== shown.detail)) setTold(shown);
 
   const choose = (keys: string[]) => {
     setChosen(keys);
@@ -285,6 +304,42 @@ export const GamesPane = () => {
     },
   });
 
+  // A game dragged onto another is set down beside it, above or below as the pointer is in its upper
+  // or lower half, in that game's folder. The order made is that folder's own from then on, and the
+  // list goes over to it; folders dragged along only change folder.
+  const dropBeside = (row: Row) => ({
+    onDragOver: (event: DragEvent) => {
+      if (event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const box = event.currentTarget.getBoundingClientRect();
+      const after = event.clientY > box.top + box.height / 2;
+      if (slot?.id !== row.id || slot.after !== after) setSlot({ id: row.id, after });
+    },
+    onDragLeave: () => setSlot(null),
+    onDrop: (event: DragEvent) => {
+      if (event.dataTransfer.files.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const after = slot?.id === row.id ? slot.after : false;
+      setSlot(null);
+      const to = library.places[row.id] ?? null;
+      const moving = picked.filter((item) => item.kind === 'game').map((item) => item.id);
+      if (moving.includes(row.id) && moving.length === 1) return;
+      const beside = gamesIn(library, games, to, sort)
+        .map((game) => game.id)
+        .filter((id) => !moving.includes(id) || id === row.id);
+      const at = beside.indexOf(row.id) + (after ? 1 : 0);
+      const before = beside.slice(at).find((id) => !moving.includes(id)) ?? null;
+      store.move(
+        picked.filter((item) => item.kind === 'folder'),
+        to,
+      );
+      store.reorder(moving, to, before, sort);
+      if (sort.by !== 'custom') setSetting({ gamesSort: { ...sort, by: 'custom' } });
+    },
+  });
+
   const cutKeys = clipboard?.cut ? clipboard.items.map(keyOf) : [];
   const games_ = picked.reduce((sum, row) => sum + (row.kind === 'game' ? 1 : countGames(library, games, row.id)), 0);
 
@@ -393,6 +448,48 @@ export const GamesPane = () => {
             </span>
           ))}
         </nav>
+        <div className="files-sort">
+          <select
+            aria-label="Order"
+            title="The order games are listed in"
+            value={sort.by}
+            onChange={(event) => setSetting({ gamesSort: { ...sort, by: event.target.value as SortBy } })}
+          >
+            {SORTS.map((by) => (
+              <option key={by} value={by}>
+                {SORT_LABEL[by]}
+              </option>
+            ))}
+          </select>
+          {sort.by === 'custom' ? (
+            <span className="muted small">Drag to reorder</span>
+          ) : (
+            <>
+              <button
+                className="ghost icon-button"
+                aria-label={sort.descending ? 'Descending' : 'Ascending'}
+                title={sort.descending ? 'Descending: press for ascending' : 'Ascending: press for descending'}
+                onClick={() => setSetting({ gamesSort: { ...sort, descending: !sort.descending } })}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={sort.descending ? 'M12 5v14M6 13l6 6 6-6' : 'M12 19V5M6 11l6-6 6 6'} />
+                </svg>
+              </button>
+              {unsaved && (
+                <button
+                  className="ghost icon-button"
+                  aria-label="Save as the custom order"
+                  title="Save this order as the custom order, in every folder"
+                  onClick={() => store.lockOrder(sort)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM8 4v5h7V4M8 20v-6h8v6" />
+                  </svg>
+                </button>
+              )}
+            </>
+          )}
+        </div>
         <input
           type="search"
           placeholder="Search"
@@ -423,7 +520,8 @@ export const GamesPane = () => {
       >
         {rows.map((row) => {
           const key = keyOf(row);
-          const drop = row.kind === 'folder' && !chosen.includes(key) ? dropOn(row.id) : {};
+          const drop =
+            row.kind === 'folder' ? (chosen.includes(key) ? {} : dropOn(row.id)) : searching ? {} : dropBeside(row);
           return (
             <li
               key={key}
@@ -432,6 +530,8 @@ export const GamesPane = () => {
               data-current={row.current || undefined}
               data-cut={cutKeys.includes(key) || undefined}
               data-over={over === row.id || undefined}
+              data-slot={slot?.id === row.id ? (slot.after ? 'after' : 'before') : undefined}
+              onDragEnd={() => setSlot(null)}
               style={{ paddingLeft: `${0.3 + row.depth * 1.3}rem` }}
               draggable={renaming?.key !== key}
               onDragStart={(event) => {
@@ -499,12 +599,17 @@ export const GamesPane = () => {
         {rows.length === 0 && <li className="files-none muted">{searching ? 'Nothing found' : 'Empty'}</li>}
       </ul>
       {/* What one chosen game is goes under the list, not on its row. */}
-      {one?.kind === 'game' && (
-        <p className="file-preview muted">
-          <strong>{one.name}</strong>
-          <span>{one.detail}</span>
-        </p>
-      )}
+      {/* It opens and shuts by easing; while it shuts it still says what it last said. */}
+      <div className="file-preview-fold" data-open={shown ? '' : undefined} aria-hidden={!shown}>
+        <div>
+          {told && (
+            <p className="file-preview muted">
+              <strong>{told.name}</strong>
+              <span>{told.detail}</span>
+            </p>
+          )}
+        </div>
+      </div>
       {note && (
         <p className={note.error ? 'error' : 'muted small'} role={note.error ? 'alert' : 'status'}>
           {note.text}

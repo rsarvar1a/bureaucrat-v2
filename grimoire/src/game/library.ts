@@ -7,8 +7,27 @@ import type { Game } from './types';
  */
 export type Folder = { id: string; name: string; parent: string | null };
 
-/** `places` is the folder each game is in; a game not in it is at the top. */
-export type Library = { folders: Record<string, Folder>; places: Record<string, string> };
+/**
+ * `places` is the folder each game is in; a game not in it is at the top. `order` is the order
+ * the user has put a folder's games in by hand (`TOP` for those in no folder): ids, first to last.
+ */
+export type Library = {
+  folders: Record<string, Folder>;
+  places: Record<string, string>;
+  order?: Record<string, string[]>;
+};
+
+/** Where `order` keeps the games that are in no folder. */
+export const TOP = '';
+
+/**
+ * How a folder's games are listed. `custom` is the order they were dragged into; choosing another
+ * only looks away from it, and it is there to come back to.
+ */
+export type SortBy = 'name' | 'created' | 'updated' | 'custom';
+export type Sort = { by: SortBy; descending: boolean };
+export const DEFAULT_SORT: Sort = { by: 'updated', descending: true };
+export const SORTS: readonly SortBy[] = ['name', 'created', 'updated', 'custom'];
 
 /** A game or a folder, as something chosen, moved, copied or deleted. */
 export type Item = { kind: 'game' | 'folder'; id: string };
@@ -22,17 +41,80 @@ const byName = (a: { name: string }, b: { name: string }) =>
 
 export const placeOf = (library: Library, gameId: string): string | null => library.places[gameId] ?? null;
 
-/** The folders directly in one, by name. */
-export const foldersIn = (library: Library, parent: string | null): Folder[] =>
-  Object.values(library.folders)
+/** The folders directly in one, by name: a folder has no dates, so only a sort by name can turn them round. */
+export const foldersIn = (library: Library, parent: string | null, sort: Sort = DEFAULT_SORT): Folder[] => {
+  const folders = Object.values(library.folders)
     .filter((folder) => folder.parent === parent)
     .sort(byName);
+  return sort.by === 'name' && sort.descending ? folders.reverse() : folders;
+};
 
-/** The games directly in a folder, the latest played first. */
-export const gamesIn = (library: Library, games: Games, parent: string | null): Game[] =>
-  Object.values(games)
-    .filter((game) => placeOf(library, game.id) === parent)
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+/**
+ * The games directly in a folder, the latest played first unless told otherwise. In the order
+ * made by hand, a game the order does not know (a new one) comes before those it does.
+ */
+export const gamesIn = (library: Library, games: Games, parent: string | null, sort: Sort = DEFAULT_SORT): Game[] => {
+  const here = Object.values(games).filter((game) => placeOf(library, game.id) === parent);
+  const latest = (a: Game, b: Game) => b.updatedAt - a.updatedAt;
+  if (sort.by === 'custom') {
+    const at = new Map((library.order?.[parent ?? TOP] ?? []).map((id, index) => [id, index]));
+    return here.sort((a, b) => (at.get(a.id) ?? -1) - (at.get(b.id) ?? -1) || latest(a, b));
+  }
+  const rising: Record<Exclude<SortBy, 'custom'>, (a: Game, b: Game) => number> = {
+    name: byName,
+    created: (a, b) => a.createdAt - b.createdAt,
+    updated: (a, b) => a.updatedAt - b.updatedAt,
+  };
+  const order = rising[sort.by];
+  return here.sort((a, b) => (sort.descending ? order(b, a) : order(a, b)) || latest(a, b));
+};
+
+/**
+ * Games set down in a folder at a place of the user's choosing: before `before`, or last. The
+ * folder's order by hand becomes what was on the screen (its games as `sort` lists them) with
+ * these moved, so a drag in a sorted list starts from that list and not from an older order.
+ */
+export const reorderGames = (
+  library: Library,
+  games: Games,
+  ids: readonly string[],
+  to: string | null,
+  before: string | null,
+  sort: Sort = DEFAULT_SORT,
+): Library => {
+  if (to !== null && !library.folders[to]) return library;
+  const moving = ids.filter((id) => games[id]);
+  if (moving.length === 0) return library;
+  const rest = gamesIn(library, games, to, sort)
+    .map((game) => game.id)
+    .filter((id) => !moving.includes(id));
+  const at = before === null ? -1 : rest.indexOf(before);
+  const order = at < 0 ? [...rest, ...moving] : [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+  const moved = moveItems(
+    library,
+    moving.map((id) => ({ kind: 'game', id })),
+    to,
+  );
+  return { ...moved, order: { ...moved.order, [to ?? TOP]: order } };
+};
+
+/** Whether `sort` lists any folder's games in another order than the one made by hand. */
+export const orderDiffers = (library: Library, games: Games, sort: Sort): boolean =>
+  [null, ...Object.keys(library.folders)].some((parent) => {
+    const kept = gamesIn(library, games, parent, { by: 'custom', descending: false });
+    return gamesIn(library, games, parent, sort).some((game, index) => game.id !== kept[index]?.id);
+  });
+
+/** Every folder's order by hand made what `sort` shows of it: the list as it stands, kept. */
+export const lockOrder = (library: Library, games: Games, sort: Sort): Library => ({
+  ...library,
+  order: Object.fromEntries(
+    [null, ...Object.keys(library.folders)].map((parent) => [
+      parent ?? TOP,
+      gamesIn(library, games, parent, sort).map((game) => game.id),
+    ]),
+  ),
+});
 
 /** The way down to a folder from the top, itself last. */
 export const pathOf = (library: Library, id: string | null): Folder[] => {
@@ -121,7 +203,7 @@ export const removeItems = (
   for (const id of gameIds) if (gone.has(library.places[id] ?? '')) games.add(id);
   const folders = Object.fromEntries(Object.entries(library.folders).filter(([id]) => !gone.has(id)));
   const places = Object.fromEntries(Object.entries(library.places).filter(([id]) => !games.has(id)));
-  return { library: { folders, places }, games: [...games].filter((id) => gameIds.includes(id)) };
+  return { library: { ...library, folders, places }, games: [...games].filter((id) => gameIds.includes(id)) };
 };
 
 /**
@@ -316,5 +398,14 @@ export const reviveLibrary = (raw: unknown, gameIds: Iterable<string>): Library 
     (record.places && typeof record.places === 'object' ? record.places : {}) as object,
   ))
     if (games.has(gameId) && typeof place === 'string' && folders[place]) places[gameId] = place;
-  return { folders, places };
+  // An order is kept for a folder that is there, and of it only the games that are.
+  const order: Record<string, string[]> = {};
+  for (const [key, ids] of Object.entries(
+    ((record as { order?: unknown }).order && typeof (record as { order?: unknown }).order === 'object'
+      ? (record as { order?: unknown }).order
+      : {}) as object,
+  ))
+    if ((key === TOP || folders[key]) && Array.isArray(ids))
+      order[key] = [...new Set(ids.filter((id): id is string => typeof id === 'string' && games.has(id)))];
+  return Object.keys(order).length ? { folders, places, order } : { folders, places };
 };

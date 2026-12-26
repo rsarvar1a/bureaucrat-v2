@@ -23,6 +23,8 @@ const packs = [
         'Every official character, with its ability, reminders, night order and jinxes, drawn with the community playtest icons.',
       credit,
       icons,
+      // The set draws every type as one figure in two colours, so a well-known character stands for each.
+      symbols: { townsfolk: 'empath', outsider: 'recluse', minion: 'baron', demon: 'imp' },
     }),
   },
 ];

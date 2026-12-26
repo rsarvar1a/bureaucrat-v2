@@ -3,7 +3,8 @@ import { alignmentOf, iconsOf } from '../pack/rules';
 import type { Alignment, Character } from '../pack/types';
 import { usePack } from '../store/hooks';
 import { Icon } from './Icon';
-import { marks, sideStyle } from './paint';
+import { marks, sideNumber, sideStyle } from './paint';
+import { TypeMark } from './TypeMark';
 
 /** The arc every token writes its name along; drawn once, at the root, and referred to by id. */
 export const TokenDefs = () => (
@@ -35,7 +36,10 @@ export const Token = ({ character, alignment = null, size, badge, setup, empty, 
   const shown = alignmentOf(pack, character, alignment);
   const side = sideStyle(pack, shown);
   const state = marks(pack, character, alignment);
-  const style = { ...side, ...(size ? ({ '--token': `${size}px` } as CSSProperties) : {}) };
+  const style = {
+    ...side,
+    ...(size ? ({ '--token': `${size}px` } as CSSProperties) : {}),
+  };
   return (
     <span
       className="token"
@@ -44,6 +48,7 @@ export const Token = ({ character, alignment = null, size, badge, setup, empty, 
       data-alignment={side ? (shown ?? undefined) : undefined}
       data-character={character?.id}
       data-team={character?.team}
+      data-side-n={side ? sideNumber(pack, shown) : undefined}
       data-turned={state['data-turned']}
       data-setup={state['data-setup']}
     >
@@ -61,6 +66,8 @@ export const Token = ({ character, alignment = null, size, badge, setup, empty, 
       ) : (
         <span className="token-empty">{empty}</span>
       )}
+      {/* Its type's mark: drawn only where Settings asks for more than colour to tell types apart. */}
+      {character && <TypeMark team={character.team} />}
       {setup && <span className="token-setup" title="Changes the setup" />}
       {badge !== undefined && badge !== null && <span className="token-badge">{badge}</span>}
       {children}

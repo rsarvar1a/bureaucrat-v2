@@ -43,7 +43,7 @@ export const HOOKS: readonly { name: string; on: string; about: string; values?:
   { name: 'data-dead', on: '.sheet li, .who', about: 'everybody who holds it is dead' },
   { name: 'data-custom', on: '.rtoken, .reminder', about: 'a reminder of no character' },
   { name: 'data-pane', on: '.pane', about: 'which pane is open' },
-  { name: 'data-panel', on: '.panel', about: 'which panel it is', values: ['left', 'right', 'notes'] },
+  { name: 'data-panel', on: '.panel', about: 'which panel it is', values: ['extras', 'bluffs', 'right', 'notes'] },
   { name: 'data-action', on: '.tool', about: 'the toolbar button, by its action' },
 ];
 

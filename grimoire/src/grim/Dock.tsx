@@ -4,13 +4,14 @@ import { useHas } from '../store/hooks';
 import { useSettings, type PanelId } from '../store/settings';
 
 const ALL: { id: PanelId; label: string; secret: boolean }[] = [
-  { id: 'left', label: 'Tokens', secret: true },
+  { id: 'extras', label: 'Extras', secret: true },
+  { id: 'bluffs', label: 'Bluffs', secret: true },
   { id: 'right', label: 'Sheet', secret: false },
   { id: 'notes', label: 'Notes', secret: true },
 ];
 
 /**
- * The foot of a small screen: the three panels, under the thumb. There a panel is a sheet across
+ * The foot of a small screen: the panels, under the thumb. There a panel is a sheet across
  * the whole width, so only one is up at a time: choosing one puts the others away.
  */
 export const Dock = () => {
@@ -18,11 +19,12 @@ export const Dock = () => {
   const setPanel = useSettings((state) => state.setPanel);
   const shown = useGame().grimShown;
   const has = useHas();
-  // The left panel is the rulepack's trays, called what it calls them; a pack with none has no such panel.
-  const tray = has.bluffs ?? has.extras;
-  const PANELS = ALL.filter((panel) => panel.id !== 'left' || tray !== null).map((panel) =>
-    panel.id === 'left' && tray ? { ...panel, label: tray } : panel,
-  );
+  // A tray of the rulepack's has a panel, called what the pack calls it; a pack without one has no such panel.
+  const trays: Partial<Record<PanelId, string | null>> = { extras: has.extras, bluffs: has.bluffs };
+  const PANELS = ALL.filter((panel) => trays[panel.id] !== null).map((panel) => ({
+    ...panel,
+    label: trays[panel.id] ?? panel.label,
+  }));
   const up = PANELS.filter((panel) => panels[panel.id].open).map((panel) => panel.id);
 
   const show = (id: PanelId | null) => PANELS.forEach((panel) => setPanel(panel.id, { open: panel.id === id }));

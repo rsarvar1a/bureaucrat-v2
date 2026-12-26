@@ -57,16 +57,21 @@ tests/                  # bun test, pure modules only
 
 - **The grimoire is the page.** Everything else is a pane over it (`store/ui.ts` holds at most
   one), translucent so the table stays in sight.
-- **Two panels flank the ring.** The pack's trays (bluffs, extras) on the left, the script (characters,
-  first night, other nights) on the right. The ring never moves for them: it stays in the middle and they lie beside it. Dragged by the
-  header they float, dragged by an edge they resize (double-click to reset), and each folds to a tab
+- **Panels flank the ring.** A panel for each of the pack's trays on the left, the extras and under
+  them the bluffs (`under`: a panel docked beneath another begins where that one, or its tab, is
+  measured to end), the notes at the foot, and the script (characters, first night, other nights) on
+  the right. The ring never moves for them: it stays in the middle, or as far to one side as the
+  `ringShift` setting puts it, and they lie beside it. Dragged by the
+  header they float, dragged by an edge or a corner they resize (double-click to reset), and each folds to a tab
   at its edge and comes back as it was. Where they are is a setting, not part
   of a game.
 - **Reminders live on the ring.** Each seat's stack runs from its token towards the middle. The
   next free place is a hover zone where a + slides in and opens the reminder menu; a placed
   reminder shows a trash (and, if custom, a pencil) on hover, and drags to any place in any stack.
 - **Paper by default.** The stylesheet's `:root` is the light theme (a parchment ground with a
-  faint grain); `data-theme="dark"` on the root, set from Settings, swaps the variables. A colour
+  faint grain); `data-shapes`, `data-contrast` and `data-still` on the root are Settings' Accessibility
+  switches (a shape per type and a second ring for the second side, by their place in the pack; solid
+  panes and strong lines; no motion), the last two on as well where the system asks. `data-theme="dark"` on the root, set from Settings, swaps the variables. A colour
   that differs between the two is a variable; only things that are objects (tokens, reminders,
   shrouds) keep colours of their own. Titles and token names are Dumbledor (`--display`), the
   rest Trade Gothic LT where the machine has it (`--body`; see `public/fonts/README.md`).
@@ -239,6 +244,8 @@ the id of the pack a game is a game of.
       "tone": "good", // which theme colour it wears: good, outsider, minion, evil,
       //   traveler or accent; or "color": "#…" for one of its own
       "icons": { "base": "house", "byAlignment": { "evil": "house-red" } },
+      "symbol": "house", // optional: what stands for the type itself (Settings, Accessibility)
+      //   where "icons" would not tell it from another type's
       "aliases": ["villager"],
     }, // other spellings a script file may use for it
   ],

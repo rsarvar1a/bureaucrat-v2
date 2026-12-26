@@ -49,6 +49,8 @@ export type PackType = {
   tone?: Tone;
   color?: string;
   icons?: Icons;
+  /** A picture that stands for the type itself, where `icons` would not tell it from another type's. */
+  symbol?: ImageRef;
   aliases?: string[];
 };
 

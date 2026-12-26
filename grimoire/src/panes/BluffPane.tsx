@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Modal } from '../components/Modal';
 import { TokenBox } from '../components/TokenBox';
-import { bluffsOf, toggleBluff } from '../game/reduce';
+import { bluffsOf, clearBluffs, toggleBluff } from '../game/reduce';
 import { groupByTeam } from '../game/script';
 import { apply, currentGame } from '../store/games';
 import { useTable } from '../store/hooks';
@@ -37,6 +37,8 @@ export const BluffPane = ({ index }: { index: number }) => {
           apply((g) => toggleBluff(g, c.id, index, tray.count));
           if (adding && bluffsOf(currentGame(), tray.count).every(Boolean)) close();
         }}
+        // A bluff since given to a seat is no longer in the box to be pressed: this takes it back too.
+        onClear={game.bluffs.some(Boolean) ? () => apply(clearBluffs) : null}
       />
     </Modal>
   );

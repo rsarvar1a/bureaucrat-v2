@@ -15,7 +15,7 @@ import { pruneAssets } from './store/assets';
 import { useGame, useGames } from './store/games';
 import { useBackgroundUrl, usePackState } from './store/hooks';
 import { usePacks } from './store/packs';
-import { useCompact } from './store/screen';
+import { useCompact, useMoreContrast, useTouch } from './store/screen';
 import { useSettings } from './store/settings';
 
 /** The grimoire is the page, with a panel at either side of it; a pane, when one is open, lies over it all. */
@@ -65,7 +65,34 @@ export const App = () => {
     return () => links.forEach((link) => link.remove());
   }, [display, body]);
   // Hidden, the toolbar leaves the page to the table and comes back under a pointer at the top edge.
-  const hideBar = useSettings((state) => state.hideBar);
+  // Stilled in Settings, the page says so on its root, where the stylesheet and `motionReduced` read it.
+  const reduceMotion = useSettings((state) => state.reduceMotion);
+  const moreContrast = useMoreContrast();
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!reduceMotion) return;
+    root.dataset['still'] = '';
+    return () => {
+      delete root.dataset['still'];
+    };
+  }, [reduceMotion]);
+  // So with the other two things Settings does for those who see the page differently: shapes for
+  // types and sides, and more contrast, which the system may ask for as well.
+  const shapes = useSettings((state) => state.shapes);
+  const contrast = useSettings((state) => state.highContrast) || moreContrast;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (shapes) root.dataset['shapes'] = '';
+    if (contrast) root.dataset['contrast'] = '';
+    return () => {
+      delete root.dataset['shapes'];
+      delete root.dataset['contrast'];
+    };
+  }, [shapes, contrast]);
+  // Not on a touch screen or a small one, where nothing can hover there to bring it back.
+  const compact = useCompact();
+  const touch = useTouch();
+  const hideBar = useSettings((state) => state.hideBar) && !compact && !touch;
   useEffect(() => {
     const root = document.documentElement;
     if (!hideBar) return;
@@ -74,7 +101,6 @@ export const App = () => {
       delete root.dataset['hidebar'];
     };
   }, [hideBar]);
-  const compact = useCompact();
   const game = useGame();
   // The table's own state, said on the root for a stylesheet of the user's own: which game and
   // script it is, which night, how many sit, and whether the grimoire is open. None of it is secret.

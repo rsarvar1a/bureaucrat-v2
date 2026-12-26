@@ -190,6 +190,9 @@ export const setPack = (game: Game, pack: PackRef): Game =>
         npcs: [],
       };
 
+/** No extras at all: those chosen and any left over from a script that no longer offers them. */
+export const clearNpcs = (game: Game): Game => (game.npcs.length ? { ...game, npcs: [] } : game);
+
 export const toggleNpc = (game: Game, id: string): Game => ({
   ...game,
   npcs: game.npcs.includes(id) ? game.npcs.filter((npc) => npc !== id) : [...game.npcs, id],
@@ -208,6 +211,9 @@ export const setBluff = (game: Game, index: number, character: string | null): G
   bluffs[index] = character;
   return { ...game, bluffs };
 };
+
+/** No bluffs at all: every place of the tray empty, one held by a character the box no longer shows among them. */
+export const clearBluffs = (game: Game): Game => (game.bluffs.some(Boolean) ? { ...game, bluffs: [] } : game);
 
 /**
  * A press on a character in the bluff box of `count` places. One that is a bluff stops being one.

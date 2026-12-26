@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { boxLayout, columnsFor } from '../src/components/TokenBox';
+import { boxLayout, columnsFor, searchGroups } from '../src/components/TokenBox';
+import type { Character } from '../src/pack/types';
 
 describe('columnsFor', () => {
   test('a group that fits is one row', () => {
@@ -47,4 +48,23 @@ describe('boxLayout', () => {
     expect(boxLayout([1], ...WIDE).columns).toEqual([1]);
     expect(boxLayout([], ...WIDE).columns).toEqual([]);
   });
+});
+
+const c = (name: string): Character => ({ id: name.toLowerCase().replace(/ /g, ''), name, team: 't' });
+const groups = [
+  { team: 'a', characters: [c('Fortune Teller'), c('Chef'), c('Tea Lady')] },
+  { team: 'b', characters: [c('Poisoner'), c('Fearmonger')] },
+];
+
+test('a search keeps the characters whose name has every word typed, in their groups', () => {
+  const found = (query: string) => searchGroups(groups, query).map((group) => group.characters.map((x) => x.name));
+  expect(found('')).toEqual([
+    ['Fortune Teller', 'Chef', 'Tea Lady'],
+    ['Poisoner', 'Fearmonger'],
+  ]);
+  expect(found('  ')).toEqual(found(''));
+  expect(found('te')).toEqual([['Fortune Teller', 'Tea Lady'], []]);
+  expect(found('TE for')).toEqual([['Fortune Teller'], []]);
+  expect(found('ea')).toEqual([['Tea Lady'], ['Fearmonger']]);
+  expect(found('zzz')).toEqual([[], []]);
 });

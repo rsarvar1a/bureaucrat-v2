@@ -5,7 +5,8 @@ import { run } from '../hotkeys/run';
 import { maySteps, restartReveal } from '../game/reveal';
 import { apply, useGame, useGames } from '../store/games';
 import { useHas, useKey, usePackState } from '../store/hooks';
-import { useCompact } from '../store/screen';
+import { captureTable, type Captured } from '../store/capture';
+import { useCompact, useTouch } from '../store/screen';
 import { useSettings } from '../store/settings';
 import { useUi, type Pane } from '../store/ui';
 
@@ -98,6 +99,27 @@ const PinIcon = ({ off }: { off: boolean }) => (
   </svg>
 );
 
+const CameraIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 8h3.5l1.5-2.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+    <circle cx="12" cy="13.2" r="3.4" />
+  </svg>
+);
+
+const TickIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+
+const CAMERA_SAYS: Record<Captured | 'idle' | 'busy', string> = {
+  idle: 'Copy a picture of the table',
+  busy: 'Drawing the table…',
+  copied: 'Copied to the clipboard',
+  saved: 'Saved as a file',
+  failed: 'The picture could not be made',
+};
+
 const FlagIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M5 21V4M5 4h13l-3 4.5 3 4.5H5" />
@@ -151,7 +173,30 @@ export const Toolbar = () => {
     </button>
   );
   const compact = useCompact();
+  // A finger cannot hover at the top edge to bring a hidden bar back, so a touch screen is offered no way to hide it.
+  const pinned = useTouch() || compact;
   const ready = usePackState() === 'ready';
+  // The table as a picture, on the clipboard; the button says for a moment how it went.
+  const [shot, setShot] = useState<Captured | 'idle' | 'busy'>('idle');
+  const camera = ready && (
+    <button
+      className="tool tool-icon"
+      data-action="capture"
+      data-state={shot}
+      disabled={shot === 'busy'}
+      aria-label={CAMERA_SAYS[shot]}
+      title={CAMERA_SAYS[shot]}
+      onClick={() => {
+        setShot('busy');
+        void captureTable().then((went) => {
+          setShot(went);
+          setTimeout(() => setShot('idle'), 1800);
+        });
+      }}
+    >
+      {shot === 'copied' || shot === 'saved' ? <TickIcon /> : <CameraIcon />}
+    </button>
+  );
   const [menu, setMenu] = useState(false);
 
   const eye = (
@@ -179,7 +224,7 @@ export const Toolbar = () => {
   if (compact)
     return (
       <nav className="toolbar" data-compact>
-        {pin}
+        {camera}
         <button
           className="tool game-name"
           data-on={isOpen(pane, 'games') || undefined}
@@ -239,7 +284,8 @@ export const Toolbar = () => {
   return (
     <nav className="toolbar">
       <div className="tools">
-        {pin}
+        {!pinned && pin}
+        {camera}
         <Action action="pane.games" on={isOpen(pane, 'games')}>
           <strong>{game.name}</strong>
         </Action>
@@ -280,11 +326,7 @@ export const Toolbar = () => {
         </div>
       ) : (
         <div className="tools">
-          {offered('panel.left', has) && (
-            <Action action="panel.left" on={panels.left.open}>
-              {has.bluffs ?? has.extras}
-            </Action>
-          )}
+          {/* The trays' panels have no button here: each has its tab at the edge and its key. */}
           <Action action="panel.notes" on={panels.notes.open}>
             Notes
           </Action>

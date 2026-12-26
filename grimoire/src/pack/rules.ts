@@ -157,6 +157,10 @@ export const describe = (pack: Rulepack, character: Character): Described => {
 const pictured = (pack: Rulepack, ref: string | undefined): string | undefined =>
   ref === undefined ? undefined : pack.images[ref];
 
+/** What stands for a type, as an address: its `symbol`, or else its own picture. Null for neither. */
+export const typeIcon = (pack: Rulepack, team: string | null | undefined): string | null =>
+  pictured(pack, typeOf(pack, team)?.symbol) ?? pictured(pack, typeOf(pack, team)?.icons?.base) ?? null;
+
 /**
  * Where a character's picture is, as addresses, best first. A script entry's own come before
  * anything: the usual one and then the flipped one, or for a `seated` type the unaligned one and

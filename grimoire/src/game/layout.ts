@@ -33,6 +33,8 @@ export type RingLook = {
   /** Room kept clear above and below the ring, for what is written there on a small screen. */
   top?: number;
   bottom?: number;
+  /** How far the middle of the ring is moved to one side, as a share of the width: below nought is left. */
+  shift?: number;
 };
 
 const MIN_TOKEN = 44;
@@ -98,10 +100,17 @@ const comfortable = (seats: Point[], token: number): boolean =>
  * than it is wide (a full table on a phone), it is drawn out into an ellipse, only as far as
  * it takes: a wide box keeps its circle, and so does a small table anywhere.
  */
+/** How far to either side the middle of the ring may be moved, as a share of the page's width. */
+export const MAX_SHIFT = 0.3;
+
 export const ringLayout = (count: number, width: number, height: number, look: RingLook = {}): Ring => {
-  const { scale = 1, reminders = 1, spacing = 1, gap = REMINDER_GAP, top = 0, bottom = 0 } = look;
+  const { scale = 1, reminders = 1, spacing = 1, gap = REMINDER_GAP, top = 0, bottom = 0, shift = 0 } = look;
   const tall = Math.max(0, height - top - bottom);
-  const cx = width / 2;
+  // Moved to one side, the ring has only the room between its middle and the nearer edge, twice over.
+  const aside = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, shift)) * width;
+  const full = width;
+  width = full - 2 * Math.abs(aside);
+  const cx = full / 2 + aside;
   const cy = top + tall / 2;
   const base = Math.min(MAX_TOKEN, Math.max(MIN_TOKEN, Math.min(width, tall) * 0.17)) * scale;
 

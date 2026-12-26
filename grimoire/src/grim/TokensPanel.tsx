@@ -8,9 +8,9 @@ import { FloatingPanel } from './FloatingPanel';
 const SIZE = 52;
 
 /**
- * The left panel: the trays the rulepack has. The bluffs, a few characters nobody holds; and the
- * extras in play, which hold no seat. A pack with neither has no such panel. Gone while the
- * grimoire is hidden.
+ * The two panels of the left edge, one for each tray the rulepack has: the extras in play, which
+ * hold no seat, and under them the bluffs, a few characters nobody holds. A pack without a tray
+ * has no panel for it. Gone while the grimoire is hidden.
  */
 export const TokensPanel = () => {
   const { over, card } = useAbilityTip(250);
@@ -18,39 +18,12 @@ export const TokensPanel = () => {
   const open = useUi((state) => state.open);
   const bluffs = pack.trays?.bluffs;
   const extras = pack.trays?.extras;
-  if (!game.grimShown || (!bluffs && !extras)) return null;
+  if (!game.grimShown) return null;
 
   return (
-    <FloatingPanel
-      id="left"
-      side="left"
-      title={[bluffs?.label, extras?.label].filter(Boolean).join(' & ')}
-      label={bluffs?.label ?? extras?.label ?? ''}
-    >
-      {bluffs && (
-        <>
-          <h5>{bluffs.label}</h5>
-          <div className="panel-tokens">
-            {bluffsOf(game, bluffs.count).map((bluff, index) => {
-              const character = lookup(bluff);
-              return (
-                <button
-                  key={index}
-                  className="seat-token"
-                  onClick={() => open({ kind: 'bluff', index })}
-                  title={character ? undefined : `Choose: ${bluffs.label}`}
-                  {...over(character)}
-                >
-                  <Token character={character} size={SIZE} empty="+" />
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+    <>
       {extras && (
-        <>
-          <h5>{extras.label}</h5>
+        <FloatingPanel id="extras" side="left" title={extras.label} label={extras.label}>
           <div className="panel-tokens">
             {game.npcs.map((npc) => {
               const character = lookup(npc);
@@ -70,9 +43,35 @@ export const TokensPanel = () => {
               <Token character={null} size={SIZE} empty="+" />
             </button>
           </div>
-        </>
+        </FloatingPanel>
+      )}
+      {bluffs && (
+        <FloatingPanel
+          id="bluffs"
+          side="left"
+          under={extras ? 'extras' : undefined}
+          title={bluffs.label}
+          label={bluffs.label}
+        >
+          <div className="panel-tokens">
+            {bluffsOf(game, bluffs.count).map((bluff, index) => {
+              const character = lookup(bluff);
+              return (
+                <button
+                  key={index}
+                  className="seat-token"
+                  onClick={() => open({ kind: 'bluff', index })}
+                  title={character ? undefined : `Choose: ${bluffs.label}`}
+                  {...over(character)}
+                >
+                  <Token character={character} size={SIZE} empty="+" />
+                </button>
+              );
+            })}
+          </div>
+        </FloatingPanel>
       )}
       {card}
-    </FloatingPanel>
+    </>
   );
 };

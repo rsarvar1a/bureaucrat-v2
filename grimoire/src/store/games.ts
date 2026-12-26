@@ -14,6 +14,9 @@ import {
   placeImport,
   readImport,
   removeItems,
+  reorderGames,
+  lockOrder,
+  type Sort,
   renameFolder,
   reviveLibrary,
   type Item,
@@ -51,6 +54,10 @@ type GamesState = {
   addFolder: (parent: string | null) => string;
   renameFolder: (id: string, name: string) => void;
   move: (items: readonly Item[], to: string | null) => void;
+  /** Sets games down in a folder before one of its games (null: last), as the list stands under `sort`. */
+  reorder: (ids: readonly string[], to: string | null, before: string | null, sort: Sort) => void;
+  /** Makes every folder's order by hand what `sort` shows of it. */
+  lockOrder: (sort: Sort) => void;
   /** Copies into a folder; answers the games made. */
   copy: (items: readonly Item[], to: string | null) => Item[];
   /** Deletes games, and folders with all that is in them. There is always a game left: an empty table if need be. */
@@ -149,6 +156,11 @@ export const useGames = create<GamesState>()(
       renameFolder: (id, name) => set({ library: renameFolder(get().library, id, name) }),
 
       move: (items, to) => set({ library: moveItems(get().library, items, to) }),
+
+      reorder: (ids, to, before, sort) =>
+        set({ library: reorderGames(get().library, get().games, ids, to, before, sort) }),
+
+      lockOrder: (sort) => set({ library: lockOrder(get().library, get().games, sort) }),
 
       copy: (items, to) => {
         const { games, library } = get();

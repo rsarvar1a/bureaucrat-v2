@@ -672,6 +672,15 @@ button.primary kbd {
 }
 
 /* Hidden by a setting: the bar floats over the top of the page, out of sight until a pointer finds the edge. */
+.tool[data-action='capture'][data-state='copied'],
+.tool[data-action='capture'][data-state='saved'] {
+  color: var(--gold);
+}
+
+.tool[data-action='capture'][data-state='failed'] {
+  color: var(--danger);
+}
+
 :root[data-hidebar] .toolbar {
   position: fixed;
   top: 0;
@@ -1194,6 +1203,22 @@ button.primary kbd {
   filter: brightness(1.08);
 }
 
+/* A seat's token, or the blank where one goes, lifts a little under the pointer, as its nameplate does. */
+.seat .seat-token {
+  transition: translate 0.12s ease;
+}
+
+.seat .seat-token:hover,
+.seat .seat-token:focus-visible {
+  translate: 0 -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat .seat-token {
+    transition: none;
+  }
+}
+
 .nameplate {
   margin-top: calc(var(--token) * -0.1);
   position: relative;
@@ -1295,7 +1320,7 @@ button.primary kbd {
   left: 50%;
   translate: -50% 0;
   width: calc(var(--token) * 0.36);
-  height: calc(var(--token) * 0.74);
+  height: calc(var(--token) * 0.555);
   background: linear-gradient(#17131f, #2b2438);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
   pointer-events: none;
@@ -1314,6 +1339,153 @@ button.primary kbd {
   box-shadow: 0 0 0 2px #17131f;
 }
 
+/*
+ * With the tokens in sight the shroud hangs above each one, drawn up to nothing while the player
+ * lives. The strip along the token's top edge is what the pointer finds: over it the shroud comes
+ * down and the token dims, and away from it both go back, unless a press has left the player dead.
+ * Only a pointer can hover, so a touch screen has no strip and marks the dead in the seat's pane.
+ */
+.shroud-hang {
+  position: absolute;
+  top: calc(var(--token) * -0.06);
+  left: 50%;
+  translate: -50% 0;
+  width: calc(var(--token) * 0.36);
+  height: calc(var(--token) * 0.24);
+  z-index: 2;
+}
+
+.shroud-hang[data-down] {
+  height: calc(var(--token) * 0.555);
+}
+
+/* Named at length, to outweigh what every button is given under the pointer. */
+.seat .shroud-hang button.shroud {
+  all: unset;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--token) * 0.555);
+  background: linear-gradient(#17131f, #2b2438);
+  cursor: pointer;
+  /* The same five corners as it has let down, all of them at the top: it is let down by moving them. */
+  clip-path: polygon(0 0, 100% 0, 100% 0, 50% 0, 0 0);
+  transition:
+    clip-path 0.2s ease-in-out,
+    filter 0.15s;
+}
+
+.seat .shroud-hang:hover button.shroud,
+.seat .shroud-hang[data-down] button.shroud,
+.seat .shroud-hang button.shroud:focus-visible {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+
+/* One a press would take up again lightens under the pointer. */
+.seat .shroud-hang[data-down] button.shroud:hover {
+  filter: brightness(1.5);
+}
+
+.seat .shroud-hang button.vote {
+  all: unset;
+  position: absolute;
+  left: 50%;
+  top: calc(var(--token) * 0.14);
+  translate: -50% 0;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f1ead9;
+  box-shadow: 0 0 0 2px #17131f;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    scale 0.12s;
+}
+
+.seat .shroud-hang button.vote:hover {
+  scale: 1.12;
+}
+
+/* Spent, the vote is the place where it was. */
+.seat .shroud-hang button.vote[data-spent] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgb(241 234 217 / 0.45);
+}
+
+.seat .shroud-hang button.vote[data-spent]:hover {
+  background: rgb(241 234 217 / 0.3);
+}
+
+.grim:not([data-reveal]) .seat .token {
+  transition: filter 0.2s ease-in-out;
+}
+
+/*
+ * The grimoire shown or hidden: every token turns to its edge and back, once, and what it shows
+ * is changed while it is edge on (`HALF_TURN` in Grim.tsx is each half).
+ */
+.grim[data-turn='out'] .seat .seat-token {
+  animation: turn-out 0.13s ease-in forwards;
+}
+
+.grim[data-turn='in'] .seat .seat-token {
+  animation: turn-in 0.13s ease-out backwards;
+}
+
+/* Its reminders, the place for the next one and its shroud go and come with it, over the same halves. */
+.grim[data-turn='out'] :is(.reminder, .reminder-add, .shroud-hang) {
+  animation: with-turn-out 0.13s ease-in forwards;
+}
+
+.grim[data-turn='in'] :is(.reminder, .reminder-add, .shroud-hang) {
+  animation: with-turn-in 0.13s ease-out backwards;
+}
+
+@keyframes with-turn-out {
+  to {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes with-turn-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes turn-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes turn-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.seat:has(.shroud-hang:not([data-down]):hover) .token {
+  filter: grayscale(0.75) brightness(0.72);
+}
+
+@media (hover: none) {
+  .shroud-hang {
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat .shroud-hang button.shroud,
+  .grim:not([data-reveal]) .seat .token {
+    transition: none;
+  }
+}
+
 .gap {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -1326,24 +1498,49 @@ button.primary kbd {
   z-index: 10;
 }
 
+/* Everything in the middle of the ring is sized from --summary, which Settings sets (1 is as it comes). */
 .centre {
   position: absolute;
   transform: translate(-50%, -50%);
   text-align: center;
   max-width: min(40vw, 30rem);
   z-index: 0;
+  font-size: calc(1rem * var(--summary, 1));
+}
+
+/* The title: in capitals as a title is, and broken into lines of like length where it is long. */
+.centre h1,
+.summary h1 {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-wrap: balance;
+  line-height: 1.08;
 }
 
 .centre h1 {
   font-weight: 700;
-  font-size: clamp(1.1rem, 2.6vw, 2rem);
+  font-size: calc(clamp(1.45rem, 3.4vw, 2.7rem) * var(--summary, 1));
   color: var(--title);
+  margin-bottom: 0.15em;
+}
+
+.centre h1[data-long='yes'] {
+  font-size: calc(clamp(1.3rem, 2.8vw, 2.2rem) * var(--summary, 1));
+}
+
+.centre h1[data-long='very'] {
+  font-size: calc(clamp(1.15rem, 2.2vw, 1.75rem) * var(--summary, 1));
 }
 
 .centre .byline {
   margin: 0.1rem 0 0.5rem;
-  font-size: 0.92rem;
+  font-size: 0.92em;
   color: var(--muted);
+}
+
+.centre .tally,
+.centre .setup {
+  margin: 0.45em 0;
 }
 
 .tally {
@@ -1726,14 +1923,19 @@ input.wide {
 }
 
 /* The edge of a panel, to drag it wider or narrower. */
+/* The handles a panel is resized by: a strip along each free edge, a square at each free corner. */
 .panel-edge {
   position: absolute;
+  touch-action: none;
+  z-index: 1;
+}
+
+.panel-edge[data-edge='left'],
+.panel-edge[data-edge='right'] {
   top: 8px;
   bottom: 8px;
   width: 10px;
   cursor: ew-resize;
-  touch-action: none;
-  z-index: 1;
 }
 
 .panel-edge[data-edge='left'] {
@@ -1744,22 +1946,92 @@ input.wide {
   right: -5px;
 }
 
+.panel-edge[data-edge='top'],
+.panel-edge[data-edge='bottom'] {
+  left: 8px;
+  right: 8px;
+  height: 10px;
+  cursor: ns-resize;
+}
+
+.panel-edge[data-edge='top'] {
+  top: -5px;
+}
+
+.panel-edge[data-edge='bottom'] {
+  bottom: -5px;
+}
+
+.panel-edge[data-edge*='-'] {
+  width: 16px;
+  height: 16px;
+  z-index: 2;
+}
+
+.panel-edge[data-edge^='top-'] {
+  top: -6px;
+}
+
+.panel-edge[data-edge^='bottom-'] {
+  bottom: -6px;
+}
+
+.panel-edge[data-edge$='-left'] {
+  left: -6px;
+}
+
+.panel-edge[data-edge$='-right'] {
+  right: -6px;
+}
+
+.panel-edge[data-edge='bottom-right'],
+.panel-edge[data-edge='top-left'] {
+  cursor: nwse-resize;
+}
+
+.panel-edge[data-edge='bottom-left'],
+.panel-edge[data-edge='top-right'] {
+  cursor: nesw-resize;
+}
+
 .panel-edge::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 4px;
-  width: 2px;
   border-radius: 1px;
   background: var(--gold);
   opacity: 0;
   transition: opacity 0.12s;
 }
 
+.panel-edge[data-edge='left']::after,
+.panel-edge[data-edge='right']::after {
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+}
+
+.panel-edge[data-edge='top']::after,
+.panel-edge[data-edge='bottom']::after {
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 2px;
+}
+
+.panel-edge[data-edge*='-']::after {
+  inset: 4px;
+  border-radius: 50%;
+}
+
 .panel-edge:hover::after,
 .panel-edge:active::after {
   opacity: 0.8;
+}
+
+/* Dragged to a height of its own, a panel is that tall whatever is in it, up to the room there is. */
+.panel[data-sized][data-dock='bottom']:not([data-floating]) {
+  max-height: calc(100% - 24px);
 }
 
 .panel[data-floating] {
@@ -1801,6 +2073,7 @@ input.wide {
 }
 
 .panel-body {
+  flex: 1 1 auto;
   padding: 0.5rem 0.7rem 0.7rem;
   overflow-y: auto;
   min-height: 0;
@@ -2197,6 +2470,19 @@ input.wide {
   margin: 0 auto;
 }
 
+/* Above the tokens: what clears them at the left edge, the search at the right, clear of the centre line. */
+.token-tools {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.token-search {
+  width: min(100%, 18rem);
+  margin-left: auto;
+}
+
 .token-group {
   display: flex;
   flex-wrap: wrap;
@@ -2562,6 +2848,30 @@ input.wide {
   width: 13rem;
 }
 
+.files-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.files-sort select {
+  font: inherit;
+  color: inherit;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0.4rem 0.5rem;
+}
+
+/* Where a dragged game would be set down: a line at the edge of the row it would go beside. */
+.files li[data-slot='before'] {
+  box-shadow: inset 0 2px 0 var(--gold);
+}
+
+.files li[data-slot='after'] {
+  box-shadow: inset 0 -2px 0 var(--gold);
+}
+
 .files {
   list-style: none;
   margin: 0;
@@ -2680,6 +2990,32 @@ input.wide {
   border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 0.84rem;
+}
+
+/* The preview eases open and shut: a grid row from nothing to its own height, fading as it goes. */
+.file-preview-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.18s ease-in-out,
+    opacity 0.18s ease-in-out;
+}
+
+.file-preview-fold[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.file-preview-fold > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-preview-fold {
+    transition: none;
+  }
 }
 
 .file-preview strong {
@@ -3346,7 +3682,7 @@ input.wide {
 }
 
 .summary h1 {
-  font-size: 1.25rem;
+  font-size: calc(1.25rem * var(--summary, 1));
   font-weight: 700;
   color: var(--title);
 }
@@ -3354,7 +3690,7 @@ input.wide {
 .summary .tally {
   margin: 0.2rem 0 0;
   gap: 0.1rem 0.7rem;
-  font-size: 0.86rem;
+  font-size: calc(0.86rem * var(--summary, 1));
 }
 
 .summary .setup {
@@ -3365,7 +3701,7 @@ input.wide {
 .summary .setup span {
   min-width: 1.5rem;
   padding: 0 0.3rem;
-  font-size: 0.86rem;
+  font-size: calc(0.86rem * var(--summary, 1));
 }
 
 .summary-foot {
@@ -3459,4 +3795,209 @@ textarea.css-editor {
   width: 100%;
   padding: 0.5rem 0.7rem;
   resize: vertical;
+}
+
+/* ---- more than colour ------------------------------------------------- */
+
+/*
+ * A type's mark: the pack's own picture of the type on a pale disc, or for a type with none a
+ * plain shape in the type's colour with a dark edge, by its number. It is on the page always and
+ * seen only where Settings asks (`data-shapes` on the root), on a token's shoulder and before a
+ * count. No type is named here.
+ */
+.type-shape {
+  display: none;
+  font-style: normal;
+  position: relative;
+  background: #1a1410;
+  clip-path: circle(50%);
+}
+
+.type-shape::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  scale: 0.72;
+  background: var(--team, #f1ead9);
+  clip-path: inherit;
+}
+
+.type-shape[data-shape='1'] {
+  clip-path: inset(7%);
+}
+
+.type-shape[data-shape='2'] {
+  clip-path: polygon(50% 2%, 99% 94%, 1% 94%);
+}
+
+.type-shape[data-shape='3'] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.type-shape[data-shape='4'] {
+  clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%);
+}
+
+.type-shape[data-shape='5'] {
+  clip-path: polygon(
+    34% 0,
+    66% 0,
+    66% 34%,
+    100% 34%,
+    100% 66%,
+    66% 66%,
+    66% 100%,
+    34% 100%,
+    34% 66%,
+    0 66%,
+    0 34%,
+    34% 34%
+  );
+}
+
+.type-shape[data-shape='6'] {
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+}
+
+.type-shape[data-shape='7'] {
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.type-shape[data-pictured] {
+  clip-path: none;
+  border-radius: 50%;
+  background: #f4ecd9;
+  border: 1px solid #54432a;
+}
+
+.type-shape[data-pictured]::after {
+  content: none;
+}
+
+.type-shape img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  scale: 1.18;
+}
+
+:root[data-shapes] .token .type-shape {
+  display: block;
+  position: absolute;
+  top: -5%;
+  left: -5%;
+  width: 26%;
+  height: 26%;
+  z-index: 1;
+}
+
+/* A picture wants more room than a shape does to be read at a glance. */
+:root[data-shapes] .token .type-shape[data-pictured] {
+  top: -8%;
+  left: -8%;
+  width: 34%;
+  height: 34%;
+}
+
+:root[data-shapes] :is(.setup, .counts) .type-shape[data-pictured] {
+  width: 1.5em;
+  height: 1.5em;
+  margin-block: -0.5em;
+  vertical-align: middle;
+}
+
+/* The mark of a character that changes the setup gives the shoulder up to it. */
+:root[data-shapes] .token-setup {
+  top: 28%;
+  left: -6%;
+}
+
+:root[data-shapes] :is(.setup, .counts) .type-shape {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  margin-right: 0.3em;
+  vertical-align: -0.02em;
+}
+
+/*
+ * A side by its rim: the pack's first as it comes, its second with a second ring inside the first,
+ * any other with a broken one. Inside, so it is never mistaken for the ring round a picked token.
+ */
+:root[data-shapes] .token[data-side-n]:not([data-side-n='0'])::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--token) * 0.035);
+  border-radius: 50%;
+  border: max(2px, calc(var(--token) * 0.028)) solid color-mix(in srgb, var(--side, #54432a) 55%, #000);
+  pointer-events: none;
+}
+
+:root[data-shapes] .token[data-side-n]:not([data-side-n='0'], [data-side-n='1'])::before {
+  border-style: dashed;
+}
+
+/* ---- more contrast ---------------------------------------------------- */
+
+/*
+ * High contrast, in Settings or asked for by the system: nothing is seen through, lines are
+ * strong, the small print is nearly as dark as the rest, and whatever has the keyboard wears a
+ * plain outline. Said with !important, since a theme of the user's own sets these on the root itself.
+ */
+:root[data-contrast] {
+  --pane-alpha: 1 !important;
+  --bar-alpha: 1 !important;
+  --line: rgb(var(--fg) / 0.62) !important;
+  --plate-line: rgb(var(--fg) / 0.7) !important;
+  --muted: color-mix(in srgb, var(--text) 82%, var(--bg)) !important;
+  --backdrop: rgb(0 0 0 / 0.6) !important;
+}
+
+:root[data-contrast] :is(.panel, .pane, .toolbar, .dock, .menu) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-contrast] :is(button, .button, input, textarea, select) {
+  border-color: var(--line);
+}
+
+:root[data-contrast] :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+:root[data-contrast] .token {
+  border-width: max(3px, calc(var(--token) * 0.04));
+}
+
+:root[data-contrast] .token-name {
+  font-weight: 700;
+}
+
+:root[data-contrast] :is(.tool[data-on], .segmented button[data-on], .dock button[data-on]) {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+:root[data-contrast] :disabled {
+  opacity: 0.55;
+}
+
+/* ---- stilled ---------------------------------------------------------- */
+
+/*
+ * Reduce motion, in Settings: everything that turns, slides or fades changes at once instead. A
+ * moment and not nothing, so whatever waits for an animation to end still hears that it has.
+ */
+:root[data-still] *,
+:root[data-still] *::before,
+:root[data-still] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
 }

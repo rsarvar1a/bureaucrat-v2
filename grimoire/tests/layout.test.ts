@@ -245,3 +245,21 @@ describe('a stack while a reminder is dragged', () => {
     expect(reminderHover(ring, stacks, { x: 5, y: 5 }, from)).toBeNull();
   });
 });
+
+describe('the ring moved to one side', () => {
+  test('its middle goes that way and every token stays on the page', () => {
+    const middle = ringLayout(9, 1400, 800);
+    for (const shift of [-0.3, -0.12, 0.2, 0.3, 0.9]) {
+      const ring = ringLayout(9, 1400, 800, { shift });
+      expect(ring.cx).toBeCloseTo(700 + Math.max(-0.3, Math.min(0.3, shift)) * 1400);
+      expect(ring.cy).toBe(middle.cy);
+      for (const seat of ring.seats) {
+        expect(seat.x - ring.token / 2).toBeGreaterThanOrEqual(0);
+        expect(seat.x + ring.token / 2).toBeLessThanOrEqual(1400);
+      }
+    }
+    // Where the height is what bounds the ring, a little to one side costs it nothing.
+    expect(ringLayout(9, 1400, 800, { shift: 0.1 }).token).toBeCloseTo(middle.token);
+    expect(ringLayout(9, 1400, 800, { shift: 0 })).toEqual(middle);
+  });
+});

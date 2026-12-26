@@ -31,6 +31,11 @@ export type Art = {
    * starts, `chef_g` and `chef_e` for it on a side.
    */
   icons: Record<string, string>;
+  /**
+   * A picture that stands for each type, by type id, for a set whose own pictures of the types are
+   * all one: a name among `icons`.
+   */
+  symbols?: Record<string, string>;
   /** The town square's three pictures, as `data:` addresses. */
   life?: { alive: string; dead: string; spent: string };
 };
@@ -191,7 +196,10 @@ export const clocktowerPack = (art?: Art): Rulepack => {
       { id: 'good', label: 'Good', color: '#4d9bff', tone: 'good' },
       { id: 'evil', label: 'Evil', color: '#ff4d42', tone: 'evil' },
     ],
-    types: KINDS.map(({ generic, ...kind }) => ({ ...kind, icons: iconsAt(images, generic) })),
+    types: KINDS.map(({ generic, ...kind }) => {
+      const symbol = art?.symbols?.[kind.id];
+      return { ...kind, icons: iconsAt(images, generic), ...(symbol && symbol in images ? { symbol } : {}) };
+    }),
     characters: roles.map((role) => {
       const night = {
         ...('firstNightReminder' in role && role.firstNightReminder ? { firstReminder: role.firstNightReminder } : {}),

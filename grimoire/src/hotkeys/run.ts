@@ -77,7 +77,8 @@ const RUN: Record<ActionId, () => void> = {
   'sheet.characters': () => showSheet('characters'),
   'sheet.first': () => showSheet('first'),
   'sheet.other': () => showSheet('other'),
-  'panel.left': () => settings().setPanel('left', { open: !settings().panels.left.open }),
+  'panel.extras': () => settings().setPanel('extras', { open: !settings().panels.extras.open }),
+  'panel.left': () => settings().setPanel('bluffs', { open: !settings().panels.bluffs.open }),
   'panel.notes': () => settings().setPanel('notes', { open: !settings().panels.notes.open }),
   'pane.bluffs': () => {
     const count = currentPack().trays?.bluffs?.count ?? 0;

@@ -10,6 +10,10 @@ import {
   foldersIn,
   freeName,
   gamesIn,
+  lockOrder,
+  orderDiffers,
+  reorderGames,
+  TOP,
   moveItems,
   pathOf,
   placeImport,
@@ -208,5 +212,64 @@ describe('a library read back', () => {
     expect(pathOf(revived, 'x').length).toBeLessThanOrEqual(2);
     expect(revived.places).toEqual({ g1: 'a' });
     expect(reviveLibrary(undefined, [])).toEqual(EMPTY);
+  });
+});
+
+describe("the order of a folder's games", () => {
+  // Four games at the top, made in the order a, b, c, d; b was played last.
+  const four = record(game('b', 1), game('a', 2), game('d', 3), { ...game('c', 4), updatedAt: 0 });
+  const names = (lib: Library, sort?: Parameters<typeof gamesIn>[3]) => gamesIn(lib, four, null, sort).map((g) => g.id);
+
+  test('by name, by when made and by when played, either way round', () => {
+    expect(names(EMPTY)).toEqual(['d', 'a', 'b', 'c']);
+    expect(names(EMPTY, { by: 'name', descending: false })).toEqual(['a', 'b', 'c', 'd']);
+    expect(names(EMPTY, { by: 'name', descending: true })).toEqual(['d', 'c', 'b', 'a']);
+    expect(names(EMPTY, { by: 'created', descending: false })).toEqual(['b', 'a', 'd', 'c']);
+    expect(names(EMPTY, { by: 'updated', descending: false })).toEqual(['c', 'b', 'a', 'd']);
+  });
+
+  test('a game set down by hand takes its place in the list as it stood, and that becomes the order', () => {
+    const byName = { by: 'name', descending: false } as const;
+    const custom = { by: 'custom', descending: false } as const;
+    // d before b, in a list sorted by name: a, d, b, c.
+    const moved = reorderGames(EMPTY, four, ['d'], null, 'b', byName);
+    expect(moved.order?.[TOP]).toEqual(['a', 'd', 'b', 'c']);
+    expect(names(moved, custom)).toEqual(['a', 'd', 'b', 'c']);
+    // Another sort only looks away from it.
+    expect(names(moved, byName)).toEqual(['a', 'b', 'c', 'd']);
+    // Last of all, and several at once in the order given.
+    expect(names(reorderGames(moved, four, ['a'], null, null, custom), custom)).toEqual(['d', 'b', 'c', 'a']);
+    expect(names(reorderGames(moved, four, ['c', 'a'], null, 'd', custom), custom)).toEqual(['c', 'a', 'd', 'b']);
+    // A game the order has never seen comes first.
+    const five = { ...four, e: game('e', 9) };
+    expect(gamesIn(moved, five, null, custom).map((g) => g.id)).toEqual(['e', 'a', 'd', 'b', 'c']);
+  });
+
+  test('set down in another folder, a game moves there', () => {
+    const withFolder = addFolder(EMPTY, 'f', 'F', null);
+    const moved = reorderGames(withFolder, four, ['a', 'b'], 'f', null, { by: 'custom', descending: false });
+    expect(moved.places).toEqual({ a: 'f', b: 'f' });
+    expect(moved.order?.['f']).toEqual(['a', 'b']);
+    expect(reorderGames(withFolder, four, ['a'], 'nowhere', null)).toBe(withFolder);
+  });
+
+  test('locking makes the order by hand whatever is shown, in every folder, and it survives being kept', () => {
+    const withFolder = moveItems(addFolder(EMPTY, 'f', 'F', null), [{ kind: 'game', id: 'c' }], 'f');
+    const locked = lockOrder(withFolder, four, { by: 'name', descending: true });
+    expect(locked.order).toEqual({ [TOP]: ['d', 'b', 'a'], f: ['c'] });
+    expect(orderDiffers(withFolder, four, { by: 'name', descending: true })).toBe(true);
+    expect(orderDiffers(locked, four, { by: 'name', descending: true })).toBe(false);
+    expect(orderDiffers(locked, four, { by: 'name', descending: false })).toBe(true);
+    const kept = reviveLibrary(
+      JSON.parse(JSON.stringify({ ...locked, order: { ...locked.order, gone: ['a'], f: ['c', 'zz', 7] } })),
+      Object.keys(four),
+    );
+    expect(kept.order).toEqual({ [TOP]: ['d', 'b', 'a'], f: ['c'] });
+    // Deleting a game leaves the order of the rest alone.
+    expect(removeItems(locked, Object.keys(four), [{ kind: 'game', id: 'b' }]).library.order?.[TOP]).toEqual([
+      'd',
+      'b',
+      'a',
+    ]);
   });
 });

@@ -14,7 +14,9 @@ export const ACTIONS = [
   { id: 'sheet.characters', group: 'Panels', label: 'Sheet: characters', default: { code: 'KeyS' } },
   { id: 'sheet.first', group: 'Panels', label: 'Sheet: first night', default: { code: 'KeyF' } },
   { id: 'sheet.other', group: 'Panels', label: 'Sheet: other nights', default: { code: 'KeyO' } },
-  { id: 'panel.left', group: 'Panels', label: 'Tokens panel', default: { code: 'KeyL' } },
+  { id: 'panel.extras', group: 'Panels', label: 'Extras panel', default: { code: 'KeyX' } },
+  // The bluffs' panel: `left` from when it held the extras too, kept so a key bound to it still is.
+  { id: 'panel.left', group: 'Panels', label: 'Bluffs panel', default: { code: 'KeyL' } },
   { id: 'panel.notes', group: 'Panels', label: 'Notes panel', default: { code: 'KeyN' } },
   { id: 'pane.bluffs', group: 'Panes', label: 'Bluffs', default: { code: 'KeyB' } },
   { id: 'pane.games', group: 'Panes', label: 'Games', default: { code: 'KeyM' } },
@@ -64,7 +66,8 @@ export type Has = { bluffs: string | null; extras: string | null; night: boolean
 const NEEDS: Partial<Record<ActionId, (has: Has) => boolean>> = {
   'pane.npcs': (has) => has.extras !== null,
   'pane.bluffs': (has) => has.bluffs !== null,
-  'panel.left': (has) => has.bluffs !== null || has.extras !== null,
+  'panel.extras': (has) => has.extras !== null,
+  'panel.left': (has) => has.bluffs !== null,
   'sheet.first': (has) => has.night,
   'sheet.other': (has) => has.night,
   'night.badges': (has) => has.night,
@@ -80,9 +83,8 @@ const LABELS = Object.fromEntries(ACTIONS.map((action) => [action.id, action.lab
 export const labelOf = (id: ActionId, has: Has): string => {
   if (id === 'pane.npcs' && has.extras) return has.extras;
   if (id === 'pane.bluffs' && has.bluffs) return has.bluffs;
-  if (id === 'panel.left' && (has.bluffs || has.extras)) {
-    return `${[has.bluffs, has.extras].filter(Boolean).join(' & ')} panel`;
-  }
+  if (id === 'panel.extras' && has.extras) return `${has.extras} panel`;
+  if (id === 'panel.left' && has.bluffs) return `${has.bluffs} panel`;
   return LABELS[id];
 };
 

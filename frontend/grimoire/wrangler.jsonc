@@ -1,0 +1,14 @@
+// The grimoire as a Cloudflare Worker with nothing in it but static assets: what `grimoire:build`
+// leaves in dist/. Deployed by Workers Builds from the repository root with `bun run grimoire:deploy`
+// (`wrangler deploy`), and a branch other than main uploaded as a preview with
+// `bun run grimoire:version` (`wrangler versions upload`), both reading this file, so the dashboard
+// names scripts and no paths; `name` must be the project's name there.
+{
+  "name": "grimoire",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // One page: any path that is not a file is the app.
+    "not_found_handling": "single-page-application",
+  },
+}

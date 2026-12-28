@@ -1,6 +1,11 @@
-import { defaultAlignment } from '../../../../clocktower/alignment';
-import { normalizeId, OFFICIAL, type Character } from '../../../../clocktower/characters';
-import { isGrimoireState, stateSeats, type GrimoireState, type StateScript } from '../../../../clocktower/state';
+import { defaultAlignment } from '../../../../frontend/shared/clocktower/alignment';
+import { normalizeId, OFFICIAL, type Character } from '../../../../frontend/shared/clocktower/characters';
+import {
+  isGrimoireState,
+  stateSeats,
+  type GrimoireState,
+  type StateScript,
+} from '../../../../frontend/shared/clocktower/state';
 import { liveRoleId, officialEdition, parseLiveGameState, type LiveParse } from './clocktower-live';
 import type { SquareRow } from './published';
 

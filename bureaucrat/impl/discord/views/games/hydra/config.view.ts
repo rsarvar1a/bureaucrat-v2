@@ -13,6 +13,7 @@ import { hydraModes, townThreads } from '../../../games/hydra/rules';
 import { ensureDenCards, retargetTown } from '../../../games/hydra/speak';
 import { ensureTown } from '../../../games/hydra/town';
 import { syncPlayerOverwrites } from '../../../games/member-overwrite';
+import { syncPlayersOverwrite } from '../../../games/roles';
 import { GameEvents } from '../events';
 import { S } from '../../../../../strings';
 
@@ -33,6 +34,7 @@ const apply = async (interaction: ViewInteraction, game: GameRow): Promise<void>
   await ensureTown(interaction.client, game);
   await ensureDenCards(interaction.client, game);
   await retargetTown(interaction.client, game);
+  await syncPlayersOverwrite(interaction.client, game);
   await syncPlayerOverwrites(interaction.client, game);
 };
 

@@ -5,8 +5,8 @@ import {
   type NightsJson,
   type RolesInPlay,
   type Scope,
-} from '../../../../../clocktower/night';
-import type { ParsedScript } from '../../../../../clocktower/parse';
+} from '../../../../../frontend/shared/clocktower/night';
+import type { ParsedScript } from '../../../../../frontend/shared/clocktower/parse';
 import { roleTag, type RoleLook } from './seating/render';
 
 /** Discord's text budget for one message, with room for the rest of the window. */

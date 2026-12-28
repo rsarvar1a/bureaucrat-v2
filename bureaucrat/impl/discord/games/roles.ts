@@ -1,12 +1,15 @@
 import { PermissionsBitField, type Client, type Guild, type PermissionOverwriteOptions } from 'discord.js';
 import { deleteGameRole, insertGameRole, listGameRoles } from '../../../drizzle/game-roles';
+import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { listParticipants } from '../../../drizzle/participants';
-import { listRunningGames } from '../../../drizzle/games';
+import { getGame, listRunningGames } from '../../../drizzle/games';
 import { logger } from '../../../utilities/logger';
 import { isVirtual } from '../../../utilities/virtual';
 import type { Game } from '../../../schema/core/games.sql';
 import type { ParticipantRow } from './membership';
+import { townClosed } from './hydra/rules';
 import { syncPlayerOverwrites } from './member-overwrite';
+import { PLAYERS_GOVERNED, playersOverwrite } from './member-overwrite-rule';
 
 type GameRow = typeof Game.$inferSelect;
 export type LogicalRole = ParticipantRow['role'];
@@ -154,6 +157,56 @@ export const grantChannelOverwrites = async (client: Client, game: GameRow, role
       logger.warn({ message: `Could not grant the ${role} role of game ${game.id} its channel overwrite.`, error });
     }
   }
+  await syncPlayersOverwrite(client, game, roles);
+};
+
+/**
+ * The Players role's overwrite on the game channel, made to say what
+ * `playersOverwrite` says now and written only if it differs: shut while a
+ * game that hides its splits runs, silent otherwise. Call it after the
+ * game's state or its splits change. A member's own overwrite
+ * (`syncMemberOverwrite`) still outranks it. A refusal is logged and the
+ * game runs on.
+ */
+export const syncPlayersOverwrite = async (client: Client, game: GameRow, roles?: TrackedRoles): Promise<void> => {
+  if (game.channel === 0n) return;
+  const roleId = (roles ?? (await trackedRoles(game.id))).Player;
+  if (!roleId) return;
+
+  try {
+    const channel = await client.channels.fetch(String(game.channel));
+    if (!channel || channel.isDMBased() || channel.isThread()) return;
+
+    const state = (await getGame(game.id))?.state ?? 'completed';
+    const settings = await getOrCreateGameSettings(game.id);
+    const wanted = playersOverwrite(townClosed(settings.hydraSplits, state === 'running'));
+
+    const existing = channel.permissionOverwrites.cache.get(String(roleId));
+    const allow = existing?.allow.bitfield ?? 0n;
+    const deny = existing?.deny.bitfield ?? 0n;
+    if ((allow & PLAYERS_GOVERNED) === wanted.allow && (deny & PLAYERS_GOVERNED) === wanted.deny) return;
+
+    const reason = `Game: ${game.name} - ${wanted.deny ? 'the town is spoken to elsewhere' : 'the town is open'}`;
+    if (!wanted.allow && !wanted.deny && !(allow & ~PLAYERS_GOVERNED) && !(deny & ~PLAYERS_GOVERNED)) {
+      await channel.permissionOverwrites.delete(String(roleId), reason);
+      return;
+    }
+    const options: PermissionOverwriteOptions = Object.fromEntries(
+      new PermissionsBitField(PLAYERS_GOVERNED)
+        .toArray()
+        .map((flag) => [
+          flag,
+          new PermissionsBitField(wanted.allow).has(flag)
+            ? true
+            : new PermissionsBitField(wanted.deny).has(flag)
+              ? false
+              : null,
+        ]),
+    );
+    await channel.permissionOverwrites.edit(String(roleId), options, { reason });
+  } catch (error) {
+    logger.warn({ message: `Could not update the Players role's channel overwrite in game ${game.id}.`, error });
+  }
 };
 
 /** Every participant wears the role for their logical role: the roles made and granted in one pass. */
@@ -166,7 +219,8 @@ export const syncGameRoles = async (client: Client, game: GameRow): Promise<void
 
 /**
  * The channel overwrites, re-applied to every running game: a grant added to
- * `CHANNEL_GRANTS` reaches games made before it, and each player's own
+ * `CHANNEL_GRANTS` reaches games made before it, the Players role's follows
+ * the game as it stands (`syncPlayersOverwrite`), and each player's own
  * overwrite follows who is a Moderator now. Idempotent, one request per role
  * per game and one per player whose overwrite has to change.
  */

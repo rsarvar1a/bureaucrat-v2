@@ -1,5 +1,5 @@
-import type { Character } from '../../../../../../clocktower/characters';
-import { byTeam, parseScript } from '../../../../../../clocktower/parse';
+import type { Character } from '../../../../../../frontend/shared/clocktower/characters';
+import { byTeam, parseScript } from '../../../../../../frontend/shared/clocktower/parse';
 import { pageCount, pageOf } from '../../../games/script/paging';
 
 /** The script's characters in select order, or null when there is no usable script. */

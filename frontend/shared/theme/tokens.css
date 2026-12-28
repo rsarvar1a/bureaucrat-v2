@@ -1,0 +1,164 @@
+/*
+ * The look the grimoire and Feynmann share: the faces they are set in, and the colours of the page,
+ * its panels, its ink and its teams, light and dark. Each app serves the fonts from its own
+ * /fonts and lays its own rules over these. A theme is these properties given other values.
+ */
+
+@font-face {
+  font-family: Dumbledor;
+  src: url('/fonts/Dumbledor.ttf') format('truetype');
+  font-display: swap;
+}
+
+/* News Cycle: News Gothic redrawn, and the nearest free thing to Trade Gothic. Open Font License. */
+@font-face {
+  font-family: 'News Cycle';
+  src: url('/fonts/NewsCycle-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'News Cycle';
+  src: url('/fonts/NewsCycle-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Trade Gothic LT is not ours to serve: a copy on the machine is used, and see public/fonts/README.md. */
+@font-face {
+  font-family: TradeGothicLT;
+  src: local('Trade Gothic LT Std'), local('TradeGothicLTStd'), local('Trade Gothic LT'), local('TradeGothicLT');
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: TradeGothicLT;
+  src:
+    local('Trade Gothic LT Std Bold'), local('TradeGothicLTStd-Bold'), local('Trade Gothic LT Bold'),
+    local('TradeGothicLT-Bold');
+  font-weight: 700;
+}
+
+/* Light is the page as it comes: paper. `data-theme="dark"` on the root is the other. */
+:root {
+  --bg: #efe6d1;
+  /* The page the reveal is told on: the paper at half its light. */
+  --reveal-bg: #787369;
+  --glow: #f8f2e2;
+  /* A grain so faint it is felt more than seen. */
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.26 0 0 0 0 0.1 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Panels, panes and the toolbar are a colour and how solid it is, so a theme can set either. */
+  --panel-rgb: 248 242 228;
+  /* A pane over the page: the panels' colour until a theme gives it its own. */
+  --modal-rgb: 248 242 228;
+  --soft-rgb: 246 239 223;
+  --pane-alpha: 0.93;
+  --bar-rgb: 233 223 199;
+  --bar-alpha: 0.88;
+  --panel: rgb(var(--panel-rgb) / var(--pane-alpha));
+  --modal: rgb(var(--modal-rgb) / var(--pane-alpha));
+  --panel-soft: rgb(var(--soft-rgb) / calc(var(--pane-alpha) * 0.97));
+  --panel-solid: rgba(246, 239, 223, 0.98);
+  --bar: rgb(var(--bar-rgb) / var(--bar-alpha));
+  --backdrop: rgba(70, 52, 22, 0.26);
+  --tip: #fffaf0;
+  --line: rgba(70, 48, 14, 0.22);
+  --fg: 60 40 12;
+  --field: rgba(255, 255, 255, 0.6);
+  /* A box within a pane: a little more of a surface, in proportion to how solid the pane is. */
+  --well: rgb(255 255 255 / calc(0.43 * var(--pane-alpha)));
+  --kbd: rgba(70, 48, 14, 0.07);
+  --shadow: rgba(60, 40, 10, 0.32);
+  --text: #231a10;
+  --text-2: #3b2f20;
+  --muted: #74654e;
+  --gold: #8f3a1d;
+  --on-accent: #fff8ea;
+  /* Titles and bold names are ink: red and blue mean something in this game. */
+  --title: #231a10;
+  --held: #86610a;
+  --accent-soft: rgba(143, 58, 29, 0.12);
+  --accent-line: rgba(143, 58, 29, 0.5);
+  --accent-halo: rgba(143, 58, 29, 0.22);
+  --good: #1f6fc4;
+  --evil: #b3261e;
+  --outsider: #0e8494;
+  --minion: #c05a17;
+  --traveler: #7a4fb5;
+  --danger: #c5423d;
+  --ok: #2e8b57;
+  --error: #b3261e;
+  --plate: #fcf7ea;
+  --note: #fcf7ea;
+  --plate-line: #b7a583;
+  --plate-lift: 1.03;
+  --chip: #fcf7ea;
+  --empty-a: #e9dfc8;
+  --empty-b: #d6c9ab;
+  --empty-line: #a39274;
+  --add-bg: rgba(255, 250, 238, 0.92);
+  --parchment: #efe3c4;
+  --ink: #2a2015;
+  /* A token's face and a reminder's; a theme may recolour either or lay a picture over it. */
+  --token-face: radial-gradient(circle at 34% 28%, #fbf3dc 0%, var(--parchment) 45%, #c9b386 100%);
+  --reminder-face: radial-gradient(circle at 34% 28%, #6a5596 0%, #3d2f63 55%, #251b40 100%);
+  --token: 96px;
+  --radius: 10px;
+  --display: Dumbledor, 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --body:
+    TradeGothicLT, 'Trade Gothic Next', 'News Cycle', 'Franklin Gothic Medium', 'Helvetica Neue', Arial, system-ui,
+    sans-serif;
+  color-scheme: light;
+  font-family: var(--body);
+  font-size: 15px;
+}
+
+:root[data-theme='dark'] {
+  --bg: #14101c;
+  --reveal-bg: #0a080e;
+  --glow: #2a2040;
+  --texture: none;
+  --panel-rgb: 30 24 44;
+  --modal-rgb: 30 24 44;
+  --soft-rgb: 24 19 36;
+  --pane-alpha: 0.88;
+  --bar-rgb: 12 9 18;
+  --bar-alpha: 0.72;
+  --panel-solid: rgba(24, 19, 36, 0.96);
+  --backdrop: rgba(8, 6, 12, 0.42);
+  --tip: #0d0a16;
+  --line: rgba(255, 255, 255, 0.12);
+  --fg: 255 255 255;
+  --field: rgba(0, 0, 0, 0.3);
+  --well: rgb(0 0 0 / calc(0.23 * var(--pane-alpha)));
+  --kbd: rgba(0, 0, 0, 0.35);
+  --shadow: rgba(0, 0, 0, 0.55);
+  --text: #ece6f5;
+  --text-2: #cfc7de;
+  --muted: #a79fb8;
+  --gold: #d9b45f;
+  --on-accent: #1b1408;
+  --title: #d9b45f;
+  --held: #d9b45f;
+  --accent-soft: rgba(217, 180, 95, 0.18);
+  --accent-line: rgba(217, 180, 95, 0.5);
+  --accent-halo: rgba(217, 180, 95, 0.25);
+  --good: #5aa7f0;
+  --evil: #e2605b;
+  --outsider: #57c7d4;
+  --minion: #e58a4e;
+  --traveler: #b48be0;
+  --ok: #6cc48a;
+  --error: #ff9d98;
+  --plate: #1b1526;
+  --note: #1b1526;
+  --plate-line: #54486b;
+  --plate-lift: 1.5;
+  --chip: #2d2440;
+  --empty-a: #4a3f63;
+  --empty-b: #2f2742;
+  --empty-line: #6a5d86;
+  --add-bg: rgba(45, 36, 64, 0.9);
+  color-scheme: dark;
+}

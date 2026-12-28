@@ -4,7 +4,7 @@ import { logger } from '../../../utilities/logger';
 import { classify, framesOf, isTransient, scrub } from './classify';
 
 /**
- * Caught errors, kept in `ErrorEvent` to query back (see `queries/errors-*.sql`).
+ * Caught errors, kept in `ErrorEvent` to query back (see `docs/queries/archival/errors/`).
  *
  * A job runs inside `faultScope`, which names its area and what it is about;
  * every `fault` beneath it, however deep and however many jobs interleave,

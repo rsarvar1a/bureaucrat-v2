@@ -4,7 +4,9 @@
   "type": "module",
   "private": true,
   "workspaces": [
-    "grimoire"
+    "frontend/grimoire",
+    "frontend/feynmann",
+    "frontend/shared"
   ],
   "devDependencies": {
     "@commitlint/cli": "^20.4.1",
@@ -36,7 +38,7 @@
     "winston-daily-rotate-file": "^5.0.0"
   },
   "scripts": {
-    "check": "bunx tsc --noEmit && bun run --cwd grimoire check",
+    "check": "bunx tsc --noEmit && bun run --cwd frontend/grimoire check && bun run --cwd frontend/feynmann check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "prodsql": "bash ctl/prodsql",
@@ -50,9 +52,20 @@
     "prepare": "husky",
     "start": "bun run docker/entrypoint.ts",
     "psql": "docker exec -it bureaucrat-v2-postgres-1 psql -U postgres -W",
-    "grimoire:dev": "bun run --cwd grimoire dev",
-    "grimoire:build": "bun run --cwd grimoire build",
-    "grimoire:pack:official": "bun run --cwd grimoire pack:official",
-    "grimoire:pack:example": "bun run --cwd grimoire pack:example"
+    "feynmann:dev": "bun run --cwd frontend/feynmann dev",
+    "feynmann:build": "bun run --cwd frontend/feynmann build",
+    "feynmann:packs": "bun run --cwd frontend/feynmann packs",
+    "feynmann:pack:clocktower": "bun run --cwd frontend/feynmann pack:clocktower",
+    "feynmann:kernel": "bun run --cwd frontend/feynmann kernel",
+    "feynmann:release": "bun run --cwd frontend/feynmann release",
+    "feynmann:deploy": "bunx wrangler deploy --config frontend/feynmann/wrangler.jsonc",
+    "feynmann:version": "bunx wrangler versions upload --config frontend/feynmann/wrangler.jsonc",
+    "grimoire:dev": "bun run --cwd frontend/grimoire dev",
+    "grimoire:build": "bun run --cwd frontend/grimoire build",
+    "grimoire:deploy": "bunx wrangler deploy --config frontend/grimoire/wrangler.jsonc",
+    "grimoire:version": "bunx wrangler versions upload --config frontend/grimoire/wrangler.jsonc",
+    "grimoire:pack:official": "bun run --cwd frontend/grimoire pack:official",
+    "grimoire:pack:example": "bun run --cwd frontend/grimoire pack:example",
+    "grimoire:pack:formal": "bun run --cwd frontend/grimoire pack:formal"
   }
 }

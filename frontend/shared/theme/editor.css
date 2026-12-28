@@ -1,0 +1,419 @@
+/* The theme editor and its colour picker, for both sites. Colours and fonts are the tokens'. */
+/* A slider in a row of them: its name before it and its value after. */
+.slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: 0.8rem;
+}
+
+.slider input {
+  width: 7.5rem;
+}
+
+.slider .muted {
+  width: 6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- a theme of one's own ---------------------------------------------- */
+
+.theme-editor {
+  margin: 0.2rem 0 0.9rem;
+  padding: 0.6rem 0.8rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+
+/* The list of themes, drawn as the other fields are and not as the browser would. */
+.theme-pick select {
+  flex: 0 1 13rem;
+  min-width: 7rem;
+  appearance: none;
+  padding: 0.45rem 1.9rem 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      right 0.55rem center / 0.9rem no-repeat,
+    var(--field);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.theme-pick select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.theme-pick option {
+  background: var(--tip);
+  color: var(--text);
+  font-weight: 400;
+}
+
+.theme-pick input {
+  flex: 0 1 13rem;
+  min-width: 6rem;
+}
+
+.theme-editor .row:first-child {
+  margin-top: 0;
+}
+
+.theme-group h4 {
+  margin: 0.6rem 0 0.3rem;
+  font: 700 0.72rem var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: 0.3rem 0.8rem;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+
+/* A colour as it is, to press: its picker opens from it. */
+.color-swatch {
+  flex: none;
+  width: 2.1rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px var(--tip);
+  cursor: pointer;
+}
+
+.color-swatch:hover,
+.color-swatch[data-open] {
+  border-color: var(--gold);
+}
+
+.color-picker {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  background: var(--tip);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px var(--shadow);
+}
+
+/* Saturation across, value down, over the hue it is set to. */
+.color-field {
+  position: relative;
+  height: 9.5rem;
+  border-radius: 6px;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(var(--hue) 100% 50%));
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.color-hue {
+  position: relative;
+  height: 0.8rem;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.color-field span,
+.color-hue span {
+  position: absolute;
+  width: 0.95rem;
+  height: 0.95rem;
+  translate: -50% -50%;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
+.color-hue span {
+  top: 50%;
+}
+
+.color-field:focus-visible,
+.color-hue:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.color-hex {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.color-hex input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.color-hex input[data-invalid] {
+  border-color: var(--danger);
+}
+
+/* A part that has been changed says so; one left alone is its base's. */
+.swatch[data-set] > span {
+  font-weight: 700;
+}
+
+.swatch button.ghost {
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+}
+
+/*
+ * A colour's name takes the room there is, so what follows it lines up down the right of its
+ * column: the reset when there is one, and last the arrow, always in the same place.
+ */
+.swatch > span:not(.tie) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The arrow that ties one colour to another, and the list it opens. */
+.tie {
+  display: inline-flex;
+  order: 2;
+}
+
+/* The list hangs under the whole row, from its left edge, so it stays inside the editor. */
+.swatch {
+  position: relative;
+}
+
+.swatch .tie button {
+  opacity: 0.45;
+}
+
+.swatch:hover .tie button,
+.swatch .tie button:focus-visible,
+.swatch .tie button[aria-expanded='true'],
+.swatch .tie button[data-on] {
+  opacity: 1;
+}
+
+.swatch .tie button[data-on] {
+  color: var(--gold);
+  background: var(--accent-soft);
+}
+
+.swatch[data-tied] > span small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.tie-list {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  z-index: 6;
+  width: max-content;
+  min-width: 100%;
+  max-height: 15rem;
+  white-space: nowrap;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--tip);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px var(--shadow);
+}
+
+.tie-list[data-up] {
+  top: auto;
+  bottom: calc(100% + 3px);
+}
+
+.tie-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.28rem 0.45rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.tie-list li:hover {
+  background: var(--accent-soft);
+}
+
+.tie-list li[aria-selected='true'] {
+  color: var(--gold);
+}
+
+.tie-list li i {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+
+.tie-list li small {
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-right: 0.15rem;
+}
+
+.swatch svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.theme-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.4rem 0.8rem;
+}
+
+.theme-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.2rem;
+}
+
+.theme-row > span:first-child {
+  flex: none;
+  width: 5.2rem;
+}
+
+.theme-row input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The suggested fonts, under their field, each written in itself. */
+.font-field {
+  position: relative;
+}
+
+/* Upward: the fonts are near the foot of the pane, which would cut a list that fell below it. */
+.font-list {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 5.7rem;
+  right: 0;
+  z-index: 5;
+  max-height: 15rem;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--tip);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px var(--shadow);
+}
+
+.font-list li {
+  padding: 0.3rem 0.55rem;
+  border-radius: 5px;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.font-list li:hover,
+.font-list li[data-active] {
+  background: var(--accent-soft);
+}
+
+.font-list li[aria-selected='true'] {
+  color: var(--gold);
+}
+
+/* The picture as it will lie on the disc. */
+.theme-thumb {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--thumb) center / cover no-repeat;
+}
+
+.icon-button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  justify-content: center;
+}
+
+/* A toggle that is on, as the pencil is while the editor is open. */
+.icon-button[data-on] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--gold);
+}
+
+.theme-editor .theme-pick:only-child {
+  margin-bottom: 0;
+}
+
+/* Asked twice: the second press is the one that deletes. */
+.icon-button.danger {
+  color: var(--danger);
+  background: rgb(from var(--danger) r g b / 0.16);
+}
+
+/* Between the buttons that work on the list and the two that work on files. */
+.theme-pick .divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 0.25rem 0.15rem;
+  background: var(--line);
+}
+
+.icon-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-editor .slider {
+  margin-top: 0.7rem;
+}

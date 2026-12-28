@@ -1,0 +1,2769 @@
+@import '../../../shared/theme/tokens.css';
+@import '../../../shared/sheet/sheet.css';
+@import '../../../shared/library/files.css';
+@import '../../../shared/library/gate.css';
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--texture), radial-gradient(ellipse at 50% 45%, var(--glow) 0%, transparent 65%), var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--display);
+  font-weight: normal;
+  letter-spacing: 0.01em;
+  margin: 0;
+}
+
+h3 {
+  margin: 1.1rem 0 0.5rem;
+  font-size: 1.3rem;
+  color: var(--title);
+}
+
+h4 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-family: inherit;
+  font-weight: 700;
+}
+
+p {
+  margin: 0.4rem 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.82rem;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.error {
+  color: var(--error);
+}
+
+.spacer,
+.grow {
+  flex: 1;
+}
+
+/* ---- controls -------------------------------------------------------- */
+
+button,
+.button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+.button {
+  background: rgb(var(--fg) / 0.09);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  background: rgb(var(--fg) / 0.16);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+button.primary {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gold) 82%, #fff);
+}
+
+button.ghost,
+.button.ghost {
+  background: transparent;
+}
+
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+input:not([type='checkbox'], [type='range'], [type='file']),
+textarea {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0.4rem 0.6rem;
+  min-width: 0;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* Seats to come, each a bubble: finished ones can be dragged, the open one is being typed. */
+.bubbles {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.45rem;
+  min-height: 4.4rem;
+}
+
+/* Fill to 5, 7, 10 or 12: the words once, then the numbers. */
+.fills {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/*
+ * How many seats the table is filled to. The seats already there are grey and cannot be slid
+ * into; what would be added is the accent; the rest is the bare track.
+ */
+.fill-range {
+  --thumb: 16px;
+  --at-have: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--have, 0));
+  --at-to: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--to, 0));
+  appearance: none;
+  -webkit-appearance: none;
+  width: 11rem;
+  height: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--muted) 0 var(--at-have),
+    var(--gold) var(--at-have) var(--at-to),
+    var(--line) var(--at-to) 100%
+  );
+  cursor: pointer;
+}
+
+.fill-range:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.fill-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: var(--plate, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.fill-range::-moz-range-thumb {
+  width: calc(var(--thumb) - 4px);
+  height: calc(var(--thumb) - 4px);
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: var(--plate, #fff);
+}
+
+.fill-range::-moz-range-track {
+  background: transparent;
+}
+
+.fill-slider {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.55rem 0;
+}
+
+.fill-slider i {
+  position: absolute;
+  top: calc(50% + 6px);
+  left: calc(8px + (100% - 16px) * var(--at));
+  width: 1.5px;
+  height: 5px;
+  margin-left: -0.75px;
+  border-radius: 1px;
+  background: var(--muted);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.fill-count {
+  flex: none;
+  width: 1.6rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.fill-count[data-new] {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.bubbles[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  height: 2rem;
+  padding: 0 0.3rem 0 0.75rem;
+  background: var(--plate);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px var(--shadow);
+  cursor: grab;
+  touch-action: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    scale 0.15s ease;
+}
+
+.bubble[data-unnamed] .bubble-name {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.bubble[data-held] {
+  border-color: var(--gold);
+  box-shadow: 0 4px 12px var(--shadow);
+  scale: 1.05;
+}
+
+.bubble button {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  opacity: 0.45;
+}
+
+.bubble button:first-of-type {
+  margin-left: 0.25rem;
+}
+
+.bubble button:hover,
+.bubble button:focus-visible {
+  opacity: 1;
+  background: rgb(var(--fg) / 0.12);
+}
+
+.bubble svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bubble[data-open] {
+  padding: 0 0.75rem;
+  border-style: dashed;
+  border-color: var(--gold);
+  box-shadow: none;
+  cursor: text;
+}
+
+.bubble[data-open] input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  outline: none;
+}
+
+.mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+}
+
+kbd {
+  font:
+    600 0.72rem ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  background: var(--kbd);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0.05rem 0.32rem;
+  color: var(--muted);
+  /* The heavier bottom border lifts the letters off the line of the label beside them. */
+  translate: 0 1px;
+}
+
+button.primary kbd {
+  color: var(--on-accent);
+  background: rgb(var(--fg) / 0.12);
+  border-color: rgb(var(--fg) / 0.2);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.row > h3 {
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.6rem 0;
+  flex-wrap: wrap;
+}
+
+.field-label {
+  width: 6.5rem;
+  color: var(--muted);
+  flex: none;
+}
+
+.field > input:not([type='range']) {
+  flex: 1;
+}
+
+.check {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.segmented button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--line);
+}
+
+.segmented button[data-on] {
+  background: var(--gold);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* A box's tabs stand clear of its first row of tokens. */
+.segmented + .token-box {
+  margin-top: 0.8rem;
+}
+
+.segmented kbd {
+  margin-left: 0.15rem;
+  font-size: 0.62rem;
+  padding: 0 0.26rem;
+}
+
+.segmented button[data-on] kbd {
+  color: var(--on-accent);
+  background: rgb(var(--fg) / 0.12);
+  border-color: rgb(var(--fg) / 0.2);
+}
+
+/* ---- toolbar --------------------------------------------------------- */
+
+.toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.45rem 0.7rem;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 30;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tool {
+  background: transparent;
+  border-color: transparent;
+  padding: 0.32rem 0.55rem;
+}
+
+/* Undo, redo and settings: a picture each, the words and the key in the tooltip. */
+.tool-icon {
+  padding-inline: 0.5rem;
+}
+
+.tool-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tool[data-on] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.modes .tool {
+  border-color: var(--line);
+}
+
+/* Hidden by a setting: the bar floats over the top of the page, out of sight until a pointer finds the edge. */
+.tool[data-action='capture'][data-state='copied'],
+.tool[data-action='capture'][data-state='saved'] {
+  color: var(--gold);
+}
+
+.tool[data-action='capture'][data-state='failed'] {
+  color: var(--danger);
+}
+
+:root[data-hidebar] .toolbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(-100%);
+  transition: transform 0.18s ease;
+}
+
+:root[data-hidebar] .toolbar::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 12px;
+}
+
+:root[data-hidebar] .toolbar:hover,
+:root[data-hidebar] .toolbar:focus-within {
+  transform: none;
+}
+
+/* ---- tokens ---------------------------------------------------------- */
+
+.token-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.token {
+  position: relative;
+  display: block;
+  width: var(--token);
+  height: var(--token);
+  border-radius: 50%;
+  background:
+    var(--token-image, none) center / cover no-repeat,
+    var(--token-face);
+  border: max(2px, calc(var(--token) * 0.028)) solid #54432a;
+  box-shadow:
+    0 calc(var(--token) * 0.04) calc(var(--token) * 0.1) var(--shadow),
+    inset 0 0 0 max(1px, calc(var(--token) * 0.012)) #ffffff59;
+  color: var(--ink);
+  flex: none;
+}
+
+/* An aligned token's rim is its alignment's own colour, darkened: the pack's, set inline as --side. */
+.token[data-alignment] {
+  border-color: color-mix(in srgb, var(--side, #54432a) 55%, #000);
+}
+
+.token[data-empty] {
+  background: radial-gradient(circle at 34% 28%, var(--empty-a) 0%, var(--empty-b) 70%);
+  border-color: var(--empty-line);
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.token .icon {
+  position: absolute;
+  left: 11%;
+  top: 2%;
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.token-name {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.token-name text {
+  font-family: var(--display);
+  font-weight: 700;
+  fill: var(--ink);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.token-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font:
+    600 calc(var(--token) * 0.32) Georgia,
+    serif;
+}
+
+.token-badge {
+  position: absolute;
+  top: -6%;
+  right: -6%;
+  min-width: calc(var(--token) * 0.3);
+  height: calc(var(--token) * 0.3);
+  padding: 0 calc(var(--token) * 0.06);
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--chip);
+  border: 1px solid var(--title);
+  color: var(--title);
+  font: 700 calc(var(--token) * 0.19) / 1 var(--display);
+}
+
+.token-setup {
+  position: absolute;
+  top: 4%;
+  left: 4%;
+  width: 16%;
+  height: 16%;
+  border-radius: 50%;
+  background: #d9792b;
+  border: 1px solid #54432a;
+}
+
+/* ---- grimoire -------------------------------------------------------- */
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/*
+ * A game's own background covers the paper, under the whole page. Over it the toolbar and the
+ * dock are a veil of the panels' colour and not bars of their own; and what is written on the
+ * table has no plate: the picture behind it is blurred, most where the words are and fading
+ * away to nothing around them.
+ */
+:root[data-backed] body {
+  background:
+    var(--image) center / cover no-repeat,
+    var(--bg);
+}
+
+:root[data-backed] .toolbar,
+:root[data-backed] .dock {
+  background: rgb(var(--panel-rgb) / 0.42);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  border-color: rgb(var(--fg) / 0.12);
+}
+
+/*
+ * Inside the ring the picture is blurred and nothing more: no tint. Three layers, each blurring
+ * harder and reaching less far, so it is strongest in the middle and eases away to nothing
+ * before it meets the tokens.
+ */
+.ring-blur {
+  display: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+:root[data-backed] .ring-blur {
+  display: block;
+}
+
+.ring-blur i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+  mask-image: radial-gradient(ellipse closest-side, #000 var(--full), transparent var(--none));
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 var(--full), transparent var(--none));
+}
+
+.ring-blur i:nth-child(1) {
+  --blur: 4px;
+  --full: 50%;
+  --none: 100%;
+}
+
+.ring-blur i:nth-child(2) {
+  --blur: 12px;
+  --full: 28%;
+  --none: 82%;
+}
+
+.ring-blur i:nth-child(3) {
+  --blur: 26px;
+  --full: 8%;
+  --none: 62%;
+}
+
+:root[data-backed] .centre .tally,
+:root[data-backed] .summary .tally,
+:root[data-backed] .centre .byline {
+  color: var(--text);
+}
+
+/* A small screen writes the summary above the ring: the same blur lies under it there. */
+:root[data-backed] .summary::before {
+  content: '';
+  position: absolute;
+  inset: -40% -10% -70%;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  mask-image: radial-gradient(ellipse closest-side, #000 25%, rgb(0 0 0 / 0.5) 60%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 25%, rgb(0 0 0 / 0.5) 60%, transparent 100%);
+}
+
+.grim {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.grim[data-dragging] {
+  cursor: grabbing;
+}
+
+/*
+ * ---- the reveal ----
+ * The end of the game is told on a page of its own colour, which a theme may choose.
+ */
+.grim[data-reveal] {
+  background: var(--reveal-bg);
+}
+
+/* A token not yet turned over is a blank of the theme's: its face, no picture, no name, a black edge. */
+.seat-token[data-face='down'] .token {
+  background:
+    var(--token-image, none) center / cover no-repeat,
+    var(--token-face);
+  border-color: #000;
+  border-style: solid;
+}
+
+/*
+ * Turned over, a token spins like a coin: four half turns, each a squeeze to its edge and back,
+ * so nothing is ever seen mirrored. Its back is always blank; see `token-blank`.
+ */
+.token {
+  --bloom: rgb(255 236 190 / 0.4);
+}
+
+.token[data-alignment] {
+  --bloom: color-mix(in srgb, var(--side, rgb(255 236 190)) 60%, transparent);
+}
+
+.seat-token[data-face='up'] .token {
+  animation:
+    token-spin 0.85s linear,
+    token-bloom 0.85s;
+}
+
+.seat-token[data-face='up'] .token::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * max(2px, var(--token) * 0.028));
+  border-radius: 50%;
+  border: max(2px, calc(var(--token) * 0.028)) solid #000;
+  background:
+    var(--token-image, none) center / cover no-repeat,
+    var(--token-face);
+  opacity: 0;
+  pointer-events: none;
+  animation: token-blank 0.85s linear;
+}
+
+@keyframes token-spin {
+  0% {
+    transform: scale(1, 1);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+
+  12.5% {
+    transform: scale(0.022, 1.08);
+    animation-timing-function: cubic-bezier(0.36, 0.5, 0.64, 1);
+  }
+
+  25% {
+    transform: scale(1.16, 1.16);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+
+  37.5% {
+    transform: scale(0.024, 1.22);
+    animation-timing-function: cubic-bezier(0.36, 0.5, 0.64, 1);
+  }
+
+  50% {
+    transform: scale(1.24, 1.24);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+
+  62.5% {
+    transform: scale(0.024, 1.2);
+    animation-timing-function: cubic-bezier(0.36, 0.5, 0.64, 1);
+  }
+
+  75% {
+    transform: scale(1.14, 1.14);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+
+  87.5% {
+    transform: scale(0.021, 1.06);
+    animation-timing-function: cubic-bezier(0.36, 0.5, 0.64, 1);
+  }
+
+  100% {
+    transform: scale(1, 1);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.5);
+  }
+}
+
+/*
+ * The blank over the face. The coin shows its front, back, front, back, front: the back is always
+ * blank, the middle front is where the blank fades off, and the last front is the token as it is.
+ * The two cuts fall where the coin is edge on.
+ */
+@keyframes token-blank {
+  from,
+  37.5% {
+    opacity: 1;
+  }
+
+  62.4% {
+    opacity: 0;
+  }
+
+  62.5%,
+  87.4% {
+    opacity: 1;
+  }
+
+  87.5%,
+  to {
+    opacity: 0;
+  }
+}
+
+/* A soft ring of its side that swells from nothing as the spin begins and is gone as it ends: one slow wave. */
+@keyframes token-bloom {
+  from,
+  to {
+    filter: drop-shadow(0 0 0 transparent);
+    animation-timing-function: ease-in-out;
+  }
+
+  50% {
+    filter: drop-shadow(0 0 calc(var(--token) * 0.1) var(--bloom));
+    animation-timing-function: ease-in-out;
+  }
+}
+
+/* Who won, in the middle of the ring. */
+.verdict {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  text-transform: uppercase;
+  pointer-events: none;
+  animation: verdict-in 0.9s ease-out;
+}
+
+.verdict strong {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1em;
+  letter-spacing: 0.04em;
+  padding-left: 0.04em;
+}
+
+.verdict span {
+  margin-top: 0.3em;
+  font-family: var(--display);
+  font-size: 0.16em;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  /* The spacing trails the last letter too: as much again before the first sets the line centred. */
+  padding-left: 0.3em;
+  color: #e9e4d6;
+}
+
+/*
+ * A hair round the letters, most of the way from the panels' colour to black, so it reads as an
+ * edge against their glow and is still of the theme.
+ */
+.verdict strong,
+.verdict span {
+  -webkit-text-stroke-color: color-mix(in srgb, rgb(var(--panel-rgb)), #000 80%);
+  paint-order: stroke fill;
+}
+
+.verdict strong {
+  -webkit-text-stroke-width: 0.018em;
+}
+
+/* The small line is a sixth the size, so its hair is more of an em to come out as wide. */
+.verdict span {
+  -webkit-text-stroke-width: 0.11em;
+}
+
+/* The side that won, in its own colour (--side, from the pack) and lit by it. */
+.verdict[data-side] strong {
+  color: color-mix(in srgb, var(--side, #fff) 90%, #fff);
+  text-shadow: 0 0 0.35em color-mix(in srgb, var(--side, #fff) 55%, transparent);
+}
+
+@keyframes verdict-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.25);
+    filter: blur(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-token[data-face='up'] .token,
+  .seat-token[data-face='up'] .token::after,
+  .verdict {
+    animation: none;
+  }
+}
+
+.result-choices {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.result-choice {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 1rem 0.6rem;
+  text-transform: uppercase;
+}
+
+.result-choice strong {
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+
+.result-choice span {
+  font-size: 0.7rem;
+  letter-spacing: 0.25em;
+  color: var(--muted);
+}
+
+.result-choice[data-side] strong {
+  color: var(--side-tone, inherit);
+}
+
+.result-choice[data-on] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.seat-layer {
+  display: contents;
+}
+
+.seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+  transition:
+    left 0.25s ease,
+    top 0.25s ease;
+}
+
+.seat[data-moving] {
+  z-index: 20;
+  transition: none;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 14px var(--shadow));
+  scale: 1.06;
+}
+
+.seat[data-target] .token {
+  outline: 4px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.seat-token {
+  all: unset;
+  cursor: pointer;
+  border-radius: 50%;
+  display: block;
+}
+
+.seat-token:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.seat-token:hover .token {
+  filter: brightness(1.08);
+}
+
+/* A seat's token, or the blank where one goes, lifts a little under the pointer, as its nameplate does. */
+.seat .seat-token {
+  transition: translate 0.12s ease;
+}
+
+.seat .seat-token:hover,
+.seat .seat-token:focus-visible {
+  translate: 0 -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat .seat-token {
+    transition: none;
+  }
+}
+
+.nameplate {
+  margin-top: calc(var(--token) * -0.1);
+  position: relative;
+  z-index: 3;
+  max-width: calc(var(--token) * 1.5);
+  padding: 0.12rem 0.6rem;
+  background: var(--plate);
+  border: 1px solid var(--plate-line);
+  border-radius: 6px;
+  transition:
+    translate 0.12s ease,
+    filter 0.12s ease,
+    border-color 0.12s ease;
+  font-size: clamp(0.68rem, calc(var(--token) * 0.14), 0.95rem);
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+/* A nudge and a lift, and never see-through. */
+.nameplate:hover:not(:disabled),
+.nameplate:focus-visible {
+  background: var(--plate);
+  border-color: var(--gold);
+  filter: brightness(var(--plate-lift));
+  translate: 0 -2px;
+}
+
+.nameplate .name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nameplate .pronouns {
+  font-size: 0.78em;
+  color: var(--muted);
+}
+
+.seat[data-life='dead'] .nameplate,
+.seat[data-life='spent'] .nameplate {
+  color: var(--muted);
+}
+
+.seat:not([data-life='alive']) .token {
+  filter: grayscale(0.75) brightness(0.72);
+}
+
+/* The town square's picture of a seat: the size of a token, standing where one would. */
+.life {
+  position: relative;
+  display: block;
+  width: var(--token);
+  height: var(--token);
+  filter: drop-shadow(0 calc(var(--token) * 0.035) calc(var(--token) * 0.05) var(--shadow));
+  pointer-events: none;
+}
+
+.life-icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* How far in from the rim the arriving picture has yet to close: a hole in its middle. */
+@property --life-hole {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.life-icon[data-arriving] {
+  mask-image: radial-gradient(circle closest-side, transparent var(--life-hole), #000 calc(var(--life-hole) + 3%));
+  animation: life-close 0.26s ease-in;
+}
+
+@keyframes life-close {
+  from {
+    --life-hole: 100%;
+  }
+
+  to {
+    --life-hole: 0%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .life-icon[data-arriving] {
+    animation-duration: 1ms;
+  }
+}
+
+.shroud {
+  position: absolute;
+  top: calc(var(--token) * -0.06);
+  left: 50%;
+  translate: -50% 0;
+  width: calc(var(--token) * 0.36);
+  height: calc(var(--token) * 0.555);
+  background: linear-gradient(#17131f, #2b2438);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.shroud .vote {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  translate: -50% 0;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f1ead9;
+  box-shadow: 0 0 0 2px #17131f;
+}
+
+/*
+ * With the tokens in sight the shroud hangs above each one, drawn up to nothing while the player
+ * lives. The strip along the token's top edge is what the pointer finds: over it the shroud comes
+ * down and the token dims, and away from it both go back, unless a press has left the player dead.
+ * Only a pointer can hover, so a touch screen has no strip and marks the dead in the seat's pane.
+ */
+.shroud-hang {
+  position: absolute;
+  top: calc(var(--token) * -0.06);
+  left: 50%;
+  translate: -50% 0;
+  width: calc(var(--token) * 0.36);
+  height: calc(var(--token) * 0.24);
+  z-index: 2;
+}
+
+.shroud-hang[data-down] {
+  height: calc(var(--token) * 0.555);
+}
+
+/* Named at length, to outweigh what every button is given under the pointer. */
+.seat .shroud-hang button.shroud {
+  all: unset;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--token) * 0.555);
+  background: linear-gradient(#17131f, #2b2438);
+  cursor: pointer;
+  /* The same five corners as it has let down, all of them at the top: it is let down by moving them. */
+  clip-path: polygon(0 0, 100% 0, 100% 0, 50% 0, 0 0);
+  transition:
+    clip-path 0.2s ease-in-out,
+    filter 0.15s;
+}
+
+.seat .shroud-hang:hover button.shroud,
+.seat .shroud-hang[data-down] button.shroud,
+.seat .shroud-hang button.shroud:focus-visible {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+
+/* One a press would take up again lightens under the pointer. */
+.seat .shroud-hang[data-down] button.shroud:hover {
+  filter: brightness(1.5);
+}
+
+.seat .shroud-hang button.vote {
+  all: unset;
+  position: absolute;
+  left: 50%;
+  top: calc(var(--token) * 0.14);
+  translate: -50% 0;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f1ead9;
+  box-shadow: 0 0 0 2px #17131f;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    scale 0.12s;
+}
+
+.seat .shroud-hang button.vote:hover {
+  scale: 1.12;
+}
+
+/* Spent, the vote is the place where it was. */
+.seat .shroud-hang button.vote[data-spent] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgb(241 234 217 / 0.45);
+}
+
+.seat .shroud-hang button.vote[data-spent]:hover {
+  background: rgb(241 234 217 / 0.3);
+}
+
+.grim:not([data-reveal]) .seat .token {
+  transition: filter 0.2s ease-in-out;
+}
+
+/*
+ * The grimoire shown or hidden: every token turns to its edge and back, once, and what it shows
+ * is changed while it is edge on (`HALF_TURN` in Grim.tsx is each half).
+ */
+.grim[data-turn='out'] .seat .seat-token {
+  animation: turn-out 0.13s ease-in forwards;
+}
+
+.grim[data-turn='in'] .seat .seat-token {
+  animation: turn-in 0.13s ease-out backwards;
+}
+
+/* Its reminders, the place for the next one and its shroud go and come with it, over the same halves. */
+.grim[data-turn='out'] :is(.reminder, .reminder-add, .shroud-hang) {
+  animation: with-turn-out 0.13s ease-in forwards;
+}
+
+.grim[data-turn='in'] :is(.reminder, .reminder-add, .shroud-hang) {
+  animation: with-turn-in 0.13s ease-out backwards;
+}
+
+@keyframes with-turn-out {
+  to {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes with-turn-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes turn-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes turn-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.seat:has(.shroud-hang:not([data-down]):hover) .token {
+  filter: grayscale(0.75) brightness(0.72);
+}
+
+@media (hover: none) {
+  .shroud-hang {
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat .shroud-hang button.shroud,
+  .grim:not([data-reveal]) .seat .token {
+    transition: none;
+  }
+}
+
+.gap {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: calc(var(--token) * 0.3);
+  height: calc(var(--token) * 0.3);
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 6px var(--accent-halo);
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* Everything in the middle of the ring is sized from --summary, which Settings sets (1 is as it comes). */
+.centre {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  max-width: min(40vw, 30rem);
+  z-index: 0;
+  font-size: calc(1rem * var(--summary, 1));
+}
+
+/* The title: in capitals as a title is, and broken into lines of like length where it is long. */
+.centre h1,
+.summary h1 {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-wrap: balance;
+  line-height: 1.08;
+}
+
+.centre h1 {
+  font-weight: 700;
+  font-size: calc(clamp(1.45rem, 3.4vw, 2.7rem) * var(--summary, 1));
+  color: var(--title);
+  margin-bottom: 0.15em;
+}
+
+.centre h1[data-long='yes'] {
+  font-size: calc(clamp(1.3rem, 2.8vw, 2.2rem) * var(--summary, 1));
+}
+
+.centre h1[data-long='very'] {
+  font-size: calc(clamp(1.15rem, 2.2vw, 1.75rem) * var(--summary, 1));
+}
+
+.centre .byline {
+  margin: 0.1rem 0 0.5rem;
+  font-size: 0.92em;
+  color: var(--muted);
+}
+
+.centre .tally,
+.centre .setup {
+  margin: 0.45em 0;
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0.9rem;
+  color: var(--muted);
+}
+
+.setup {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.setup span {
+  min-width: 1.9rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 6px;
+  font-weight: 700;
+  background: rgb(var(--fg) / 0.08);
+}
+
+/* A type's colour is --team, set inline from the rulepack (components/paint.ts): no type is named here. */
+.setup span {
+  color: var(--team);
+}
+
+.night {
+  margin-top: 0.5rem;
+}
+
+/* ---- reminders ------------------------------------------------------ */
+
+.rtoken {
+  --rtoken-size: var(--rtoken, 42px);
+  position: relative;
+  display: block;
+  width: var(--rtoken-size);
+  height: var(--rtoken-size);
+  border-radius: 50%;
+  background:
+    var(--reminder-image, none) center / cover no-repeat,
+    var(--reminder-face);
+  border: max(1px, calc(var(--rtoken-size) * 0.035)) solid #9c88c9;
+  box-shadow: 0 calc(var(--rtoken-size) * 0.05) calc(var(--rtoken-size) * 0.14) var(--shadow);
+  flex: none;
+}
+
+.rtoken[data-custom] {
+  background:
+    var(--reminder-image, none) center / cover no-repeat,
+    radial-gradient(circle at 34% 28%, #4f6a78 0%, #2c4350 55%, #1a2a33 100%);
+  border-color: #8fb3c4;
+}
+
+.rtoken .icon {
+  position: absolute;
+  left: 21%;
+  top: 7%;
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.rtoken .token-name text {
+  fill: var(--reminder-ink, #fff);
+  font-family: var(--body);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.rtoken[data-custom] .token-name {
+  /* No picture above the words, so they sit a little higher than on a character's token. */
+  translate: 0 -8%;
+}
+
+/* A reminder's words are the data's own, in the body face: only a character's name is in capitals. */
+.token-name.rtoken-name text {
+  font-family: var(--body);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.rtoken-text {
+  position: absolute;
+  inset: 9%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  line-height: 1.08;
+  font-weight: 700;
+  color: var(--reminder-ink, #fff);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.reminder {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  cursor: grab;
+  touch-action: none;
+  transition:
+    left 0.2s ease,
+    top 0.2s ease;
+}
+
+/* Its trash and pencil stick out past its edge, over whatever is next to it in the stack. */
+.reminder:hover,
+.reminder:focus-within {
+  z-index: 5;
+}
+
+.reminder[data-lifted] {
+  z-index: 21;
+  transition: none;
+  pointer-events: none;
+  scale: 1.12;
+  filter: drop-shadow(0 8px 10px var(--shadow));
+}
+
+.reminder-action svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reminder-action {
+  all: unset;
+  position: absolute;
+  top: -18%;
+  width: 46%;
+  min-width: 18px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: clamp(10px, calc(var(--rtoken, 42px) * 0.26), 15px);
+  line-height: 1;
+  background: #17131f;
+  border: 1px solid var(--line);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.12s,
+    scale 0.12s;
+}
+
+.reminder-action.trash {
+  right: -18%;
+}
+
+.reminder-action.edit {
+  left: -18%;
+}
+
+.reminder-action.trash:hover {
+  background: var(--danger);
+}
+
+.reminder-action.edit:hover {
+  background: #2c5a8f;
+}
+
+.reminder:hover .reminder-action,
+.reminder-action:focus-visible {
+  opacity: 1;
+  scale: 1;
+}
+
+.grim[data-dragging] .reminder-action {
+  display: none;
+}
+
+/* The place a new reminder goes. The button is the hover zone and never moves; the + inside it
+   swoops in from the middle of the ring when the pointer comes near, and stays while its menu is open. */
+.reminder-add {
+  all: unset;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: var(--rtoken);
+  height: var(--rtoken);
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.reminder-add span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font:
+    600 calc(var(--rtoken) * 0.55) Georgia,
+    serif;
+  color: var(--gold);
+  background: var(--add-bg);
+  border: 1px dashed var(--gold);
+  /* While it waits it lies over the last reminder, which must still take the pointer. */
+  pointer-events: none;
+  opacity: 0;
+  translate: var(--from-x) var(--from-y);
+  scale: 0.5;
+  transition:
+    opacity 0.2s ease,
+    translate 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15),
+    scale 0.22s ease;
+}
+
+.reminder-add:hover span,
+.reminder-add:focus-visible span,
+.reminder-add[data-open] span {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+
+@media (hover: none) {
+  .reminder-add span {
+    opacity: 0.45;
+    translate: 0 0;
+    scale: 0.8;
+  }
+}
+
+.slot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: var(--rtoken);
+  height: var(--rtoken);
+  border-radius: 50%;
+  border: 2px dashed var(--gold);
+  background: var(--accent-soft);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.reminder-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin: 0.8rem 0 0.4rem;
+}
+
+.reminder-box .seat-token:hover .rtoken {
+  filter: brightness(1.2);
+}
+
+.reminder-box .custom .rtoken {
+  border-style: dashed;
+}
+
+.custom-reminder {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+input.wide {
+  width: 100%;
+}
+
+/* ---- side panels ----------------------------------------------------- */
+
+.panel {
+  position: absolute;
+  top: 12px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-soft);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px var(--shadow);
+  z-index: 6;
+}
+
+.panel[data-side='left'] {
+  left: 12px;
+}
+
+.panel[data-side='right'] {
+  right: 12px;
+}
+
+/* One docked at the bottom of its edge keeps to the lower part of it, under the one at the top. */
+.panel[data-dock='bottom']:not([data-floating]) {
+  top: auto;
+  bottom: 12px;
+  max-height: min(46%, calc(100% - 24px));
+}
+
+.panel-tab[data-dock='bottom'] {
+  top: auto;
+  bottom: 12px;
+}
+
+/* ---- notes ----------------------------------------------------------- */
+
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.notes li {
+  position: relative;
+  display: flex;
+}
+
+.notes textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 1.9rem;
+  padding: 0.3rem 1.5rem 0.3rem 0.55rem;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  line-height: 1.3;
+  font-size: 0.9rem;
+  background: var(--note);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px var(--shadow);
+}
+
+.notes li[data-draft] textarea {
+  padding-right: 0.55rem;
+  background: none;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.notes button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.2rem;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.notes li:hover button,
+.notes button:focus-visible {
+  opacity: 0.7;
+}
+
+.notes button:hover {
+  opacity: 1;
+}
+
+.notes svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+/* The edge of a panel, to drag it wider or narrower. */
+/* The handles a panel is resized by: a strip along each free edge, a square at each free corner. */
+.panel-edge {
+  position: absolute;
+  touch-action: none;
+  z-index: 1;
+}
+
+.panel-edge[data-edge='left'],
+.panel-edge[data-edge='right'] {
+  top: 8px;
+  bottom: 8px;
+  width: 10px;
+  cursor: ew-resize;
+}
+
+.panel-edge[data-edge='left'] {
+  left: -5px;
+}
+
+.panel-edge[data-edge='right'] {
+  right: -5px;
+}
+
+.panel-edge[data-edge='top'],
+.panel-edge[data-edge='bottom'] {
+  left: 8px;
+  right: 8px;
+  height: 10px;
+  cursor: ns-resize;
+}
+
+.panel-edge[data-edge='top'] {
+  top: -5px;
+}
+
+.panel-edge[data-edge='bottom'] {
+  bottom: -5px;
+}
+
+.panel-edge[data-edge*='-'] {
+  width: 16px;
+  height: 16px;
+  z-index: 2;
+}
+
+.panel-edge[data-edge^='top-'] {
+  top: -6px;
+}
+
+.panel-edge[data-edge^='bottom-'] {
+  bottom: -6px;
+}
+
+.panel-edge[data-edge$='-left'] {
+  left: -6px;
+}
+
+.panel-edge[data-edge$='-right'] {
+  right: -6px;
+}
+
+.panel-edge[data-edge='bottom-right'],
+.panel-edge[data-edge='top-left'] {
+  cursor: nwse-resize;
+}
+
+.panel-edge[data-edge='bottom-left'],
+.panel-edge[data-edge='top-right'] {
+  cursor: nesw-resize;
+}
+
+.panel-edge::after {
+  content: '';
+  position: absolute;
+  border-radius: 1px;
+  background: var(--gold);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.panel-edge[data-edge='left']::after,
+.panel-edge[data-edge='right']::after {
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+}
+
+.panel-edge[data-edge='top']::after,
+.panel-edge[data-edge='bottom']::after {
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 2px;
+}
+
+.panel-edge[data-edge*='-']::after {
+  inset: 4px;
+  border-radius: 50%;
+}
+
+.panel-edge:hover::after,
+.panel-edge:active::after {
+  opacity: 0.8;
+}
+
+/* Dragged to a height of its own, a panel is that tall whatever is in it, up to the room there is. */
+.panel[data-sized][data-dock='bottom']:not([data-floating]) {
+  max-height: calc(100% - 24px);
+}
+
+.panel[data-floating] {
+  box-shadow: 0 16px 40px var(--shadow);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.3rem 0.3rem 0.3rem 0.7rem;
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.panel-head:active {
+  cursor: grabbing;
+}
+
+.panel-head h4 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.2rem;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-head button {
+  padding: 0.1rem 0.45rem;
+  border-color: transparent;
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  padding: 0.5rem 0.7rem 0.7rem;
+  overflow-y: auto;
+  min-height: 0;
+  container: panel / inline-size;
+}
+
+.panel-body h5 {
+  margin: 0.5rem 0 0.4rem;
+  font:
+    600 0.72rem system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.panel-body h5:first-child {
+  margin-top: 0.1rem;
+}
+
+.panel-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Above the body, not in it: the sheet scrolls beneath the tabs' edge and never behind them. */
+.panel-tabs {
+  flex: none;
+  padding: 0.5rem 0.7rem 0.1rem;
+}
+
+.panel-tabs .segmented,
+.panel-body > .segmented {
+  display: flex;
+}
+
+.panel .segmented button {
+  flex: 1;
+  justify-content: center;
+  padding: 0.28rem 0.3rem;
+  font-size: 0.82rem;
+}
+
+.panel h3 {
+  font-size: 1.2rem;
+  margin: 0.7rem 0 0.2rem;
+}
+
+.panel-tab {
+  position: absolute;
+  top: 12px;
+  z-index: 6;
+  writing-mode: vertical-rl;
+  padding: 0.7rem 0.3rem;
+  background: var(--panel-soft);
+  border-radius: 0 8px 8px 0;
+  border-left: 0;
+  color: var(--muted);
+}
+
+.panel-tab[data-side='left'] {
+  left: 0;
+}
+
+.panel-tab[data-side='right'] {
+  right: 0;
+  border-radius: 8px 0 0 8px;
+  border-left: 1px solid var(--line);
+  border-right: 0;
+}
+
+/* ---- panes ----------------------------------------------------------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--backdrop);
+  display: grid;
+  place-items: center;
+  padding: 3.6rem 1rem 1rem;
+}
+
+.pane {
+  width: min(34rem, 100%);
+  /* The backdrop's row is as tall as its content, so a percentage would never bind. */
+  max-height: calc(100dvh - 4.6rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--modal);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px var(--shadow);
+}
+
+.pane[data-size='wide'],
+.pane[data-size='broad'] {
+  width: min(58rem, 100%);
+}
+
+/* Settings has rows of colours to lay out: on a screen wider than it is tall it takes the room. */
+@media (orientation: landscape) {
+  .pane[data-size='broad'] {
+    width: min(76rem, 100%);
+  }
+}
+
+.pane-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.pane-head h2 {
+  font-size: 1.6rem;
+}
+
+.pane-body {
+  padding: 0.6rem 1.1rem 1rem;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.pane-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.pane[data-bare] .pane-body {
+  padding: 1rem;
+}
+
+/* A box of tokens is as wide as its tokens and no wider. */
+.pane:has(.token-box) {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.one-line input {
+  width: 100%;
+  font-size: 1.1rem;
+}
+
+/* A box of tokens: each team a centred block of its own, a gap between one block and the next. */
+.token-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+/* Above the tokens: what clears them at the left edge, the search at the right, clear of the centre line. */
+.token-tools {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.token-search {
+  width: min(100%, 18rem);
+  margin-left: auto;
+}
+
+.token-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.cycle {
+  min-width: 6.5rem;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.cycle[data-alignment] {
+  border-color: var(--side-tone, var(--line));
+  color: var(--side-tone, inherit);
+}
+
+.counts {
+  display: flex;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+
+.counts span {
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: rgb(var(--fg) / 0.08);
+  color: var(--team, inherit);
+}
+
+.counts [data-off] {
+  outline: 1px dashed currentColor;
+}
+
+.token-button {
+  all: unset;
+  cursor: pointer;
+  border-radius: 50%;
+  opacity: 0.6;
+  transition: opacity 0.12s;
+}
+
+.token-button:hover,
+.token-button:focus-visible,
+.token-button[data-picked],
+/* Dimming is for telling the picked from the rest; with nothing picked, nothing is dimmed. */
+.token-box:not(:has([data-picked])) .token-button {
+  opacity: 1;
+}
+
+.token-button[data-picked] .token {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.token-button:focus-visible .token {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.seat-list,
+.sheet {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.seat-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.3rem 0;
+}
+
+.seat-list .index {
+  width: 1.6rem;
+  text-align: right;
+  color: var(--muted);
+}
+
+.seat-list input {
+  flex: 1;
+}
+
+.current {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+
+.edition {
+  flex: 1;
+  justify-content: center;
+  padding: 0.8rem;
+  font-family: var(--display);
+  font-size: 1.15rem;
+}
+
+/* Each of a rulepack's scripts in a colour of its own, if the pack gives it one (set inline). */
+.edition {
+  --edition: var(--accent);
+}
+
+.editions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.editions .edition {
+  flex: 1 1 9rem;
+}
+
+/* Settings' last word: the notices, and a cup of coffee. Drawn here, so nothing is fetched to show it. */
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.about p {
+  margin: 0;
+}
+
+.coffee {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.95rem 0.45rem 0.75rem;
+  border: 1.5px solid #fff;
+  border-radius: 0.6rem;
+  background: #565f8d;
+  color: #fff;
+  font-family: var(--body);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 1px 3px var(--shadow);
+}
+
+.coffee:hover,
+.coffee:focus-visible {
+  background: #636da1;
+  color: #fff;
+}
+
+.coffee svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+}
+
+.edition:hover:not([data-on]) {
+  border-color: var(--edition);
+}
+
+.edition[data-on],
+.edition[data-on]:hover {
+  border-color: var(--edition);
+  background: var(--edition);
+  color: #fff;
+}
+
+/* One place a script goes in by any road: a click, a paste or a drop. */
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 7rem;
+  padding: 1rem;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  white-space: normal;
+  text-align: center;
+}
+
+.paste {
+  margin-top: 0.4rem;
+}
+
+.dropzone:hover:not(:disabled),
+.dropzone:focus-visible,
+.dropzone[data-over] {
+  border-color: var(--gold);
+  background: var(--accent-soft);
+  color: inherit;
+}
+
+.dropzone svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.current {
+  margin-bottom: 0.6rem;
+}
+
+.backdrop-now {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.backdrop-now img {
+  width: 4.5rem;
+  height: 2.8rem;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.backdrop-now .grow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 720px) {
+  .tool kbd {
+    display: none;
+  }
+
+  .field-label {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat {
+    transition: none;
+  }
+}
+
+/* ---- small screens ---------------------------------------------------
+ * A phone, upright or on its side (`store/screen.ts` asks the same question). The toolbar is one
+ * row with a menu, the panels are sheets put up from a dock at the foot, a pane is as wide as the
+ * screen, and what the table comes to is written above and below the ring instead of inside it.
+ */
+
+.toolbar[data-compact] {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.toolbar[data-compact] .tools {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 0.1rem;
+}
+
+.toolbar[data-compact] .tool-icon {
+  min-width: 2.6rem;
+  min-height: 2.6rem;
+  justify-content: center;
+}
+
+/* The name of the game on the table, beside the button that opens the library. */
+.game-title {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.86rem;
+  align-self: center;
+}
+.toolbar[data-compact] .game-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0.4rem;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  min-width: 13rem;
+  padding: 0.3rem;
+  background: var(--modal);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px var(--shadow);
+}
+
+.menu button {
+  justify-content: flex-start;
+  padding: 0.7rem 0.8rem;
+  border: 0;
+  background: none;
+  font-size: 1.02rem;
+}
+
+.menu button[data-on] {
+  background: var(--accent-soft);
+}
+
+.dock {
+  flex: none;
+  display: flex;
+  background: var(--bar);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+  position: relative;
+  z-index: 7;
+}
+
+.dock button {
+  flex: 1;
+  justify-content: center;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.dock button[data-on] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 2px 0 var(--gold);
+}
+
+.panel[data-compact] {
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  max-width: none;
+  max-height: 72%;
+  border-width: 1px 0 0;
+  border-radius: 14px 14px 0 0;
+}
+
+.summary {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.6rem;
+  right: 0.6rem;
+  z-index: 1;
+  text-align: center;
+  pointer-events: none;
+}
+
+.summary-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem 0.6rem;
+}
+
+.summary h1 {
+  font-size: calc(1.25rem * var(--summary, 1));
+  font-weight: 700;
+  color: var(--title);
+}
+
+.summary .tally {
+  margin: 0.2rem 0 0;
+  gap: 0.1rem 0.7rem;
+  font-size: calc(0.86rem * var(--summary, 1));
+}
+
+.summary .setup {
+  margin: 0;
+  gap: 0.25rem;
+}
+
+.summary .setup span {
+  min-width: 1.5rem;
+  padding: 0 0.3rem;
+  font-size: calc(0.86rem * var(--summary, 1));
+}
+
+.summary-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.5rem;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.summary-foot .night {
+  margin: 0;
+  background: var(--panel-soft);
+  pointer-events: auto;
+}
+
+/* On its side the ring is as tall as the screen, and the room is beside it. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .summary {
+    right: auto;
+    max-width: 24%;
+    text-align: left;
+  }
+
+  .summary-top,
+  .summary .tally {
+    justify-content: flex-start;
+  }
+
+  .summary-foot {
+    right: auto;
+    left: 0.6rem;
+  }
+}
+
+@media (max-width: 720px), (max-height: 520px) {
+  /* A pane lies between the toolbar and the dock, and scrolls inside itself. */
+  .backdrop {
+    padding: 3.4rem 0.5rem 3.5rem;
+  }
+
+  .pane,
+  .pane[data-size='wide'],
+  .pane[data-size='broad'] {
+    width: 100%;
+    max-height: calc(100dvh - 6.9rem);
+  }
+
+  .pane:has(.token-box) {
+    width: fit-content;
+  }
+
+  .pane-body {
+    min-width: 0;
+  }
+
+  .edition {
+    flex: 1 1 100%;
+    padding: 0.55rem;
+  }
+}
+
+/* No keyboard, no keys to be told about. */
+@media (hover: none) {
+  kbd {
+    display: none;
+  }
+}
+
+/* ---- a stylesheet of the user's own ------------------------------------ */
+
+.css-editor {
+  height: 18rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  /* The colour the editor is given, while it is still on its way. */
+  background: rgb(var(--modal-rgb));
+}
+
+.css-editor .monaco-editor,
+.css-editor .monaco-editor .overflow-guard {
+  border-radius: 6px;
+}
+
+textarea.css-editor {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  resize: vertical;
+}
+
+/* ---- more than colour ------------------------------------------------- */
+
+/*
+ * A type's mark: the pack's own picture of the type on a pale disc, or for a type with none a
+ * plain shape in the type's colour with a dark edge, by its number. It is on the page always and
+ * seen only where Settings asks (`data-shapes` on the root), on a token's shoulder and before a
+ * count. No type is named here.
+ */
+.type-shape {
+  display: none;
+  font-style: normal;
+  position: relative;
+  background: #1a1410;
+  clip-path: circle(50%);
+}
+
+.type-shape::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  scale: 0.72;
+  background: var(--team, #f1ead9);
+  clip-path: inherit;
+}
+
+.type-shape[data-shape='1'] {
+  clip-path: inset(7%);
+}
+
+.type-shape[data-shape='2'] {
+  clip-path: polygon(50% 2%, 99% 94%, 1% 94%);
+}
+
+.type-shape[data-shape='3'] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.type-shape[data-shape='4'] {
+  clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%);
+}
+
+.type-shape[data-shape='5'] {
+  clip-path: polygon(
+    34% 0,
+    66% 0,
+    66% 34%,
+    100% 34%,
+    100% 66%,
+    66% 66%,
+    66% 100%,
+    34% 100%,
+    34% 66%,
+    0 66%,
+    0 34%,
+    34% 34%
+  );
+}
+
+.type-shape[data-shape='6'] {
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+}
+
+.type-shape[data-shape='7'] {
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.type-shape[data-pictured] {
+  clip-path: none;
+  border-radius: 50%;
+  background: #f4ecd9;
+  border: 1px solid #54432a;
+}
+
+.type-shape[data-pictured]::after {
+  content: none;
+}
+
+.type-shape img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  scale: 1.18;
+}
+
+:root[data-shapes] .token .type-shape {
+  display: block;
+  position: absolute;
+  top: -5%;
+  left: -5%;
+  width: 26%;
+  height: 26%;
+  z-index: 1;
+}
+
+/* A picture wants more room than a shape does to be read at a glance. */
+:root[data-shapes] .token .type-shape[data-pictured] {
+  top: -8%;
+  left: -8%;
+  width: 34%;
+  height: 34%;
+}
+
+:root[data-shapes] :is(.setup, .counts) .type-shape[data-pictured] {
+  width: 1.5em;
+  height: 1.5em;
+  margin-block: -0.5em;
+  vertical-align: middle;
+}
+
+/* The mark of a character that changes the setup gives the shoulder up to it. */
+:root[data-shapes] .token-setup {
+  top: 28%;
+  left: -6%;
+}
+
+:root[data-shapes] :is(.setup, .counts) .type-shape {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  margin-right: 0.3em;
+  vertical-align: -0.02em;
+}
+
+/*
+ * A side by its rim: the pack's first as it comes, its second with a second ring inside the first,
+ * any other with a broken one. Inside, so it is never mistaken for the ring round a picked token.
+ */
+:root[data-shapes] .token[data-side-n]:not([data-side-n='0'])::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--token) * 0.035);
+  border-radius: 50%;
+  border: max(2px, calc(var(--token) * 0.028)) solid color-mix(in srgb, var(--side, #54432a) 55%, #000);
+  pointer-events: none;
+}
+
+:root[data-shapes] .token[data-side-n]:not([data-side-n='0'], [data-side-n='1'])::before {
+  border-style: dashed;
+}
+
+/* ---- more contrast ---------------------------------------------------- */
+
+/*
+ * High contrast, in Settings or asked for by the system: nothing is seen through, lines are
+ * strong, the small print is nearly as dark as the rest, and whatever has the keyboard wears a
+ * plain outline. Said with !important, since a theme of the user's own sets these on the root itself.
+ */
+:root[data-contrast] {
+  --pane-alpha: 1 !important;
+  --bar-alpha: 1 !important;
+  --line: rgb(var(--fg) / 0.62) !important;
+  --plate-line: rgb(var(--fg) / 0.7) !important;
+  --muted: color-mix(in srgb, var(--text) 82%, var(--bg)) !important;
+  --backdrop: rgb(0 0 0 / 0.6) !important;
+}
+
+:root[data-contrast] :is(.panel, .pane, .toolbar, .dock, .menu) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-contrast] :is(button, .button, input, textarea, select) {
+  border-color: var(--line);
+}
+
+:root[data-contrast] :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+:root[data-contrast] .token {
+  border-width: max(3px, calc(var(--token) * 0.04));
+}
+
+:root[data-contrast] .token-name {
+  font-weight: 700;
+}
+
+:root[data-contrast] :is(.tool[data-on], .segmented button[data-on], .dock button[data-on]) {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+:root[data-contrast] :disabled {
+  opacity: 0.55;
+}
+
+/* ---- stilled ---------------------------------------------------------- */
+
+/*
+ * Reduce motion, in Settings: everything that turns, slides or fades changes at once instead. A
+ * moment and not nothing, so whatever waits for an animation to end still hears that it has.
+ */
+:root[data-still] *,
+:root[data-still] *::before,
+:root[data-still] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}

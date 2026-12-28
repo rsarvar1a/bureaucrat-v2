@@ -1,0 +1,29 @@
+{
+  "name": "grimoire",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "packs": "bun scripts/build-packs.ts",
+    "pack:official": "bun scripts/build-official-pack.ts",
+    "pack:example": "bun scripts/build-example-pack.ts",
+    "pack:formal": "bun scripts/build-formal-pack.ts",
+    "dev": "bun scripts/build-packs.ts && vite",
+    "build": "bun scripts/build-packs.ts && vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "modern-screenshot": "^4.7.0",
+    "monaco-editor": "^0.58.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.5"
+  }
+}

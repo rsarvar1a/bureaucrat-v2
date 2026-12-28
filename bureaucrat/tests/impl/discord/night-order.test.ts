@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
-import { cleanReminder, nightOrder, parseNights, SCOPES } from '../../../../clocktower/night';
-import { parseScript } from '../../../../clocktower/parse';
+import { cleanReminder, nightOrder, parseNights, SCOPES } from '../../../../frontend/shared/clocktower/night';
+import { parseScript } from '../../../../frontend/shared/clocktower/parse';
 
 const script = (raw: unknown) => {
   const parsed = parseScript(raw);

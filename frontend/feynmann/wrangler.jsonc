@@ -1,0 +1,14 @@
+// Feynmann as a Cloudflare Worker with nothing in it but static assets: what `feynmann:release`
+// leaves in dist/. Deployed as the grimoire is, by Workers Builds from the repository root with
+// `bun run feynmann:deploy` (`wrangler deploy`), and a branch other than main uploaded as a preview
+// with `bun run feynmann:version` (`wrangler versions upload`), both reading this file, so the
+// dashboard names scripts and no paths; `name` must be the project's name there.
+{
+  "name": "feynmann",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // One page: any path that is not a file is the app.
+    "not_found_handling": "single-page-application",
+  },
+}

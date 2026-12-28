@@ -1,0 +1,71 @@
+/* The card shown beside what the pointer rests on, for both sites. Colours and fonts are the tokens'. */
+/* A character's card, shown while the pointer is on its token. */
+.tip {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  width: max-content;
+  max-width: 380px;
+  transform: translateX(-50%);
+  transform-origin: top center;
+  padding: 0.85rem 1.1rem 0.9rem 0.85rem;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: var(--tip);
+  box-shadow:
+    0 18px 44px var(--shadow),
+    0 2px 8px var(--shadow);
+  font-size: 0.98rem;
+  line-height: 1.4;
+  pointer-events: none;
+  animation: tip-in 0.14s ease-out;
+}
+
+.tip[data-above] {
+  transform: translate(-50%, -100%);
+  transform-origin: bottom center;
+}
+
+.tip[data-leaving] {
+  animation: tip-out 0.13s ease-in forwards;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@keyframes tip-out {
+  to {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+.tip-icon {
+  flex: none;
+  width: 3.4rem;
+  height: 3.4rem;
+}
+
+.tip-icon .icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  scale: 1.25;
+}
+
+/* The name only: bold inside the ability stays in its sentence. */
+.tip > div > strong {
+  display: block;
+  font: 700 1.3rem var(--display);
+  color: var(--title);
+}
+
+.tip p {
+  margin: 0.15rem 0 0;
+}

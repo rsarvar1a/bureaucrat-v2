@@ -1,5 +1,10 @@
 import { test, expect } from 'bun:test';
-import { defaultAlignment, nextAlignment, roleEmoteNames, teamLookup } from '../../../../clocktower/alignment';
+import {
+  defaultAlignment,
+  nextAlignment,
+  roleEmoteNames,
+  teamLookup,
+} from '../../../../frontend/shared/clocktower/alignment';
 import { roleEmote, roleLook } from '../../../impl/discord/views/games/seating/render';
 
 test('townsfolk and outsiders default good, minions and demons evil, the rest unaligned', () => {

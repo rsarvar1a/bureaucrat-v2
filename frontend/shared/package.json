@@ -1,0 +1,14 @@
+{
+  "name": "shared",
+  "private": true,
+  "type": "module",
+  "description": "What the two sites have in common (the theme, the script sheet, the small controls), and clocktower/: the game's rules and data, which the bot reads too.",
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0"
+  }
+}

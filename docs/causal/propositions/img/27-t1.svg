@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 476" width="820" height="476" font-family="system-ui, sans-serif">
+<defs><marker id="tipb0178f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b0178f"/></marker><marker id="tip1565c0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1565c0"/></marker><marker id="tip00796b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00796b"/></marker><marker id="tipc2410c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker><marker id="tip5e35b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5e35b1"/></marker><marker id="tip37474f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#37474f"/></marker><marker id="tipc62828" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c62828"/></marker><marker id="tip455a64" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#455a64"/></marker><marker id="tip5d4037" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5d4037"/></marker><marker id="tip4527a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4527a0"/></marker></defs>
+<rect width="100%" height="100%" fill="#fbfaf6"/>
+<text x="30" y="26" font-size="17" font-weight="700" fill="#231a10">t1<tspan dx="10" font-size="12" font-weight="600" fill="#8a7d68">night · Imp acts</tspan></text>
+<text x="30" y="45" font-size="14" fill="#5b4d3a">the kill is passed to the Soldier and stopped there: nobody dies</text>
+<path d="M40 132V193H52" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M290 132V193H302" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M540 132V193H552" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<rect x="30" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="46" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Imp</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="280" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="296" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">May</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="530" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="546" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Sol</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="554" y="138" width="131.89999999999998" height="19" rx="9.5" fill="#1565c0"/><text x="619.95" y="151.5" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">safe from the Demon</text>
+<rect x="52" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="61" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">imp</tspan> · Imp</text>
+<text x="250" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="61" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<rect x="302" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="311" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">may</tspan> · Mayor</text>
+<text x="500" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="311" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<text x="311" y="213" font-size="10" fill="#17401a" opacity="0.85">does not open again for the new kill</text>
+<rect x="552" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="561" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">sol</tspan> · Soldier</text>
+<text x="750" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="561" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<path d="M758 193C798 193 798 52 690 90" fill="none" stroke="#1565c0" stroke-width="2" marker-end="url(#tip1565c0)"/>
+<text x="770" y="159" font-size="11.5" font-weight="700" fill="#1565c0">f</text>
+<path d="M228 168Q338 34 448 90" fill="none" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 4" marker-end="url(#tipc62828)"/>
+<text x="338" y="86.5" font-size="15" font-weight="700" fill="#c62828" text-anchor="middle" stroke="#fbfaf6" stroke-width="3" paint-order="stroke">✕</text>
+<path d="M200 168Q465 22 730 90" fill="none" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 4" marker-end="url(#tipc62828)"/>
+<text x="465" y="80.5" font-size="15" font-weight="700" fill="#c62828" text-anchor="middle" stroke="#fbfaf6" stroke-width="3" paint-order="stroke">✕</text>
+<text x="30" y="260" font-size="11" font-weight="700" fill="#8a7d68" letter-spacing="0.6">AT THIS TICK, IN ORDER</text>
+<rect x="30" y="270" width="72" height="16" rx="8" fill="#c62828"/><text x="66" y="282" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">kill</text>
+<text x="110" y="282.5" font-size="12.5" fill="#231a10">imp attacks May: nothing stops it<tspan dx="8" font-size="10.5" font-weight="700" fill="#c62828">replaced</tspan></text>
+<rect x="30" y="289" width="72" height="16" rx="8" fill="#283593"/><text x="66" y="301" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">trigger</text>
+<text x="110" y="301.5" font-size="12.5" fill="#231a10">the Mayor fires, judged at t1−1: functional. The Storyteller picks Sol</text>
+<rect x="30" y="308" width="72" height="16" rx="8" fill="#c62828"/><text x="66" y="320" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">kill</text>
+<text x="110" y="320.5" font-size="12.5" fill="#231a10">the same kill, now of Sol, still the Imp's: stopped by f<tspan dx="8" font-size="10.5" font-weight="700" fill="#c62828">survives</tspan></text>
+<text x="30" y="341" font-size="11" font-weight="700" fill="#8a7d68" letter-spacing="0.6">THE RECORD SO FAR</text>
+<text x="30" y="363.5" font-size="12" font-family="ui-monospace, monospace" fill="#231a10" font-weight="700">Survived(Sol, imp, t1)<tspan dx="10" font-family="system-ui, sans-serif" font-size="10.5" fill="#2e7d32">new</tspan></text>
+<rect x="30" y="382" width="14" height="14" rx="3" fill="#e3f4e1" stroke="#2e7d32" stroke-width="1.5"/><text x="50" y="393" font-size="11" fill="#3a3226">functional</text>
+<rect x="158" y="382" width="14" height="14" rx="3" fill="#fff1cc" stroke="#b26a00" stroke-width="1.5"/><text x="178" y="393" font-size="11" fill="#3a3226">dormant</text>
+<rect x="286" y="382" width="14" height="14" rx="3" fill="#e4e4e4" stroke="#555555" stroke-width="1.5"/><text x="306" y="393" font-size="11" fill="#3a3226">husk (dormant)</text>
+<rect x="414" y="382" width="14" height="14" rx="3" fill="#ffffff" stroke="#aaaaaa" stroke-width="1.5" stroke-dasharray="3 2"/><text x="434" y="393" font-size="11" fill="#3a3226">gone</text>
+<rect x="542" y="382" width="14" height="14" rx="3" fill="#efe3fa" stroke="#6a3fa0" stroke-width="1.5" stroke-dasharray="3 2"/><text x="562" y="393" font-size="11" fill="#3a3226">phantom (presents)</text>
+<line x1="30" x2="52" y1="412" y2="412" stroke="#1565c0" stroke-width="2.4"/><text x="58" y="416" font-size="11" fill="#3a3226">protection</text>
+<text x="30" y="436" font-size="11" fill="#3a3226">Lines join an instance to its source: thin from a token (printed), solid bound, dashed semi-bound.</text>
+<text x="30" y="451" font-size="11" fill="#3a3226">An arrow in a field's colour runs from its source to its target; dotted and faint, it is live but not in force.</text>
+<text x="30" y="466" font-size="11" fill="#3a3226">A red arrow is a kill; dashed with ✕, it did not end in a death. A thin dotted arrow is a nomination, a choice or a change.</text>
+</svg>

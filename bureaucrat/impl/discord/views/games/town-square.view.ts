@@ -20,7 +20,7 @@ import { publishedLine } from './seating/published-line';
 import { characterChoices } from './seating/roles';
 import { getScriptSummary } from '../../../../drizzle/scripts';
 import { maskFor } from './hydra/mask';
-import { pack } from '../../../../../clocktower/pack';
+import { pack } from '../../../../../frontend/shared/clocktower/pack';
 import { S } from '../../../../strings';
 
 type TownSquareState = Record<string, never>;

@@ -7,8 +7,8 @@ import {
   teamLookup,
   type Alignment,
   type TeamOf,
-} from '../../../../../../clocktower/alignment';
-import type { Character } from '../../../../../../clocktower/characters';
+} from '../../../../../../frontend/shared/clocktower/alignment';
+import type { Character } from '../../../../../../frontend/shared/clocktower/characters';
 import { seatPersona, seatCalled, seatCalledPlain } from '../../../games/hydra/rules';
 import type { Name } from '../../naming';
 import { isVirtual } from '../../../../../utilities/virtual';

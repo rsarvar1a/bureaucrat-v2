@@ -1,6 +1,6 @@
 import type { WinnerInput } from '../../../drizzle/game-outcomes';
 import type { SeatedPlayer } from '../../../drizzle/seating';
-import { defaultAlignment, type Alignment, type TeamOf } from '../../../../clocktower/alignment';
+import { defaultAlignment, type Alignment, type TeamOf } from '../../../../frontend/shared/clocktower/alignment';
 
 /** What a multicolour game calls one of its results. */
 export const colourTitle = (position: number): string => `Colour ${position}`;

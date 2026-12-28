@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 352" width="1060" height="352" font-family="system-ui, sans-serif">
+<defs><marker id="tipb0178f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b0178f"/></marker><marker id="tip1565c0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1565c0"/></marker><marker id="tip00796b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00796b"/></marker><marker id="tipc2410c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker><marker id="tip5e35b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5e35b1"/></marker><marker id="tip37474f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#37474f"/></marker><marker id="tipc62828" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c62828"/></marker><marker id="tip455a64" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#455a64"/></marker><marker id="tip5d4037" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5d4037"/></marker><marker id="tip4527a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4527a0"/></marker></defs>
+<rect width="100%" height="100%" fill="#fbfaf6"/>
+<text x="30" y="26" font-size="17" font-weight="700" fill="#231a10">c1<tspan dx="10" font-size="12" font-weight="600" fill="#8a7d68">before the step: night (a) or day (b)</tspan></text>
+<text x="30" y="45" font-size="14" fill="#5b4d3a">the Tea Lady is the grandchild; both her neighbours are good, so neither can die</text>
+<path d="M40 132V193H52" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M290 132V193H302" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M540 132V193H552" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M790 132V193H802" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<rect x="30" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="46" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Dem</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="280" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="296" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Tea</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="530" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="546" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Gra</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="554" y="138" width="77" height="19" rx="9.5" fill="#1565c0"/><text x="592.5" y="151.5" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">cannot die</text>
+<rect x="780" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="796" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Goo</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="804" y="138" width="77" height="19" rx="9.5" fill="#1565c0"/><text x="842.5" y="151.5" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">cannot die</text>
+<rect x="52" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="61" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">dem</tspan> · Imp (a) or Yaggababble (b)</text>
+<text x="250" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="61" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<rect x="302" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="311" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">tea</tspan> · Tea Lady</text>
+<text x="500" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="311" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<rect x="552" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="561" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">gra</tspan> · Grandmother</text>
+<text x="750" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="561" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<text x="561" y="213" font-size="10" fill="#17401a" opacity="0.85">grandchild: Tea</text>
+<rect x="802" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="811" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">goo</tspan> · a good player</text>
+<text x="1000" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="811" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<path d="M405 168Q497.5 46 590 90" fill="none" stroke="#1565c0" stroke-width="2" marker-end="url(#tip1565c0)"/>
+<text x="413" y="160" font-size="11.5" font-weight="700" fill="#1565c0">p1</text>
+<path d="M417 168Q645.5 46 874 90" fill="none" stroke="#1565c0" stroke-width="2" marker-end="url(#tip1565c0)"/>
+<text x="425" y="160" font-size="11.5" font-weight="700" fill="#1565c0">p2</text>
+<rect x="30" y="258" width="14" height="14" rx="3" fill="#e3f4e1" stroke="#2e7d32" stroke-width="1.5"/><text x="50" y="269" font-size="11" fill="#3a3226">functional</text>
+<rect x="158" y="258" width="14" height="14" rx="3" fill="#fff1cc" stroke="#b26a00" stroke-width="1.5"/><text x="178" y="269" font-size="11" fill="#3a3226">dormant</text>
+<rect x="286" y="258" width="14" height="14" rx="3" fill="#e4e4e4" stroke="#555555" stroke-width="1.5"/><text x="306" y="269" font-size="11" fill="#3a3226">husk (dormant)</text>
+<rect x="414" y="258" width="14" height="14" rx="3" fill="#ffffff" stroke="#aaaaaa" stroke-width="1.5" stroke-dasharray="3 2"/><text x="434" y="269" font-size="11" fill="#3a3226">gone</text>
+<rect x="542" y="258" width="14" height="14" rx="3" fill="#efe3fa" stroke="#6a3fa0" stroke-width="1.5" stroke-dasharray="3 2"/><text x="562" y="269" font-size="11" fill="#3a3226">phantom (presents)</text>
+<line x1="30" x2="52" y1="288" y2="288" stroke="#1565c0" stroke-width="2.4"/><text x="58" y="292" font-size="11" fill="#3a3226">protection</text>
+<text x="30" y="312" font-size="11" fill="#3a3226">Lines join an instance to its source: thin from a token (printed), solid bound, dashed semi-bound.</text>
+<text x="30" y="327" font-size="11" fill="#3a3226">An arrow in a field's colour runs from its source to its target; dotted and faint, it is live but not in force.</text>
+</svg>

@@ -3,4 +3,8 @@ migrations
 dist
 out
 bun.lock
-grimoire/public
+frontend/grimoire/public
+docs/causal
+frontend/feynmann/private
+frontend/feynmann/public/packs
+frontend/feynmann/public/kernel

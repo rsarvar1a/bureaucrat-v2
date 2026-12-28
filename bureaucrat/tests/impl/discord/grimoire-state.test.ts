@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { grimoireState, isStateUpload, parseGameState, stateScript } from '../../../impl/discord/games/grimoire-state';
 import { liveSeatPatch } from '../../../impl/discord/games/clocktower-live';
 import type { SquareRow } from '../../../impl/discord/games/published';
-import { OFFICIAL } from '../../../../clocktower/characters';
-import { pack, unpack } from '../../../../clocktower/pack';
-import { parseScript } from '../../../../clocktower/parse';
-import { stateSeats } from '../../../../clocktower/state';
+import { OFFICIAL } from '../../../../frontend/shared/clocktower/characters';
+import { pack, unpack } from '../../../../frontend/shared/clocktower/pack';
+import { parseScript } from '../../../../frontend/shared/clocktower/parse';
+import { stateSeats } from '../../../../frontend/shared/clocktower/state';
 
 const row = (seat: number, over: Partial<SquareRow['seat']> = {}): SquareRow => ({
   member: BigInt(seat),

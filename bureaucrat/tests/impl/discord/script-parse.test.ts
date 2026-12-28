@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
-import { normalizeId, OFFICIAL } from '../../../../clocktower/characters';
-import { byTeam, parseScript } from '../../../../clocktower/parse';
+import { normalizeId, OFFICIAL } from '../../../../frontend/shared/clocktower/characters';
+import { byTeam, parseScript } from '../../../../frontend/shared/clocktower/parse';
 import { pageCount, pageOf } from '../../../impl/discord/games/script/paging';
 
 test('every official id is normalised and every name is unique', () => {

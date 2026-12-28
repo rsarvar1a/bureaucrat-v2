@@ -4,7 +4,8 @@
 # through `bureaucratctl psql` there, so no password, port or tunnel is
 # involved and the query runs as the bot's own user inside the container.
 #
-#   bun prodsql < queries/offsite-phases.sql    a file (the usual case)
+#   bun prodsql < docs/queries/postgres-health.sql    a file (the usual case)
+#
 #   bun prodsql -c 'select 1'                   one shot; arguments go to psql
 #   bun prodsql                                 an interactive psql on the box
 #

@@ -4,6 +4,7 @@ import { getGame } from '../../../../drizzle/games';
 import { getManagedThread, getManagedThreadBySnowflake } from '../../../../drizzle/managed-threads';
 import {
   getBoothEcho,
+  getBorrowedEmoji,
   getProxiedBySource,
   listMaskedReactions,
   setMaskedReaction,
@@ -12,6 +13,7 @@ import {
 } from '../../../../drizzle/proxies';
 import type { Game } from '../../../../schema/core/games.sql';
 import { fault, swallow } from '../../errors/record';
+import { borrowedSource, heldEmoji } from '../feed/emoji-rules';
 import { listBooths } from '../whispers/booths';
 import { parseBoothTag } from '../whispers/rules';
 import { displayNames } from '../../views/queue/members';
@@ -32,10 +34,27 @@ type Spot = { channel: bigint; message: bigint };
  * among its own heads, and is held on the whisper-thread message it answers;
  * one made in the whisper thread stays too, and is held for whoever made it
  * so the booths can show it. What is held on a message is shown beneath its
- * words when the game's webhook wrote it, and on every side of a whisper; a
- * message the bot cannot rewrite carries the reaction under the bot's own
- * name instead.
+ * words when the game's webhook wrote it, and on every side of a whisper.
+ *
+ * Every emoji held is also on the message as the bot's own reaction, which
+ * is the one way a head who may not use an emoji can join it: pressing a
+ * reaction that is there needs no right to the emoji, the application's
+ * copy of another server's included. The press is taken off and held like
+ * any other, as the emoji the copy stands for (`heldAs`).
  */
+
+/** The reaction as it is held on `message`: a press of the bot's copy is the emoji copied. */
+const heldAs = async (reaction: MessageReaction | PartialMessageReaction, message: bigint): Promise<string> => {
+  const emoji = reaction.emoji.toString();
+  const source = borrowedSource(reaction.emoji.name ?? '');
+  if (source === null) return emoji;
+  const [copy, there] = await Promise.all([getBorrowedEmoji(BigInt(source)), listMaskedReactions(message)]);
+  return heldEmoji(
+    emoji,
+    copy,
+    there.map((row) => row.emoji),
+  );
+};
 
 const show = async (client: Client, game: GameRow, spot: Spot, held: Held, emoji: string): Promise<void> => {
   const channel = await client.channels.fetch(String(spot.channel)).catch(() => null);
@@ -54,13 +73,13 @@ const show = async (client: Client, game: GameRow, spot: Spot, held: Held, emoji
       })),
     );
     const content = withReactions(message.content, tally);
-    if (content.length <= 2000) {
-      if (content !== message.content) await rewriteAsHydra(client, game, spot.channel, spot.message, content);
-      return;
+    if (content.length <= 2000 && content !== message.content) {
+      await rewriteAsHydra(client, game, spot.channel, spot.message, content);
     }
   }
 
-  // An emoji from a server the bot is not in is copied into the application's own to react with.
+  // The bot's own reaction, there to be pressed. An emoji from a server the bot is not in is copied into the
+  // application's own to react with.
   const key = await reactable(client as Client<true>, emoji, wanted);
   if (key === null) return;
   const mine = message.reactions.cache.find((r) => (r.emoji.id ?? r.emoji.name) === key);
@@ -119,13 +138,13 @@ const follow = async (
   if (!game || game.state !== 'running') return;
   if (hydraModes(await getOrCreateGameSettings(game.id)).splits !== 'hidden') return;
   const speaker = await hydraOf(game.id, BigInt(user.id));
-  const emoji = reaction.emoji.toString();
   const here: Spot = { channel: BigInt(reaction.message.channelId), message: BigInt(reaction.message.id) };
 
   // In a whisper thread itself, or the town's, are those who play alone and those who watch: theirs stay, and reach the booths.
   if ((place.thread?.kind === 'whisper' || place.thread?.kind === 'town') && !speaker) {
-    const held = { game: game.id, member: BigInt(user.id), ...here, emoji };
-    await (change === 'added' ? setMaskedReaction(held) : unsetMaskedReaction(held));
+    const emoji = await heldAs(reaction, here.message);
+    const theirs = { game: game.id, member: BigInt(user.id), ...here, emoji };
+    await (change === 'added' ? setMaskedReaction(theirs) : unsetMaskedReaction(theirs));
     await paint(client, game, here, emoji);
     return;
   }
@@ -139,13 +158,14 @@ const follow = async (
       (await getBoothEcho(here.message))?.origin ?? (await getProxiedBySource(here.message))?.message ?? null;
     if (!main || origin === null) return;
 
-    const held = { game: game.id, seat: speaker.seat.id, channel: main.thread, message: origin, emoji };
-    if (change === 'added') await setMaskedReaction(held);
+    const emoji = await heldAs(reaction, origin);
+    const theirs = { game: game.id, seat: speaker.seat.id, channel: main.thread, message: origin, emoji };
+    if (change === 'added') await setMaskedReaction(theirs);
     else {
-      // Another head may hold the same one still.
+      // Another head may hold the same one still; the bot's own, there to be pressed, is nobody's.
       const left = await reaction.fetch().catch(() => null);
-      if ((left?.count ?? 0) > 0) return;
-      await unsetMaskedReaction(held);
+      if ((left?.count ?? 0) - (left?.me ? 1 : 0) > 0) return;
+      await unsetMaskedReaction(theirs);
     }
     await paint(client, game, { channel: main.thread, message: origin }, emoji);
     return;
@@ -160,6 +180,7 @@ const follow = async (
     .catch((error: unknown) =>
       fault('hydra.reaction.remove', 'degraded', error, { game: game.id, channel: here.channel }),
     );
+  const emoji = await heldAs(reaction, here.message);
   await toggleMaskedReaction({ game: game.id, seat: speaker.seat.id, ...here, emoji });
   await paint(client, game, here, emoji);
 };

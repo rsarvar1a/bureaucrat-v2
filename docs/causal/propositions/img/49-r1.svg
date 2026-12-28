@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1310 514" width="1310" height="514" font-family="system-ui, sans-serif">
+<defs><marker id="tipb0178f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b0178f"/></marker><marker id="tip1565c0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1565c0"/></marker><marker id="tip00796b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00796b"/></marker><marker id="tipc2410c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker><marker id="tip5e35b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5e35b1"/></marker><marker id="tip37474f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#37474f"/></marker><marker id="tipc62828" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c62828"/></marker><marker id="tip455a64" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#455a64"/></marker><marker id="tip5d4037" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5d4037"/></marker><marker id="tip4527a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4527a0"/></marker></defs>
+<rect width="100%" height="100%" fill="#fbfaf6"/>
+<text x="30" y="26" font-size="17" font-weight="700" fill="#231a10">r1<tspan dx="10" font-size="12" font-weight="600" fill="#8a7d68">round 1</tspan></text>
+<text x="30" y="45" font-size="14" fill="#5b4d3a">the host is executed and dies. Nothing else is set off, so the step is at rest, and what stands is read</text>
+<path d="M40 132V193H52" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M290 132V193H302" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M540 132V193H552" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M790 132V193H802" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<path d="M1040 132V193H1052" fill="none" stroke="#9a8f7c" stroke-width="1.2"/>
+<rect x="30" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="46" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Lle</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="280" y="92" width="228" height="40" rx="20" fill="#d9d9d9" stroke="#54432a" stroke-width="1.5"/>
+<text x="296" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Hos</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">dead</tspan></text>
+<rect x="424" y="101" width="76" height="22" rx="11" fill="#b0178f"/>
+<text x="462" y="116" font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle">droisoned</text>
+<rect x="530" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="546" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Sca</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="780" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="796" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Tow</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="1030" y="92" width="228" height="40" rx="20" fill="#f3ead6" stroke="#54432a" stroke-width="1.5"/>
+<text x="1046" y="117" font-size="15" fill="#231a10"><tspan font-weight="700">Twn</tspan><tspan dx="8" font-size="12" fill="#5b4d3a">alive</tspan></text>
+<rect x="52" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="61" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">lle</tspan> · Lleech</text>
+<text x="250" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="61" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<rect x="302" y="168" width="206" height="50" rx="7" fill="#e4e4e4" stroke="#555555" stroke-width="2"/>
+<text x="311" y="185" font-size="13" fill="#333333"><tspan font-family="ui-monospace, monospace" font-weight="700">hos</tspan> · the host</text>
+<text x="500" y="185" font-size="10.5" fill="#333333" text-anchor="end" opacity="0.75">printed</text>
+<text x="311" y="201" font-size="12" font-weight="700" fill="#555555">husk (dormant)</text>
+<text x="311" y="213" font-size="10" fill="#333333" opacity="0.85">A4: Hos is dead</text>
+<rect x="552" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="561" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">sca</tspan> · Scarlet Woman</text>
+<text x="750" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="561" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<rect x="802" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="811" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">tow</tspan> · Townsfolk</text>
+<text x="1000" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="811" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<rect x="1052" y="168" width="206" height="50" rx="7" fill="#e3f4e1" stroke="#2e7d32" stroke-width="2"/>
+<text x="1061" y="185" font-size="13" fill="#17401a"><tspan font-family="ui-monospace, monospace" font-weight="700">twn</tspan> · Townsfolk</text>
+<text x="1250" y="185" font-size="10.5" fill="#17401a" text-anchor="end" opacity="0.75">printed</text>
+<text x="1061" y="201" font-size="12" font-weight="700" fill="#2e7d32">functional</text>
+<path d="M155 168Q247.5 46 340 90" fill="none" stroke="#b0178f" stroke-width="2" marker-end="url(#tipb0178f)"/>
+<text x="163" y="160" font-size="11.5" font-weight="700" fill="#b0178f">h</text>
+<path d="M486 60L464 90" fill="none" stroke="#c62828" stroke-width="2.4" marker-end="url(#tipc62828)"/>
+<text x="30" y="260" font-size="11" font-weight="700" fill="#8a7d68" letter-spacing="0.6">AT THIS TICK, IN ORDER</text>
+<rect x="30" y="270" width="72" height="16" rx="8" fill="#8d1c1c"/><text x="66" y="282" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">execute</text>
+<text x="110" y="282.5" font-size="12.5" fill="#231a10">Hos is executed: the day's execution</text>
+<rect x="30" y="289" width="72" height="16" rx="8" fill="#c62828"/><text x="66" y="301" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">kill</text>
+<text x="110" y="301.5" font-size="12.5" fill="#231a10">the execution kills Hos<tspan dx="8" font-size="10.5" font-weight="700" fill="#c62828">dies</tspan></text>
+<rect x="30" y="308" width="72" height="16" rx="8" fill="#6d6d6d"/><text x="66" y="320" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">clock</text>
+<text x="110" y="320.5" font-size="12.5" fill="#231a10">settling: the host is dead, so p is not live</text>
+<rect x="30" y="327" width="72" height="16" rx="8" fill="#00838f"/><text x="66" y="339" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">at rest</text>
+<text x="110" y="339.5" font-size="12.5" fill="#231a10">at rest: lle functions and its host is dead. The standing clause gives a kill, the event of round 2</text>
+<text x="30" y="360" font-size="11" font-weight="700" fill="#8a7d68" letter-spacing="0.6">THE RECORD SO FAR</text>
+<text x="30" y="382.5" font-size="12" font-family="ui-monospace, monospace" fill="#231a10" font-weight="700">Executed(Hos)<tspan dx="10" font-family="system-ui, sans-serif" font-size="10.5" fill="#2e7d32">new</tspan></text>
+<text x="30" y="401.5" font-size="12" font-family="ui-monospace, monospace" fill="#231a10" font-weight="700">Died(Hos, execution)<tspan dx="10" font-family="system-ui, sans-serif" font-size="10.5" fill="#2e7d32">new</tspan></text>
+<rect x="30" y="420" width="14" height="14" rx="3" fill="#e3f4e1" stroke="#2e7d32" stroke-width="1.5"/><text x="50" y="431" font-size="11" fill="#3a3226">functional</text>
+<rect x="158" y="420" width="14" height="14" rx="3" fill="#fff1cc" stroke="#b26a00" stroke-width="1.5"/><text x="178" y="431" font-size="11" fill="#3a3226">dormant</text>
+<rect x="286" y="420" width="14" height="14" rx="3" fill="#e4e4e4" stroke="#555555" stroke-width="1.5"/><text x="306" y="431" font-size="11" fill="#3a3226">husk (dormant)</text>
+<rect x="414" y="420" width="14" height="14" rx="3" fill="#ffffff" stroke="#aaaaaa" stroke-width="1.5" stroke-dasharray="3 2"/><text x="434" y="431" font-size="11" fill="#3a3226">gone</text>
+<rect x="542" y="420" width="14" height="14" rx="3" fill="#efe3fa" stroke="#6a3fa0" stroke-width="1.5" stroke-dasharray="3 2"/><text x="562" y="431" font-size="11" fill="#3a3226">phantom (presents)</text>
+<line x1="30" x2="52" y1="450" y2="450" stroke="#b0178f" stroke-width="2.4"/><text x="58" y="454" font-size="11" fill="#3a3226">droison field</text>
+<text x="30" y="474" font-size="11" fill="#3a3226">Lines join an instance to its source: thin from a token (printed), solid bound, dashed semi-bound.</text>
+<text x="30" y="489" font-size="11" fill="#3a3226">An arrow in a field's colour runs from its source to its target; dotted and faint, it is live but not in force.</text>
+<text x="30" y="504" font-size="11" fill="#3a3226">A red arrow is a kill; dashed with ✕, it did not end in a death. A thin dotted arrow is a nomination, a choice or a change.</text>
+</svg>

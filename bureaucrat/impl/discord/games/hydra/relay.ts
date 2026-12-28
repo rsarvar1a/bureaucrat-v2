@@ -36,7 +36,8 @@ import { tellSeat } from '../caps/notices';
 import { ensureWebhook } from '../../rest/webhook';
 import { trackedRoles } from '../roles';
 import { boothsOf, parseBoothTag } from '../whispers/rules';
-import { writtenEmoji } from './borrowed-emoji';
+import { withCalledEmoji } from '../feed/emoji';
+import { withBorrowedEmoji, writtenEmoji } from './borrowed-emoji';
 import {
   expandPings,
   hasPings,
@@ -299,7 +300,11 @@ export const speakAs = async (
     const { webhook } = await webhookOf(client, game);
     const roles = Object.values(await trackedRoles(game.id)).filter((id) => id != null);
     const quote = spoken.reply ? quoteLine(spoken.reply.author, spoken.reply.excerpt, spoken.reply.url) : null;
-    const pinging = await withPings(client, game, spoken.content, destination);
+    // An emoji of a server the bot is not in (a head with Nitro) is said as the application's copy of it.
+    // One called for by name (`!:name:`) is written out first, for a head who may not use it.
+    const called = await withCalledEmoji(client, game.guild, spoken.content);
+    const typed = await withBorrowedEmoji(client, game.guild, called);
+    const pinging = await withPings(client, game, typed, destination);
     const chunks = relayChunks(pinging.content, quote);
     const avatar = options.avatar ?? (await avatarOf(client, seat));
     const username = options.username ?? seat.nickname ?? HYDRA;
@@ -376,6 +381,8 @@ export const echoToBooths = async (
   if (booths.length === 0) return;
 
   const { webhook } = await webhookOf(client, game);
+  // Already done for what a hydra said; what a member typed in the thread itself comes here as it was.
+  const body = await withBorrowedEmoji(client, game.guild, spoken.content);
   for (const booth of booths) {
     try {
       const answered = spoken.reply?.message ? await counterpartIn(spoken.reply.message, booth.thread) : null;
@@ -386,7 +393,7 @@ export const echoToBooths = async (
             answered ? messageLink(game.guild, booth.thread, answered) : null,
           )
         : null;
-      const chunks = relayChunks(spoken.content, quote).filter((chunk) => chunk !== '');
+      const chunks = relayChunks(body, quote).filter((chunk) => chunk !== '');
       const payload = {
         username: voice.username.slice(0, 80),
         ...(voice.avatar ? { avatarURL: voice.avatar } : {}),
@@ -514,7 +521,9 @@ export const editRelayed = async (
         emoji: await writtenEmoji(client as Client<true>, each.emoji, false),
       })),
     );
-    const written = (await withPings(client, game, content, row.channel)).content;
+    const called = await withCalledEmoji(client, game.guild, content);
+    const typed = await withBorrowedEmoji(client, game.guild, called);
+    const written = (await withPings(client, game, typed, row.channel)).content;
     const whole = withReactions(written.slice(0, 2000), tally);
     await webhook.editMessage(String(row.message), {
       content: whole.length <= 2000 ? whole : written.slice(0, 2000),

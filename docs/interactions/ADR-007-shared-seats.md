@@ -111,6 +111,10 @@ Three settings of a game say how its hydras appear (`GameSettings.hydraVoice`, `
   itself, by someone who plays alone or watches, is held for that member and shown in the booths. A custom emoji from a server the bot
   is not in is copied into the application's own to react with (`hydra/borrowed-emoji.ts`,
   `BorrowedEmoji`): 1000 copies across every server, the longest unused evicted past that.
+  The same copy stands in for such an emoji in what a hydra says (`withBorrowedEmoji`, in
+  `speakAs`, a booth's copies and an edit): the webhook is the application's, so it may write the
+  application's emoji, where one from another server would show only if everyone there may use
+  external emoji. At most ten new copies are made for one message; the rest stay as typed.
 - Where hydras speak from the den (relay `den`, so hidden splits too) a head cannot write in the
   game channel itself while the game runs (`mutedInTown`, written by `syncMemberOverwrite` as
   the whisper silence is): typing there would be said by nobody and would show the town who typed.

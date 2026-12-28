@@ -6,12 +6,12 @@ out
 dist
 *.tgz
 
-# the rulepacks the grimoire's site carries, written at build time (grimoire/scripts/build-packs.ts)
-grimoire/public/packs/
-# the community icons the bundled rulepack is built from, as downloaded and as drawn down (grimoire/scripts/community-icons.ts)
-grimoire/.cache/
-# the official art and the rulepack built with it, for one's own table only (grimoire/scripts/build-official-pack.ts)
-grimoire/private/
+# the rulepacks the grimoire's site carries, written at build time (frontend/grimoire/scripts/build-packs.ts)
+frontend/grimoire/public/packs/
+# the community icons the bundled rulepack is built from, as downloaded and as drawn down (frontend/grimoire/scripts/community-icons.ts)
+frontend/grimoire/.cache/
+# the official art and the rulepack built with it, for one's own table only (frontend/grimoire/scripts/build-official-pack.ts)
+frontend/grimoire/private/
 
 # code coverage
 coverage
@@ -47,7 +47,21 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .vscode/
 
 docs/**
-# The ADRs are part of the codebase; the rest of docs/ is scratch.
+# The ADRs, the hand-run SQL, the stub bot and the formal model of abilities (which Feynmann's rulepack
+# is built from) are part of the codebase; the rest of docs/ is scratch.
+!docs/causal/
+!docs/causal/**
 !docs/interactions/
 !docs/interactions/**
+!docs/queries/
+!docs/queries/**
+!docs/tools/
+!docs/tools/**
 .wrangler/
+# the rulepacks Feynmann's site carries, written at build time (frontend/feynmann/scripts/build-packs.ts)
+frontend/feynmann/public/packs/
+# the Kernel verification archive, made of the engine's tests (frontend/feynmann/scripts/kernel.ts)
+frontend/feynmann/public/kernel/
+# the Clocktower rulepack Feynmann is given for one's own table, with the official art (frontend/feynmann/scripts/build-clocktower-pack.ts)
+frontend/feynmann/private/
+frontend/feynmann/dist/

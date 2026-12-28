@@ -9,6 +9,7 @@ import {
   useBorrowedEmoji,
 } from '../../../../drizzle/proxies';
 import { swallow } from '../../errors/record';
+import { customEmojiIn, swapEmoji } from '../feed/emoji-rules';
 
 /**
  * How many emoji the bot keeps copies of, across every server. The
@@ -39,12 +40,26 @@ const makeRoom = async (client: Client<true>): Promise<void> => {
  * id of the application's copy of it. With `borrow` a copy is made when there
  * is none, which is the only time one is counted as used; null when there is
  * no copy, or none could be made.
+ *
+ * The bot itself may use the emoji of any server it is in. A webhook may
+ * not: one from another server shows only where everyone may use external
+ * emoji. So `home`, the server it is to be written in, narrows "may use"
+ * to that server's own and the application's.
  */
-export const reactable = async (client: Client<true>, emoji: string, borrow: boolean): Promise<string | null> => {
+export const reactable = async (
+  client: Client<true>,
+  emoji: string,
+  borrow: boolean,
+  home?: bigint,
+): Promise<string | null> => {
   const custom = CUSTOM.exec(emoji);
   if (!custom) return emoji;
   const [, animated, called, source] = custom as unknown as [string, string, string, string];
-  if (client.emojis.cache.has(source) || client.application.emojis.cache.has(source)) return source;
+  const mine =
+    home === undefined
+      ? client.emojis.cache.has(source)
+      : (client.guilds.cache.get(String(home))?.emojis.cache.has(source) ?? false);
+  if (mine || client.application.emojis.cache.has(source)) return source;
 
   const known = borrow ? await useBorrowedEmoji(BigInt(source)) : await getBorrowedEmoji(BigInt(source));
   if (known && borrow && known.name === null) await nameBorrowedEmoji(BigInt(source), called, animated === 'a');
@@ -77,9 +92,47 @@ export const reactable = async (client: Client<true>, emoji: string, borrow: boo
  * show only where everyone may use external emoji. The original is kept when
  * there is no copy.
  */
-export const writtenEmoji = async (client: Client<true>, emoji: string, borrow: boolean): Promise<string> => {
+export const writtenEmoji = async (
+  client: Client<true>,
+  emoji: string,
+  borrow: boolean,
+  home?: bigint,
+): Promise<string> => {
   const custom = CUSTOM.exec(emoji);
   if (!custom) return emoji;
-  const key = await reactable(client, emoji, borrow).catch(swallow('hydra.emoji.borrow', 'degraded', null));
+  const key = await reactable(client, emoji, borrow, home).catch(swallow('hydra.emoji.borrow', 'degraded', null));
   return key === null || key === custom[3] ? emoji : `<${custom[1]}:${borrowedName(custom[3]!)}:${key}>`;
+};
+
+/** A copy is a request or two before the message can be said, so only this many are made for one; a copy there already costs nothing. */
+const COPIED_PER_MESSAGE = 10;
+
+/**
+ * Something typed, as the game's webhook in `guild` is to say it: every
+ * custom emoji that server does not have is written as the application's
+ * copy of it, made now if there is none. One that cannot be copied, or is
+ * past `COPIED_PER_MESSAGE` new ones, stays as typed. Never throws, and
+ * what it wrote reads the same through it again.
+ */
+export const withBorrowedEmoji = async (client: Client, guild: bigint, content: string): Promise<string> => {
+  const found = customEmojiIn(content);
+  if (found.length === 0 || !client.isReady()) return content;
+
+  const swaps = new Map<string, string>();
+  let made = 0;
+  for (const emoji of found) {
+    const known = await writtenEmoji(client, emoji.token, false, guild);
+    if (known !== emoji.token) {
+      swaps.set(emoji.token, known);
+      // Counted as used, which is what keeps the copy from eviction.
+      await useBorrowedEmoji(BigInt(emoji.id)).catch(swallow('hydra.emoji.borrow', 'ignored', undefined));
+      continue;
+    }
+    if (made >= COPIED_PER_MESSAGE) continue;
+    const copied = await writtenEmoji(client, emoji.token, true, guild);
+    if (copied === emoji.token) continue;
+    swaps.set(emoji.token, copied);
+    made += 1;
+  }
+  return swapEmoji(content, swaps);
 };

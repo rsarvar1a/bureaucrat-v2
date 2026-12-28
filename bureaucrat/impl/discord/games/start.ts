@@ -1,6 +1,7 @@
 import { ChannelType, ThreadAutoArchiveDuration, type Client, type TextChannel, type ThreadChannel } from 'discord.js';
 import { updateGame } from '../../../drizzle/games';
 import { syncPlayerOverwrites } from './member-overwrite';
+import { syncPlayersOverwrite } from './roles';
 import { getOrCreateGameSettings } from '../../../drizzle/game-settings';
 import { insertManagedThread, listManagedThreads } from '../../../drizzle/managed-threads';
 import { listSeating } from '../../../drizzle/seating';
@@ -122,6 +123,8 @@ export const startGame = async (client: Client, game: GameRow): Promise<StartRes
     // Heads that speak from their den may not type in town from here on.
     await syncPlayerOverwrites(client, game);
   }
+  // Where splits are hidden the whole Players role is shut out of the channel, and of opening threads in it.
+  await syncPlayersOverwrite(client, game);
 
   return { ok: true, report };
 };

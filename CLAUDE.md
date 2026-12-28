@@ -1,7 +1,7 @@
 # Bureaucrat v2
 
 Discord bot built with Bun, TypeScript, discord.js, Drizzle ORM, and Postgres. The same repository
-holds the grimoire, a static site (see Grimoire below), as a Bun workspace.
+holds two static sites under `frontend/` (see Grimoire and Feynmann below), as Bun workspaces.
 
 ## Runtime
 
@@ -15,10 +15,12 @@ Default to using Bun instead of Node.js.
 
 ## Project Structure
 
-The tree is layer-first. `engine/` is reusable machinery, `impl/` is this bot, and
-`schema`/`drizzle`/`utilities`/`strings` sit beneath both. `clocktower/` is beneath everything:
-the rules and official data of the game itself, shared with the grimoire. The arrows only point
-downwards, and ESLint enforces it (`eslint.config.ts`).
+`bureaucrat/` is the bot and `frontend/` the sites. The bot's tree is layer-first. `engine/` is
+reusable machinery, `impl/` is this bot, and `schema`/`drizzle`/`utilities`/`strings` sit beneath
+both. `frontend/shared/clocktower/` is beneath everything: the rules and official data of the game
+itself, shared with the grimoire, and the one thing under `frontend/` the bot imports (so the one
+thing of it, besides the three manifests, that `.dockerignore` lets into the bot's image). The
+arrows only point downwards, and ESLint enforces it (`eslint.config.ts`).
 
 ```
 index.ts                         # Entrypoint (initialize, then log in)
@@ -37,12 +39,17 @@ bureaucrat/
   strings/                       # Every word the bot says, under `S.<area>` (imports nothing)
   utilities/                     # db, logger, env typings
   tests/                         # Mirrors the source tree
-clocktower/                      # The game's own rules, pure: script parsing, night order, jinxes, setup
-  data/                          # Official characters, night sheet, jinxes, icon manifest (see its README)
-grimoire/                        # The grimoire: a React + Vite workspace (see grimoire/README.md)
+frontend/
+  grimoire/                      # The grimoire: a React + Vite workspace (see its README.md)
+  feynmann/                      # Feynmann: a scenario editor for the formal model (see its README.md)
+  shared/                        # What the two sites have in common: theme/ (tokens, themes, the editor), hotkeys/, ui/, sheet/ (script sheet, night order)
+    clocktower/                  # The game's own rules, pure: script parsing, night order, jinxes, setup; the bot reads it too
+      data/                      # Official characters, night sheet, jinxes, icon manifest (see its README)
 migrations/                      # Generated SQL (committed to git)
 docs/interactions/               # ADRs for the view framework
-queries/                         # Hand-run SQL for watching prod (offsite throughput, errors)
+docs/queries/                    # Hand-run SQL for watching prod (offsite throughput, errors, player stats)
+docs/tools/                      # stub-bot.ts: a stub player for the bot interface
+ctl/                             # bureaucratctl, the systemd unit, prodsql
 ```
 
 ## Database
@@ -132,7 +139,7 @@ offsite), making categories as needed.
 `/stats` reads results live (`listPlayerResults`) and message counts from the rollups in
 `schema/core/stats.sql.ts`, per game from its largest export. Scanning `ExportMessage` is too slow for a
 view, so `games/stats/refresh.ts` recounts a game whose largest export has changed, on each
-`/stats messages` render, and the first one in a server can take seconds. `queries/playerstats/`
+`/stats messages` render, and the first one in a server can take seconds. `docs/queries/playerstats/`
 keeps the same 2-day stretch of play by hand. `GuildSettings.statsNormalization` is the threshold
 a win rate over fewer games is padded up to, half of the missing games won and half lost. `GuildSettings.statsRanking`
 (`/admin config`, Stats) turns `/stats ranking` off for a whole server. Both lists narrow to humans, bots or
@@ -140,33 +147,93 @@ both (`games/stats/kinds.ts`, by `isVirtual`).
 
 ## Grimoire
 
-`grimoire/` is a local-play digital grimoire served statically at `bureaucrat.app` (Cloudflare
-Pages, built with `bun run grimoire:build` into `grimoire/dist`; the bot's box is not involved).
+`frontend/grimoire/` is a local-play digital grimoire served statically at `bureaucrat.app` (Cloudflare,
+built with `bun run grimoire:build` into `frontend/grimoire/dist` and deployed with
+`bun run grimoire:deploy` (a preview of another branch with `bun run grimoire:version`), which read
+`frontend/grimoire/wrangler.jsonc`; the bot's box is not involved).
 It has no server: games live in the browser's `localStorage`. It is a workspace with its own
 `package.json` and `tsconfig.json` (DOM libs; the root config excludes it), and it may import
-`clocktower/` and nothing of `bureaucrat/`. The bot's image copies only its manifest, which the
+`frontend/shared/clocktower/` and nothing of `bureaucrat/`. The bot's image copies only its manifest, which the
 lockfile needs. It knows no game: a game is a rulepack (`src/pack/`, one JSON file kept in
 IndexedDB), passed to every pure function and never reached for, and `src/` may import only
-`state` and `pack` from `clocktower/` (ESLint). No pack is compiled in: a new browser is asked for one. Clocktower with the community
-playtest icons is built from `clocktower/data` into `public/packs/` on every build
-(`scripts/community-icons.ts` downloads them once into the git-ignored `grimoire/.cache/` and
+`state` and `pack` from `frontend/shared/clocktower/` (ESLint). No pack is compiled in: a new browser is asked for one. Clocktower with the community
+playtest icons is built from `frontend/shared/clocktower/data` into `public/packs/` on every build
+(`scripts/community-icons.ts` downloads them once into the git-ignored `frontend/grimoire/.cache/` and
 shrinks them with `sharp`), and with the official art only by `bun run grimoire:pack:official`
-into the git-ignored `grimoire/private/`, which must never be committed or deployed.
+into the git-ignored `frontend/grimoire/private/`, which must never be committed or deployed.
 `scripts/example-pack.ts` is the worked example and the tests' second game. Its state is pure functions over a `Game` (`src/game/reduce.ts`) applied through
 one store call that keeps undo; a hotkey is a row in `src/hotkeys/actions.ts`; with the grimoire
-hidden nothing secret is rendered. Structure and conventions are in `grimoire/README.md`.
+hidden nothing secret is rendered. Structure and conventions are in `frontend/grimoire/README.md`.
 
-A game crosses between the two as a state (`clocktower/state.ts`, the contract) packed into one
-URL-safe line (`clocktower/pack.ts`: deflate, then base64url behind `grim1.`). The grimoire's State
+A game crosses between the two as a state (`frontend/shared/clocktower/state.ts`, the contract) packed into one
+URL-safe line (`frontend/shared/clocktower/pack.ts`: deflate, then base64url behind `grim1.`). The grimoire's State
 pane copies one out and lays one over the game on the table. The bot reads one on the seating
 window's Upload grimoire (`games/grimoire-state.ts`, which reduces it to the `LiveSeat` a
 clocktower.live upload becomes, so matching and applying are shared, and still reads that site's
 JSON) and makes one on the town square's Download grimoire: the published square for anyone, the
 seating as it stands with true roles for a Storyteller, ephemeral either way.
 
-Anything both the bot and the grimoire need to know about the game goes in `clocktower/`, which
+Anything both the bot and the grimoire need to know about the game goes in `frontend/shared/clocktower/`, which
 imports nothing and touches no network: `parseScript`, `nightOrder`, `jinxesFor`, `setupCounts`,
 `describe` (a character's ability and reminders, the script's own words before the official ones).
+
+## Feynmann
+
+`frontend/feynmann/` is a second static React + Vite workspace (`bun run feynmann:dev`, port 5183): an editor
+for scenarios in the formal model of abilities kept under `docs/causal/`. Its engine
+(`src/engine/`, pure and tested) is a function from a world and a mutation to a world; the app keeps
+a game tree of mutations, so undo, redo and variations are moves in the tree. It imports nothing of
+`bureaucrat/`, `frontend/grimoire/` or `frontend/shared/clocktower/` (ESLint): a game reaches it as a rulepack of its own
+format (`src/pack/types.ts`), which gives each ability in the official wording (reworded by hand only where a ruling changed it: `WORDINGS` in `scripts/clocktower-pack.ts`; the formal almanac's spelt-out wording is `Character.formal`, for the assistant only), says what each ability does, which abilities are triggers
+(`Character.trigger`, `nightEntry`) and carries the rules as text (`Rulepack.theory`) for the
+assistant to rule from; the engine reads `nightEntry` only (`engine/sheet.ts`, the night's entries). A pack may also give each
+ability as parts in a closed vocabulary (`src/pack/ability.ts`: when a part comes up, what is chosen,
+what follows; `Character.parts`, `Rulepack.wins`); Clocktower's are `scripts/clocktower-abilities.ts`,
+and a part outside the vocabulary is dropped whole on import. The engine runs parts inside a step
+(`engine/step.ts`: rounds judged on a copy, applied together and settled, until the state is at rest,
+where standing clauses are read and owed grants made; `engine/interp.ts` reads the vocabulary), from a `run`,
+`nominate`, `vote`, `execute` or `kill` mutation. A trigger is resolved in the tick of its event (theory P11): nothing waits for a place on the sheet, and the older `followUp` step is refused. Kills are attempts resolved together at the end of a
+round (protection, a death spared, an ability answering); the day is read off the record (`engine/day.ts`), and a
+line of the record keeps how its players were, which is what a look back reads. A Storyteller's choice inside a
+step (a selection, how a player registers, which ability answers) comes in with the mutation (`answers`) or is left
+open in `World.asked`; one a trigger needs halts the game while it is open (`Ask.halts`, `haltOf`: every further step is refused until the step is given again with it). An ability may be compound (`Character.delegates`, theory A13): a delegate is an instance of its own (`Instance.delegate`), made only if its ability works when made and not stopped by its holder's droison, which places the reminders a later clause reads, so ask `partsOf` for an instance's parts and never `Character.parts`. An ability may be held by the Storyteller, who is no player (`STORYTELLER` as `Instance.holder`, theory A14: never dead, never droisoned; a character of a type marked `PackType.storyteller`, Clocktower's Fabled and Loric, is put on the table by a `hold` mutation and off it by `release`), so never read `x.holder` as a player without asking. A jinx is the Storyteller's rule (`Rulepack.jinxes`, theory J; Clocktower's are `JINXES`): its `parts` are an instance of its own (`Instance.jinx`) made once both characters have been in play, in force whether or not either ability works and with no Djinn, and its `alters` are laid over the parts of the abilities it names, inside `partsOf`. What players are told stays notes, and madness is run by hand. The panels, the palette and
+the assistant offer the same steps through `engine/offer.ts` (`offersOf`, with `Offer.barred` saying why one is shut; `nextOf` for what the night asks for next; `sharersOf` and `runOf` for one place as one step), a step the rules refuse never enters the tree (`store.play` leaves the scenario as it was and keeps the reason in `store.refusal`), and the jinxes in force are the script's (`onScript` in `src/pack/script.ts`, which the store plays a scenario with); an ability keeps its older `actions` only where it has
+no part to run by hand. No pack
+is compiled in: a new browser is asked for one. Clocktower with the formal model and the community
+playtest icons is built into the git-ignored `public/packs/` on every build (`scripts/build-packs.ts`,
+from the pack the grimoire's build leaves in its own `public/packs/`, read as a file; the formal almanac
+and the rules as text come from `docs/causal/`), and with the official art
+only by `bun run feynmann:pack:clocktower` into the git-ignored `frontend/feynmann/private/`, which must
+never be committed or deployed. It is deployed to Cloudflare as the grimoire is, as a Worker of its own (`frontend/feynmann/wrangler.jsonc`): the build there is `bun run feynmann:release`, which runs the kernel, builds, and fails unless `scripts/release-check.ts` finds the whole site in `dist` (a pack built without the almanac has no triggers and is refused), then `bun run feynmann:deploy` (a preview of another branch with `bun run feynmann:version`). Packs are kept in IndexedDB by id and stamped (`Rulepack.revision`), so a
+later build of the site's is offered as an update, never applied unasked. A browser keeps any number of
+scenarios in folders (`src/scenario.ts`, pure; `ui/Scenarios.tsx`, the first tab of `ui/Library.tsx`, over `frontend/shared/library/`): a
+scenario is a name, the id of its rulepack and its tree, script included, and exports as a file that may
+carry its rulepack. The tests' two games are `tests/mechanisms.ts` and `tests/clocktower.ts`; the propositions of the formal model
+are `tests/propositions.test.ts` and `tests/steps.test.ts`, and an engine change is held to them. A table in a test is a scenario tree, and a test file that takes its `test` from `tests/kernel.ts` files every table it lays: `bun run feynmann:kernel` (`scripts/kernel.ts`) runs them, replays each with the site's pack and writes the git-ignored `public/kernel/Kernel verification.feynmann.json`, one importable folder of Propositions (a proof or a ruling behind each) and Microprops (one mechanism, one outcome, two folders deep), so a new engine test goes in one of those files and never lays a table by hand outside a mutation. Every scenario is lawful play: the engine refuses a step the rules do not allow (`World.refused`: an ability outside its occasion, `untimely`, so nothing but a creation's choice in setup, no "each night\*" on the first night, a call whose waking condition does not hold; a night out of its order: the night has a cursor, `owing` (tonight's calls not yet made, by place), nothing is called past a place still owed or left with one owed (`outOfTurn`, `offClock`, which also holds the phases to their turn), abilities sharing a place are one tick and go in one `run` through its `with` (`apart`), what an ability at the table from the start is told and what a delegate places are calls of the first night at the ability's place (`tellsAtPlace`, `setsAtPlace`), and a trigger's reminder orders nothing; choices its words do not allow or one player chosen twice at a call, `misChosen`; the day's limits, a dead player's second vote among them), `Table` throws on a refused step unless the test shows it with `t.refusal`, and steps the places a test does not speak of as they come (by itself where nothing is asked, else by the habit the test gives with `t.usually`; `t.together` is the calls of one place, `t.before` stops short of one, `t.only` steps nothing on the way), and `scripts/wording.ts` holds each ability's parts to its official words before the archive is written. An ability's timing and whom it may choose therefore go in its parts (`when`, `nights`, `among`, `again`), never in a note. The bot's
+image copies only its manifest, as it does the grimoire's. What it has in common with the grimoire is in `frontend/shared/` (see below). A table comes in from the grimoire as a
+`checkpoint` mutation (`src/import/grimoire.ts` reads the packed state itself); steps are then
+inserted before it and it reports what they have not yet explained. Its assistant (`src/assistant/`)
+calls the Anthropic API from the browser with the user's own key, which never leaves the page except
+to that API (in memory, or encrypted under a passphrase: `vault.ts`); the build's
+Content-Security-Policy in `frontend/feynmann/vite.config.ts` is part of that, so a new origin the page must
+reach is added there deliberately. What the model proposes is grafted as a branch, never applied to
+the user's line, and is play only: the steps that put a state in by hand (a kill, a revival, a change of character or side, a droison, a table set whole once the game has begun or with anyone dead or off their side) are the user's escape hatches in the Actions window and the palette, kept in the engine and refused to the assistant (`HATCHES` in `assistant/steps.ts`), so do not add one to `STEP_KINDS`.
+
+`frontend/shared/` is a workspace of what the grimoire and Feynmann have in common, and holds
+`clocktower/` besides (above). Outside that folder it imports nothing of either site, the bot or
+`clocktower/` (ESLint); each site reaches it as `@shared/…`. `frontend/shared/theme/tokens.css`
+is the fonts and the light and dark colour tokens. `frontend/shared/sheet/` is the script sheet: reading a
+script file, the night order, jinxes (pure, over `SheetPack`, the narrow shape both rulepack formats
+satisfy as they are), and `Sheet.tsx` with `sheet.css`, which draw the Characters and night tabs for
+both. The grimoire's `pack/script.ts`, `pack/night.ts` and `pack/jinxes.ts` only re-export it. A
+change to how a script is read or drawn goes there, once. `frontend/shared/theme/` also holds the theme itself (`theme.ts`, the presets, the themes a browser keeps in
+`kept.ts`, `useTheme` in `wear.ts`), the theme editor and its colour picker with `editor.css`;
+`frontend/shared/hotkeys/` the bindings and the table of them in Settings with `keys.css`; `frontend/shared/ui/` the
+small controls; `frontend/shared/library/` things kept as files are (`library.ts`, pure: folders, order, move, copy,
+search, a folder as one file and back; `Files.tsx` with `files.css`, the pane, with Ctrl and Shift selection by mouse and keyboard; `save.ts`, the save
+dialogue; `idb.ts`), which the grimoire gives its games and Feynmann its scenarios. Each site's library is that pane in four tabs (`Tabs.tsx`): its own first, then `ScriptsTab`, `PacksTab` and `ThemesTab`, over `shelf.ts` (files with their folders), `scripts.ts` (a kept script) and `kept.ts` (the state each site's library store holds, and the default folders: preset themes, the site's rulepacks and a copy of each script of a rulepack are filed once, tracked in `given`). Keeping house among games, scenarios, scripts, rulepacks and themes happens only there; elsewhere one is chosen from what is kept through `Pick.tsx` (a field that suggests, ranked by `suggest.ts`), and the one in use is tagged Active. `PackGate.tsx` with `gate.css` is the rulepack greeter both sites show, to the word. The grimoire's files of those names only re-export them, and each site gives the
+editor its own themes and whatever is its alone (the grimoire a theme's own CSS, which Feynmann does
+not apply: its page can hold an API key). The bot's image copies only its manifest.
 
 ## Implementation Guidelines
 
@@ -271,14 +338,15 @@ imports nothing and touches no network: `parseScript`, `nightOrder`, `jinxesFor`
   read through `hydraModes`) say how hydras appear. Voice `conjoined` speaks for a hydra by webhook
   (`hydra/relay.ts` `speakAs`, a `ProxiedMessage` row first so nothing is said twice); relay
   `in-place` replaces what a head types in a game thread, `den` deletes nothing, and in both `/say`
-  or a reply to a prompt in the hydra's den (`Mouthpiece`, `ghydrasay`; the den is a `den` thread of
+  or a reply to a prompt in the hydra's den (a custom emoji the server lacks is said as the application's copy of it, made on the spot: `withBorrowedEmoji` in `hydra/borrowed-emoji.ts`) (`Mouthpiece`, `ghydrasay`; the den is a `den` thread of
   the heads alone, apart from their ST thread, which is for talk and never relayed) is copied to a picked
   destination. Splits `hidden` forces conjoined and den, and the bot then never tells the town who is
   in a hydra: draw seats through `masker` (`views/games/hydra/mask.ts`) or `hydrasOf(...).show`
   wherever the town reads, never ping a head from a public message (`tellHydras` says it in the
   den), and never put a hydra's lead in a whisper thread: it gets a booth
   (`whispers/booths.ts`), relayed both ways by `hydra/listen.ts`. A head's reaction there is masked
-  too (`hydra/reactions.ts`, which needs the Guild Message Reactions intent). `hydraTown` gives the
+  too (`hydra/reactions.ts`, which needs the Guild Message Reactions intent), and each emoji held is also the bot's own reaction
+  on the message, there to be pressed by a head who may not use it; `!:name:` in what a seat says is an emoji by name (`withCalledEmoji`). `hydraTown` gives the
   town the same shape (`hydra/town.ts`: a `town` thread and a booth a hydra); ask `townChannelOf`
   where the town is spoken to, never `game.channel`. With splits hidden every held seat is a hydra of
   at least one (`speaksAsSeat`), so ask that, or `hydraOf`, never `heads.length`. `!12` and `!st` in
@@ -352,7 +420,10 @@ imports nothing and touches no network: `parseScript`, `nightOrder`, `jinxesFor`
   which is how Discord lets a role see every private thread (they are also joined to every ST
   thread, at Start and on arrival, so those sit in their thread list; not where hydra splits are hidden,
   `threadKindsForRole(role, blind)`), and the Storytellers get Manage
-  Threads and Pin Messages. Startup re-applies them to every running game. A member's own overwrite on the game channel
+  Threads and Pin Messages. While a game that hides its hydra splits runs (`townClosed`), the Players role is
+  denied Send Messages, Create Public Threads and Create Private Threads there and allowed Send Messages in
+  Threads (`syncPlayersOverwrite`, called at Start and from Configuration → Hydras), so nobody can flood
+  the channel faster than what they type is deleted. Startup re-applies them to every running game. A member's own overwrite on the game channel
   has three reasons: an open synchronous whisper or being a head of a hydra that speaks from its den
   (`mutedInTown`; both no Send Messages, Send Messages in Threads allowed)
   and being a Moderator (not a Manager) who plays (no Manage Threads, no Pin Messages). Only
@@ -377,7 +448,7 @@ imports nothing and touches no network: `parseScript`, `nightOrder`, `jinxesFor`
   an explicit catch, throw it on so the job stops with nothing skipped and a retry carries on. A
   background job runs inside `faultScope({ area, game, export })` so every fault beneath it is filed
   under that. The classifier normalises routes, scrubs webhook tokens and unwraps query wrappers
-  (whose messages quote parameters). The offsite engine is instrumented so far; `queries/errors-*.sql`
+  (whose messages quote parameters). The offsite engine is instrumented so far; `docs/queries/archival/errors/`
   read it back.
 - **Strings**: the framework's own words live in `strings/common.ts` and every refusal in
   `strings/errors.ts`. View and command text is still inline and migrates opportunistically.

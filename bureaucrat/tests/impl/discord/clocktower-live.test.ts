@@ -13,8 +13,8 @@ import {
   type LiveSeat,
 } from '../../../impl/discord/games/clocktower-live';
 import type { SquareRow } from '../../../impl/discord/games/published';
-import { OFFICIAL, type Character } from '../../../../clocktower/characters';
-import { parseScript } from '../../../../clocktower/parse';
+import { OFFICIAL, type Character } from '../../../../frontend/shared/clocktower/characters';
+import { parseScript } from '../../../../frontend/shared/clocktower/parse';
 
 const row = (seat: number, over: Partial<SquareRow['seat']> = {}, member: bigint | null = BigInt(seat)): SquareRow => ({
   member,

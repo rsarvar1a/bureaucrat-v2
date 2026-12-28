@@ -42,7 +42,7 @@ import { GameEvents } from '../events';
 import { roleLook, seatLabel, townSquare, seatMembers } from './render';
 import { characterChoices } from './roles';
 import { getScriptSummary } from '../../../../../drizzle/scripts';
-import { unpack } from '../../../../../../clocktower/pack';
+import { unpack } from '../../../../../../frontend/shared/clocktower/pack';
 import { S } from '../../../../../strings';
 
 type Mode = null | 'add' | 'move' | 'swap' | 'associate';

@@ -23,6 +23,10 @@ export const customEmojiIn = (content: string): { token: string; name: string; i
   return [...found.values()];
 };
 
+/** Some text with each custom emoji that `swaps` knows, as Discord wrote it, written as its stand-in; the rest as typed. */
+export const swapEmoji = (content: string, swaps: ReadonlyMap<string, string>): string =>
+  swaps.size === 0 ? content : content.replace(CUSTOM, (token) => swaps.get(token) ?? token);
+
 /** The emoji a borrowed copy stands for, from the name the copy is kept under. */
 export const borrowedSource = (name: string): string | null => /^rx_(\d+)$/.exec(name)?.[1] ?? null;
 
@@ -34,6 +38,38 @@ export const namedEmojiIn = (content: string): string[] => [...new Set([...conte
 /** `:name:` written out for Discord wherever `find` knows the name; anything else is left as typed. */
 export const expandEmoji = (content: string, find: (name: string) => string | null): string =>
   content.replace(NAMED, (typed, name: string) => find(name) ?? typed);
+
+/**
+ * An emoji a head calls for by name, as `!12` calls a seat: `!:name:`, only at the start of a word. Discord's own
+ * client writes out a name the member may use before it is sent, so `!<:name:1>` is the same wish already granted.
+ */
+const CALLED = /(^|[\s(])!(?::(\w{2,32}):(?!\d+>)|(<a?:\w+:\d+>))/g;
+
+export const hasCalledEmoji = (content: string): boolean => new RegExp(CALLED.source).test(content);
+
+/** `!:name:` written out for Discord wherever `find` knows the name, and left as typed, mark and all, where it does not. */
+export const expandCalledEmoji = (content: string, find: (name: string) => string | null): string =>
+  content.replace(CALLED, (typed: string, before: string, name: string | undefined, written: string | undefined) => {
+    const emoji = written ?? find(name!);
+    return emoji === null ? typed : `${before}${emoji}`;
+  });
+
+/**
+ * A reaction as it is held. One made with the application's copy of an emoji (pressing the bot's own reaction) is
+ * the emoji it copies: as that is held on the message already, else by the name the copy was taken under. With
+ * neither it stays the copy.
+ */
+export const heldEmoji = (
+  emoji: string,
+  copy: { name: string | null; animated: boolean } | undefined,
+  held: readonly string[],
+): string => {
+  const source = borrowedSource(customEmojiIn(emoji)[0]?.name ?? '');
+  if (source === null) return emoji;
+  const there = held.find((each) => customEmojiIn(each)[0]?.id === source);
+  if (there !== undefined) return there;
+  return copy?.name ? `<${copy.animated ? 'a' : ''}:${copy.name}:${source}>` : emoji;
+};
 
 /** The first emoji of a name, as spelled, else whatever the case: the list's order is the order of preference. */
 export const emojiFinder = (list: Emoji[]) => {

@@ -10,7 +10,16 @@ const forbid = (groups: string[], message: string): Linter.RulesRecord => ({
 });
 
 export default defineConfig([
-  globalIgnores(['docs/', 'grimoire/dist/', 'grimoire/public/']),
+  globalIgnores([
+    // docs/ is scratch, except the stub bot (`docs/*`, not `docs/`, so that it can be let back in).
+    'docs/*',
+    '!docs/tools/',
+    'frontend/grimoire/dist/',
+    'frontend/grimoire/public/',
+    'frontend/feynmann/dist/',
+    'frontend/feynmann/private/',
+    'frontend/feynmann/public/packs/',
+  ]),
 
   {
     files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
@@ -37,14 +46,14 @@ export default defineConfig([
     ),
   },
   {
-    files: ['clocktower/**/*.ts'],
+    files: ['frontend/shared/clocktower/**/*.ts'],
     rules: forbid(
-      ['**/bureaucrat/**', '**/grimoire/**'],
-      'clocktower is shared by the bot and the grimoire; it may depend on neither.',
+      ['**/bureaucrat/**', '**/grimoire/**', '**/feynmann/**'],
+      'clocktower is shared by the bot and the grimoire; it may depend on neither, nor on Feynmann.',
     ),
   },
   {
-    files: ['grimoire/**/*.{ts,tsx}'],
+    files: ['frontend/grimoire/**/*.{ts,tsx}'],
     // The plugin's own typings describe its configs more loosely than ESLint's do.
     plugins: { 'react-hooks': reactHooks as unknown as ESLint.Plugin },
     rules: {
@@ -54,10 +63,36 @@ export default defineConfig([
     },
   },
   {
+    // Everything in shared/ but the game's rules, which have the rule above.
+    files: ['frontend/shared/**/*.{ts,tsx}'],
+    ignores: ['frontend/shared/clocktower/**'],
+    plugins: { 'react-hooks': reactHooks as unknown as ESLint.Plugin },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+      ...forbid(
+        ['**/bureaucrat/**', '**/grimoire/**', '**/feynmann/**', '**/clocktower/**'],
+        'this part of shared/ is what the two sites have in common; it may depend on neither, nor on the bot or the game.',
+      ),
+    },
+  },
+  {
+    files: ['frontend/feynmann/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks as unknown as ESLint.Plugin },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+      ...forbid(
+        ['**/bureaucrat/**', '**/grimoire/**', '**/clocktower/**'],
+        'Feynmann stands alone: a game reaches it as a rulepack.',
+      ),
+    },
+  },
+  {
     // A game reaches the app as a rulepack and no other way: of clocktower/ its source may read
     // only the contract it keeps with the bot. The scripts that build the Clocktower packs, and
     // the tests that check them, read the rest.
-    files: ['grimoire/src/**/*.{ts,tsx}'],
+    files: ['frontend/grimoire/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',

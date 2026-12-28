@@ -3,12 +3,17 @@
 .git/
 .notes/
 docs/
-queries/
 node_modules/
 .env
 .env.*
 logs/
 backups/
-# The bot's image needs the grimoire's manifest (see the Dockerfile) and nothing else of it.
-grimoire/*
-!grimoire/package.json
+# Of the sites the bot's image needs only the manifests (see the Dockerfile), and the game's rules,
+# which the bot imports from frontend/shared/clocktower.
+frontend/grimoire/*
+!frontend/grimoire/package.json
+frontend/feynmann/*
+!frontend/feynmann/package.json
+frontend/shared/*
+!frontend/shared/package.json
+!frontend/shared/clocktower

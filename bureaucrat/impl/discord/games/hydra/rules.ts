@@ -79,6 +79,15 @@ export const mutedInTown = (modes: Pick<HydraModes, 'voice' | 'relay'>, head: bo
   running && head && modes.voice === 'conjoined' && modes.relay === 'den';
 
 /**
+ * Whether the game channel is shut to the Players role as a whole
+ * (`playersOverwrite`): while a game that hides its splits runs, every Player
+ * is spoken for, so none of them has anything to type in town or a thread
+ * to open there. A message typed anyway has to be deleted after the fact,
+ * and enough of them at once outrun the deleting and are read meanwhile.
+ */
+export const townClosed = (splits: HydraModes['splits'], running: boolean): boolean => running && splits === 'hidden';
+
+/**
  * Whether the bot speaks for whoever holds a seat: a shared seat always, and
  * every seat in a game that hides its splits. There a member who plays alone
  * is a hydra of one, with a name, a den and a booth like any other, since

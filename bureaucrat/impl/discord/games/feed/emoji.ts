@@ -7,7 +7,9 @@ import {
   customEmojiIn,
   emojiFinder,
   emojiUrl,
+  expandCalledEmoji,
   expandEmoji,
+  hasCalledEmoji,
   namedEmojiIn,
   type Emoji,
 } from './emoji-rules';
@@ -69,12 +71,15 @@ export const emojiOf = async (client: Client<true>, guild: bigint): Promise<Emoj
   ].filter((e): e is Emoji => e !== null);
 };
 
-/** What a bot wrote with each `:name:` it may use written out for Discord. */
-export const withEmoji = async (client: Client<true>, guild: bigint, content: string): Promise<string> => {
-  if (namedEmojiIn(content).length === 0) return content;
+const namedWith = async (
+  client: Client<true>,
+  guild: bigint,
+  content: string,
+  expand: typeof expandEmoji,
+): Promise<string> => {
   const find = emojiFinder(await emojiOf(client, guild));
   const used = new Set<string>();
-  const written = expandEmoji(content, (name) => {
+  const written = expand(content, (name) => {
     const emoji = find(name);
     if (emoji?.from === 'seen') used.add(borrowedSource(customEmojiIn(emoji.mention)[0]!.name)!);
     return emoji?.mention ?? null;
@@ -82,3 +87,14 @@ export const withEmoji = async (client: Client<true>, guild: bigint, content: st
   for (const source of used) await useBorrowedEmoji(BigInt(source));
   return written;
 };
+
+/** What a bot wrote with each `:name:` it may use written out for Discord. */
+export const withEmoji = async (client: Client<true>, guild: bigint, content: string): Promise<string> =>
+  namedEmojiIn(content).length === 0 ? content : namedWith(client, guild, content, expandEmoji);
+
+/**
+ * What a member typed for a seat to say, with each `!:name:` written out: the way to an emoji they may not use
+ * themselves (another server's, seen here and copied, or the application's own), by the same names a bot seat has.
+ */
+export const withCalledEmoji = async (client: Client, guild: bigint, content: string): Promise<string> =>
+  !hasCalledEmoji(content) || !client.isReady() ? content : namedWith(client, guild, content, expandCalledEmoji);

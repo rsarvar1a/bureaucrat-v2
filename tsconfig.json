@@ -26,5 +26,10 @@
     "noUnusedParameters": true,
     "noPropertyAccessFromIndexSignature": true
   },
-  "exclude": ["node_modules", "docs", "grimoire"]
+  // The sites under frontend/ have configs of their own (DOM libs). The game's rules, in
+  // frontend/shared/clocktower, are checked here as the bot imports them, and their one script by
+  // name: `exclude` does not reach `files`. The stub bot under docs/ is named for the same reason.
+  "include": ["**/*"],
+  "files": ["frontend/shared/clocktower/data/refresh.ts", "docs/tools/stub-bot.ts"],
+  "exclude": ["node_modules", "docs", "frontend"]
 }
